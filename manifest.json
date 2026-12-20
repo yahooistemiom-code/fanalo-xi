@@ -1259,6 +1259,547 @@
     }
    },
    "missing": []
+  },
+  "111": {
+   "dir": "juventus",
+   "key": "juventus",
+   "name": "Juventus",
+   "light": 0,
+   "ink": "#fff",
+   "sub": "rgba(255,255,255,.75)",
+   "acc": "#fff",
+   "bar": "linear-gradient(135deg,#8a8a8a 0%,#fff 30%,#cfcfcf 58%,#fff 100%)",
+   "players": {
+    "121036": {
+     "name": "PINSOGLIO",
+     "no": "23",
+     "slug": "carlo-pinsoglio"
+    },
+    "138398": {
+     "name": "NETO",
+     "no": "33",
+     "slug": "neto"
+    },
+    "204082": {
+     "name": "VICARIO",
+     "no": "25",
+     "slug": "guglielmo-vicario"
+    },
+    "259474": {
+     "name": "GRABARA",
+     "no": "1",
+     "slug": "kamil-grabara"
+    },
+    "421739": {
+     "name": "RADU",
+     "no": "40",
+     "slug": "riccardo-radu"
+    },
+    "24412": {
+     "name": "CABAL",
+     "no": "32",
+     "slug": "juan-cabal"
+    },
+    "181673": {
+     "name": "RUGANI",
+     "no": "24",
+     "slug": "daniele-rugani"
+    },
+    "227697": {
+     "name": "LUCUMÍ",
+     "no": "26",
+     "slug": "jhon-lucumi"
+    },
+    "243787": {
+     "name": "KELLY",
+     "no": "6",
+     "slug": "lloyd-kelly"
+    },
+    "258307": {
+     "name": "BREMER",
+     "no": "3",
+     "slug": "bremer"
+    },
+    "271873": {
+     "name": "ÇELIK",
+     "no": "2",
+     "slug": "zeki-celik"
+    },
+    "290129": {
+     "name": "KALULU",
+     "no": "15",
+     "slug": "pierre-kalulu"
+    },
+    "308029": {
+     "name": "CAMBIASO",
+     "no": "20",
+     "slug": "andrea-cambiaso"
+    },
+    "323147": {
+     "name": "GATTI",
+     "no": "4",
+     "slug": "federico-gatti"
+    },
+    "217538": {
+     "name": "LOCATELLI",
+     "no": "5",
+     "slug": "manuel-locatelli"
+    },
+    "256715": {
+     "name": "MCKENNIE",
+     "no": "22",
+     "slug": "weston-mckennie"
+    },
+    "258968": {
+     "name": "KOOPMEINERS",
+     "no": "8",
+     "slug": "teun-koopmeiners"
+    },
+    "283139": {
+     "name": "THURAM",
+     "no": "19",
+     "slug": "khephren-thuram"
+    },
+    "297337": {
+     "name": "SARR",
+     "no": "29",
+     "slug": "pape-matar-sarr"
+    },
+    "320074": {
+     "name": "LUIZ",
+     "no": "12",
+     "slug": "douglas-luiz"
+    },
+    "387434": {
+     "name": "PAGNUCCO",
+     "no": "43",
+     "slug": "filippo-pagnucco"
+    },
+    "397258": {
+     "name": "OWUSU",
+     "no": "41",
+     "slug": "augusto-owusu"
+    },
+    "405623": {
+     "name": "TURCO",
+     "no": "52",
+     "slug": "stefano-turco"
+    },
+    "3121500": {
+     "name": "MAKIOBO MAKIOBO",
+     "no": "49",
+     "slug": "grady-makiobo-makiobo"
+    },
+    "76017": {
+     "name": "GONZÁLEZ",
+     "no": "31",
+     "slug": "nico-gonzalez"
+    },
+    "179359": {
+     "name": "MILIK",
+     "no": "14",
+     "slug": "arkadiusz-milik"
+    },
+    "206153": {
+     "name": "BOGA",
+     "no": "13",
+     "slug": "jeremie-boga"
+    },
+    "252971": {
+     "name": "KOLO MUANI",
+     "no": "9",
+     "slug": "randal-kolo-muani"
+    },
+    "260300": {
+     "name": "ZHEGROVA",
+     "no": "11",
+     "slug": "edon-zhegrova"
+    },
+    "298349": {
+     "name": "WOLTEMADE",
+     "no": "27",
+     "slug": "nick-woltemade"
+    },
+    "312659": {
+     "name": "CONCEIÇÃO",
+     "no": "7",
+     "slug": "francisco-conceicao"
+    },
+    "349101": {
+     "name": "OBOAVWODUO",
+     "no": "45",
+     "slug": "justin-oboavwoduo"
+    },
+    "366509": {
+     "name": "YILDIZ",
+     "no": "10",
+     "slug": "kenan-yildiz"
+    },
+    "388606": {
+     "name": "EKHATOR",
+     "no": "18",
+     "slug": "jeff-ekhator"
+    },
+    "391034": {
+     "name": "ALAJBEGOVIC",
+     "no": "17",
+     "slug": "kerim-alajbegovic"
+    },
+    "404034": {
+     "name": "ELIMOGHALE",
+     "no": "48",
+     "slug": "destiny-elimoghale"
+    },
+    "3102531": {
+     "name": "DURMIŠI",
+     "no": "47",
+     "slug": "arman-durmisi"
+    },
+    "3129035": {
+     "name": "MEROLA",
+     "no": "51",
+     "slug": "antonio-stefano-merola"
+    }
+   },
+   "missing": []
+  },
+  "364": {
+   "dir": "liverpool",
+   "key": "liverpool",
+   "name": "Liverpool",
+   "light": 0,
+   "ink": "#fff",
+   "sub": "rgba(255,255,255,.78)",
+   "acc": "#F3E7C9",
+   "bar": "linear-gradient(135deg,#F1E4C4 0%,#FFFDF4 30%,#F1E4C4 58%,#C7B07A 100%)",
+   "players": {
+    "194121": {
+     "name": "WOODMAN",
+     "no": "28",
+     "slug": "freddie-woodman"
+    },
+    "196876": {
+     "name": "ALISSON",
+     "no": "1",
+     "slug": "alisson-becker"
+    },
+    "274742": {
+     "name": "MAMARDASHVILI",
+     "no": "25",
+     "slug": "giorgi-mamardashvili"
+    },
+    "289840": {
+     "name": "JAROS",
+     "no": "56",
+     "slug": "vitezslav-jaros"
+    },
+    "315879": {
+     "name": "DAVIES",
+     "no": "95",
+     "slug": "harvey-davies"
+    },
+    "32572": {
+     "name": "CHAMBERS",
+     "no": "44",
+     "slug": "luke-chambers"
+    },
+    "102053": {
+     "name": "GOMEZ",
+     "no": "2",
+     "slug": "joe-gomez"
+    },
+    "157892": {
+     "name": "VAN DIJK",
+     "no": "4",
+     "slug": "virgil-van-dijk"
+    },
+    "226177": {
+     "name": "TSIMIKAS",
+     "no": "21",
+     "slug": "kostas-tsimikas"
+    },
+    "250183": {
+     "name": "BRADLEY",
+     "no": "12",
+     "slug": "conor-bradley"
+    },
+    "270821": {
+     "name": "ARAÚJO",
+     "no": "33",
+     "slug": "ronald-araujo"
+    },
+    "281119": {
+     "name": "FRIMPONG",
+     "no": "30",
+     "slug": "jeremie-frimpong"
+    },
+    "323110": {
+     "name": "KERKEZ",
+     "no": "6",
+     "slug": "milos-kerkez"
+    },
+    "355980": {
+     "name": "JACQUET",
+     "no": "5",
+     "slug": "jeremy-jacquet"
+    },
+    "379855": {
+     "name": "LUCKY",
+     "no": "92",
+     "slug": "wellity-lucky"
+    },
+    "380082": {
+     "name": "LEONI",
+     "no": "15",
+     "slug": "giovanni-leoni"
+    },
+    "414255": {
+     "name": "NDIAYE",
+     "no": "75",
+     "slug": "talla-ndiaye"
+    },
+    "152479": {
+     "name": "ENDO",
+     "no": "3",
+     "slug": "wataru-endo"
+    },
+    "249299": {
+     "name": "MAC ALLISTER",
+     "no": "10",
+     "slug": "alexis-mac-allister"
+    },
+    "257206": {
+     "name": "SZOBOSZLAI",
+     "no": "8",
+     "slug": "dominik-szoboszlai"
+    },
+    "274632": {
+     "name": "GRAVENBERCH",
+     "no": "38",
+     "slug": "ryan-gravenberch"
+    },
+    "303748": {
+     "name": "WIRTZ",
+     "no": "7",
+     "slug": "florian-wirtz"
+    },
+    "326230": {
+     "name": "MCCONNELL",
+     "no": "53",
+     "slug": "james-mcconnell"
+    },
+    "356075": {
+     "name": "NYONI",
+     "no": "42",
+     "slug": "trey-nyoni"
+    },
+    "380624": {
+     "name": "LAFFEY",
+     "no": "94",
+     "slug": "michael-laffey"
+    },
+    "234306": {
+     "name": "CHIESA",
+     "no": "14",
+     "slug": "federico-chiesa"
+    },
+    "235662": {
+     "name": "ISAK",
+     "no": "9",
+     "slug": "alexander-isak"
+    },
+    "249524": {
+     "name": "GAKPO",
+     "no": "18",
+     "slug": "cody-gakpo"
+    },
+    "304901": {
+     "name": "EKITIKE",
+     "no": "22",
+     "slug": "hugo-ekitike"
+    },
+    "328238": {
+     "name": "BARCOLA",
+     "no": "29",
+     "slug": "bradley-barcola"
+    },
+    "350661": {
+     "name": "KOUMAS",
+     "no": "67",
+     "slug": "lewis-koumas"
+    },
+    "354737": {
+     "name": "DANNS",
+     "no": "76",
+     "slug": "jayden-danns"
+    },
+    "379588": {
+     "name": "NGUMOHA",
+     "no": "73",
+     "slug": "rio-ngumoha"
+    },
+    "395890": {
+     "name": "LAMBIE",
+     "no": "82",
+     "slug": "joshua-lambie"
+    },
+    "397545": {
+     "name": "MUÑOZ",
+     "no": "23",
+     "slug": "victor-munoz"
+    }
+   },
+   "missing": []
+  },
+  "382": {
+   "dir": "manchester-city",
+   "key": "city",
+   "name": "Manchester City",
+   "light": 1,
+   "ink": "#12204a",
+   "sub": "#24376e",
+   "acc": "#1C2C5B",
+   "bar": "linear-gradient(135deg,#0a1230 0%,#2c4391 40%,#1C2C5B 70%,#0a1230 100%)",
+   "players": {
+    "167192": {
+     "name": "RULLI",
+     "no": "28",
+     "slug": "geronimo-rulli"
+    },
+    "177545": {
+     "name": "BETTINELLI",
+     "no": "13",
+     "slug": "marcus-bettinelli"
+    },
+    "217092": {
+     "name": "DONNARUMMA",
+     "no": "1",
+     "slug": "gianluigi-donnarumma"
+    },
+    "234878": {
+     "name": "DIAS",
+     "no": "3",
+     "slug": "ruben-dias"
+    },
+    "265907": {
+     "name": "GUÉHI",
+     "no": "6",
+     "slug": "marc-guehi"
+    },
+    "272512": {
+     "name": "AÏT-NOURI",
+     "no": "21",
+     "slug": "rayan-ait-nouri"
+    },
+    "299910": {
+     "name": "GVARDIOL",
+     "no": "24",
+     "slug": "josko-gvardiol"
+    },
+    "325564": {
+     "name": "LEWIS",
+     "no": "82",
+     "slug": "rico-lewis"
+    },
+    "328464": {
+     "name": "O'REILLY",
+     "no": "33",
+     "slug": "nico-o-reilly"
+    },
+    "361434": {
+     "name": "REIS",
+     "no": "22",
+     "slug": "vitor-reis"
+    },
+    "362211": {
+     "name": "KHUSANOV",
+     "no": "45",
+     "slug": "abdukodir-khusanov"
+    },
+    "390094": {
+     "name": "BRAITHWAITE",
+     "no": "61",
+     "slug": "kaden-braithwaite"
+    },
+    "154595": {
+     "name": "KOVAČIĆ",
+     "no": "8",
+     "slug": "mateo-kovacic"
+    },
+    "238472": {
+     "name": "ANDERSON",
+     "no": "5",
+     "slug": "elliot-anderson"
+    },
+    "250787": {
+     "name": "FODEN",
+     "no": "47",
+     "slug": "phil-foden"
+    },
+    "285450": {
+     "name": "FERNÁNDEZ",
+     "no": "17",
+     "slug": "enzo-fernandez"
+    },
+    "298008": {
+     "name": "CHERKI",
+     "no": "10",
+     "slug": "rayan-cherki"
+    },
+    "303785": {
+     "name": "NUNES",
+     "no": "27",
+     "slug": "matheus-nunes"
+    },
+    "373927": {
+     "name": "BOUADDI",
+     "no": "32",
+     "slug": "ayyoub-bouaddi"
+    },
+    "410320": {
+     "name": "SAMBA",
+     "no": "75",
+     "slug": "floyd-samba"
+    },
+    "3129530": {
+     "name": "OLIVER",
+     "no": "76",
+     "slug": "dexter-oliver"
+    },
+    "253989": {
+     "name": "HAALAND",
+     "no": "9",
+     "slug": "erling-haaland"
+    },
+    "268641": {
+     "name": "NDIAYE",
+     "no": "7",
+     "slug": "iliman-ndiaye"
+    },
+    "273292": {
+     "name": "SEMENYO",
+     "no": "42",
+     "slug": "antoine-semenyo"
+    },
+    "283672": {
+     "name": "DOKU",
+     "no": "11",
+     "slug": "jeremy-doku"
+    },
+    "382966": {
+     "name": "ELIAS",
+     "no": "37",
+     "slug": "allan-elias"
+    },
+    "395463": {
+     "name": "MCAIDOO",
+     "no": "56",
+     "slug": "ryan-mcaidoo"
+    }
+   },
+   "missing": [
+    "Max-Edgar Chabot"
+   ]
   }
  }
 }
