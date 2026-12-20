@@ -1,0 +1,27 @@
+name: circle
+on:
+  workflow_dispatch:
+    inputs:
+      job: { description: 'job as JSON', required: true }
+permissions:
+  contents: read
+jobs:
+  circle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: code }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.u2net
+          key: circle-v1
+      - run: pip install -q "rembg[cpu]" pillow numpy
+      - name: draw
+        env:
+          JOB: ${{ inputs.job }}
+        run: python code/circle.py
