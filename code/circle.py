@@ -64,7 +64,8 @@ def find_reaction(job, notes):
         opp, win, date = job['opp'], job.get('win', ''), job['date']
         days = {date[4:8]}
         try:
-            import datetime; d = datetime.date(int(date[:4]), int(date[4:6]), int(date[6:8])) + datetime.timedelta(days=1); days.add('%02d%02d' % (d.month, d.day))
+            import datetime
+            for k in (-1, 1): d = datetime.date(int(date[:4]), int(date[4:6]), int(date[6:8])) + datetime.timedelta(days=k); days.add('%02d%02d' % (d.month, d.day))   # photo folders follow US time
         except Exception: pass
         norm = lambda s: re.sub(r'[^a-z0-9 ]', ' ', s.lower())
         GEN = set('manchester city united real club athletic atletico sporting inter borussia olympique racing hotspur albion rovers wanderers saint germain madrid milan paris'.split())
@@ -76,7 +77,7 @@ def find_reaction(job, notes):
             if isinstance(o, dict):
                 u = o.get('url') or o.get('href') or ''; cap = str(o.get('caption') or o.get('alt') or o.get('name') or '')
                 m = isinstance(u, str) and re.search(r'/photo/(\d{4})/(\d{4})/(r\d+(?:_\d+)?)_\d+x\d+', u)
-                if m and m.group(3) not in seen and m.group(1) == date[:4] and m.group(2) in days:
+                if m and m.group(3) not in seen and m.group(2) in days:
                     seen.add(m.group(3)); c = norm(cap); w = re.search(WORDS, c)
                     if w and 'celebrat' not in c:
                         before = c[:w.start()]
@@ -141,10 +142,12 @@ def build(job):
     return dict(ok=True, x=bb[0], y=bb[1], w=bb[2] - bb[0], h=bb[3] - bb[1], png=base64.b64encode(buf.getvalue()).decode(), react=cap, hidden=round(f, 2), notes=notes)
 
 if __name__ == '__main__':
-    job = json.loads(os.environ['JOB']) if os.environ.get('JOB') else json.load(open(sys.argv[1]))
+    # on GitHub the job comes from the dispatch event file (never from the environment, which is printed in the public log)
+    ev = os.environ.get('GITHUB_EVENT_PATH')
+    job = json.loads(json.load(open(ev))['inputs']['job']) if ev and len(sys.argv) < 2 else json.load(open(sys.argv[1]))
     try: res = build(job)
     except Exception as e: res = dict(ok=False, why='error: ' + str(e)[:200])
-    print(json.dumps({k: v for k, v in res.items() if k != 'png'}))
+    print(json.dumps({k: v for k, v in res.items() if k not in ('png', 'react')}))
     if job.get('resume'):
         req = urllib.request.Request(job['resume'], data=json.dumps(res).encode(), headers={'Content-Type': 'application/json', **UA}, method='POST')
         print('sent', urllib.request.urlopen(req, timeout=60).status)

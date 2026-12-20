@@ -22,6 +22,4 @@ jobs:
           key: circle-v1
       - run: pip install -q "rembg[cpu]" pillow numpy
       - name: draw
-        env:
-          JOB: ${{ inputs.job }}
         run: python code/circle.py
