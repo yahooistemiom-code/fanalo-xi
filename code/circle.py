@@ -36,12 +36,20 @@ def person(mk):
     sl = m[top:top + max(20, (bot - top) // 14), a:b + 1]; xs = np.where(sl.any(0))[0]
     hx = a + (xs * sl.sum(0)[xs]).sum() / max(1, sl.sum()); hw = xs[-1] - xs[0]
     hh = min(hw * 1.3, (bot - top) / 5.5)      # raised hands make the top of him wider than his head
+    # a close portrait (he runs out of the frame at the bottom) has no full body to measure by: find the neck instead
+    if bot >= h - 3:
+        wd = m[top:bot + 1, a:b + 1].sum(1).astype(float); k = max(3, len(wd) // 60); wd = np.convolve(wd, np.ones(k) / k, 'same'); run = 0.0; neck = None
+        for i, v in enumerate(wd):
+            if v > run: run = v; at = i
+            elif run > w * 0.06 and i - at > run * 0.35 and v < run * 0.80: neck = i; break
+            if i > 0.8 * len(wd): break
+        hh = float(neck) if neck else max(hh, min(run * 1.3, (bot - top) * 0.75))
     return dict(a=a, b=b, top=top, bot=bot, hx=float(hx), hh=float(max(hh, 20)), share=float(m[:, a:b + 1].sum() / max(1, m.sum())), wfrac=(b - a) / w, area=float(m.mean()))
 
 def disc(d, ss=4):
     m = Image.new('L', (d * ss, d * ss), 0); ImageDraw.Draw(m).ellipse((0, 0, d * ss - 1, d * ss - 1), fill=255); return m.resize((d, d), Image.LANCZOS)
 
-def place(M):
+def place(M, D=D):
     """circle centre: tucked a little behind the scorer (about 13% hidden), its middle never hidden, as high as possible, clear of the mark and the score box"""
     k = 12; sm = np.asarray(M.resize((W // k, H // k))) > 100; sh, sw = sm.shape; r = D / 2 / k
     yy, xx = np.mgrid[-int(r):int(r) + 1, -int(r):int(r) + 1]; dd = xx * xx + yy * yy; full = dd <= r * r; core = dd <= (0.62 * r) ** 2
@@ -72,7 +80,7 @@ def find_reaction(job, notes):
         keys = lambda n: [norm(n).strip()] + [w for w in norm(n).split() if len(w) >= 5 and w not in GEN]
         okey, wkey = keys(opp), (keys(win) if win else [])
         ppl = [norm(x).split()[-1] for x in (job.get('people') or []) if norm(x).split() and len(norm(x).split()[-1]) >= 4]
-        seen, cands = set(), []
+        seen, cands, spare = set(), [], []
         def walk(o):
             if isinstance(o, dict):
                 u = o.get('url') or o.get('href') or ''; cap = str(o.get('caption') or o.get('alt') or o.get('name') or '')
@@ -84,6 +92,9 @@ def find_reaction(job, notes):
                         named = any(k in before for k in okey) or (any(k in c for k in okey) and any(re.search(r'\b' + n + r'\b', before) for n in ppl))
                         if named and not any(k in before for k in wkey):
                             cands.append(('https://a.espncdn.com/photo/%s/%s/%s_1296x864_3-2.jpg' % (m.group(1), m.group(2), m.group(3)), cap[:160]))
+                    elif not w and any(k in c for k in okey) and not any(k in c for k in wkey) and (any(re.search(r'\b' + n + r'\b', c) for n in ppl) or re.search(r'gestures?|looks?|coach|manager|walks? off|applaud', c)) \
+                            and not re.search(r'celebrat|scor(es|ing|ed)|battl|vies|challeng|compet|duel|tackl|warm|prematch|pre match|arriv|training|line ?up|penalty', c):
+                        spare.append(('https://a.espncdn.com/photo/%s/%s/%s_1296x864_3-2.jpg' % (m.group(1), m.group(2), m.group(3)), cap[:160]))   # no "dejected" caption: a beaten player of tonight, alone in the frame
                 for v in o.values(): walk(v)
             elif isinstance(o, list):
                 for v in o: walk(v)
@@ -93,8 +104,8 @@ def find_reaction(job, notes):
         if re.fullmatch(r'[a-z0-9_.]+', str(job.get('slug') or '')) and re.fullmatch(r'\d+', str(job.get('oppId') or '')):   # the beaten club's own news feed
             try: walk(json.loads(get('https://site.api.espn.com/apis/site/v2/sports/soccer/%s/news?team=%s&limit=50' % (job['slug'], job['oppId']))))
             except Exception as e: notes.append('team feed: ' + str(e)[:60])
-        notes.append('reaction photos by caption: %d' % len(cands))
-    for url, cap in cands[:5]:
+        notes.append('reaction photos by caption: %d, spare %d' % (len(cands), len(spare))); cands = cands[:4] + spare[:3]
+    for url, cap in cands[:6]:
         try:
             im = load(url); mk = cut(im); p = person(mk)
             if not p: notes.append('no person: ' + cap[:40]); continue
@@ -105,16 +116,34 @@ def find_reaction(job, notes):
     return None
 
 def build(job):
+    global D
     notes = []
     ph = load(job['photo']); c = dict(job['crop'])
     if job.get('pw') and abs(ph.width - job['pw']) > 2:
         k = ph.width / job['pw']; c = {a: v * k for a, v in c.items()}
     box = tuple(int(round(v)) for v in (c['x'], c['y'], c['x'] + c['w'], c['y'] + c['h']))
-    base = ph.crop(box); M = cut(base).resize((W, H), Image.LANCZOS).filter(ImageFilter.GaussianBlur(1))
-    best = place(M)
-    if not best: return dict(ok=False, why='no room for the circle', notes=notes)
+    # a tight hero crop may leave no room: try a smaller circle, then open the frame a little (never past the photo edge)
+    c0 = dict(x=box[0], y=box[1], w=box[2] - box[0], h=box[3] - box[1]); outs = []
+    for z in (1.0, 1.15, 1.32, 1.5):
+        w = c0['w'] * z; h = c0['h'] * z
+        if w > ph.width or h > ph.height: break
+        x = min(max(0, c0['x'] + c0['w'] / 2 - w / 2), ph.width - w); y = min(max(0, c0['y'] - (h - c0['h']) * 0.10), ph.height - h)
+        outs.append((z, tuple(int(round(v)) for v in (x, y, x + w, y + h))))
+    zl, bl = outs[-1]; ML = cut(ph.crop(bl))                      # one cut-out of the widest frame serves them all
+    best = None; why = 'no room for the circle'
+    for z, b in outs:
+        Mz = ML.crop((b[0] - bl[0], b[1] - bl[1], b[2] - bl[0], b[3] - bl[1])).resize((W, H), Image.LANCZOS).filter(ImageFilter.GaussianBlur(1))
+        for d in ((760, 690) if z == 1.0 else (760, 720)):
+            r0 = place(Mz, d)
+            if not r0: continue
+            if r0[4] > 0.004 or r0[3] > 0.30: why = 'the scorer would cover the circle (%.2f, %.3f)' % (r0[3], r0[4]); continue
+            best = r0; M = Mz; box = b; D = d; break
+        if best: break
+    if not best: return dict(ok=False, why=why, notes=notes)
     cost, cx, cy, f, core = best
-    if core > 0.004 or f > 0.30: return dict(ok=False, why='the scorer would cover the circle (%.2f, %.3f)' % (f, core), notes=notes)
+    kk = (job['pw'] / ph.width) if job.get('pw') and abs(ph.width - job['pw']) > 2 else 1.0
+    crop_out = dict(x=int(round(box[0] * kk)), y=int(round(box[1] * kk)), w=int(round((box[2] - box[0]) * kk)), h=int(round((box[3] - box[1]) * kk)))
+    notes.append('frame x%.2f, circle %d' % (z, D))
     r = find_reaction(job, notes)
     if not r: return dict(ok=False, why='no clean reaction photo', notes=notes)
     rp, rm, q, cap = r
@@ -139,7 +168,7 @@ def build(job):
     a = ImageChops.multiply(layer.getchannel('A'), ImageChops.invert(M)); layer.putalpha(a)
     bb = a.point(lambda v: 255 if v > 2 else 0).getbbox(); out = layer.crop(bb)
     buf = io.BytesIO(); out.save(buf, 'PNG', optimize=True)
-    return dict(ok=True, x=bb[0], y=bb[1], w=bb[2] - bb[0], h=bb[3] - bb[1], png=base64.b64encode(buf.getvalue()).decode(), react=cap, hidden=round(f, 2), notes=notes)
+    return dict(ok=True, x=bb[0], y=bb[1], w=bb[2] - bb[0], h=bb[3] - bb[1], png=base64.b64encode(buf.getvalue()).decode(), crop=crop_out, react=cap, hidden=round(f, 2), notes=notes)
 
 if __name__ == '__main__':
     # on GitHub the job comes from the dispatch event file (never from the environment, which is printed in the public log)
