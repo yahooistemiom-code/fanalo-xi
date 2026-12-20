@@ -340,8 +340,49 @@ function xiJob(summary, teamId, M, leagueSlug) {
   const when = new Date(comp.date || Date.now()), mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const lg = XI_COMP[leagueSlug] || String(((summary.header || {}).league || {}).name || '').replace(/^\d{4}(-\d{2,4})?\s+/, '').replace(/^(English|Spanish|Italian|German|French)\s+/, '') || 'Matchday';
   const oname = String(other.displayName || other.name || '').trim(); if (!oname) return { ok: false, why: 'no opponent' };
-  return { ok: true, club, dir: club.dir, layout: xiLayout(rows), rows, opp: XI_SHORT[oname] || oname, oppLogo: 'https://a.espncdn.com/i/teamlogos/soccer/500/' + other.id + '.png', comp: lg, shape: shape.join('-'),
+  return { ok: true, club, dir: club.dir, layout: xiLayout(rows), rows, opp: XI_SHORT[oname] || oname, oppLogo: (Array.isArray(M.logos) && /^\d+$/.test(String(other.id)) && M.logos.includes(String(other.id))) ? 'logos/' + other.id + '.png' : null, comp: lg, shape: shape.join('-'),
     date: when.getUTCDate() + ' ' + mon[when.getUTCMonth()] + ' ' + when.getUTCFullYear(), names: rows.map(r => r.map(id => club.players[id].name)) };
+}
+
+// ===== Goal card (pure JS, runs in an n8n Code node after the canvas from kart-c2/kaynak/core.js) =====
+// renderGoal(job, im, A) -> JPEG bytes, 2160x2700.
+//   job: { geo, chip, chiptx, name, no, minute, home:{name,score}, away:{name,score}, comp, at:[x,y] (player layer top-left, design px) }
+//   im:  { bg, layer, homeLogo, awayLogo } (decoded PNGs; a missing crest leaves its disc empty)
+function goalColor(s) { const m = String(s).match(/^#([0-9a-f]{3,6})$/i); if (!m) return [255, 255, 255]; let h = m[1]; if (h.length === 3) h = [...h].map(c => c + c).join(''); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); }
+function renderGoal(job, im, A) {
+  const c = Canvas(A, 2), S = 2, px = c.px, W = c.W, H = c.H, G = job.geo;
+  if (im.bg.w !== W || im.bg.h !== H) throw new Error('background is ' + im.bg.w + 'x' + im.bg.h);
+  px.set(im.bg.rgba); for (let i = 3; i < px.length; i += 4) px[i] = 255;
+  // --- the player: his cut-out layer, scaled 2x with bilinear filtering ---
+  const L = im.layer, k = S, X0 = Math.round(job.at[0] * S), Y0 = Math.round(job.at[1] * S), dw = L.w * k, dh = L.h * k, d = L.rgba;
+  for (let y = 0; y < dh; y++) { const Y = Y0 + y; if (Y < 0 || Y >= H) continue; const fy = Math.max(0, (y + 0.5) / k - 0.5), y0 = Math.floor(fy), y1 = Math.min(L.h - 1, y0 + 1), ty = fy - y0;
+    for (let x = 0; x < dw; x++) { const X = X0 + x; if (X < 0 || X >= W) continue; const fx = Math.max(0, (x + 0.5) / k - 0.5), x0 = Math.floor(fx), x1 = Math.min(L.w - 1, x0 + 1), tx = fx - x0;
+      const o00 = (y0 * L.w + x0) * 4, o01 = (y0 * L.w + x1) * 4, o10 = (y1 * L.w + x0) * 4, o11 = (y1 * L.w + x1) * 4;
+      const w00 = (1 - tx) * (1 - ty) * d[o00 + 3], w01 = tx * (1 - ty) * d[o01 + 3], w10 = (1 - tx) * ty * d[o10 + 3], w11 = tx * ty * d[o11 + 3], a = w00 + w01 + w10 + w11;
+      if (a < 0.5) continue; const f = a / 255, q = (Y * W + X) * 4;
+      for (let ch = 0; ch < 3; ch++) { const v = (d[o00 + ch] * w00 + d[o01 + ch] * w01 + d[o10 + ch] * w10 + d[o11 + ch] * w11) / a; px[q + ch] += (v - px[q + ch]) * f; } } }
+  // --- scorer: number chip + name, centred under the player ---
+  const chip = goalColor(job.chip), chipTx = goalColor(job.chiptx), WHITE = [255, 255, 255];
+  const name = String(job.name).toUpperCase(), ns = name.length <= 8 ? 104 : name.length <= 10 ? 88 : 74, no = String(job.no || '');
+  const nw = Math.min(c.width('xk', name, ns, -0.04), 860), cw = no ? Math.max(86, c.width('xk', no, 52, -0.04) + 24) : 0, gap = no ? 22 : 0, tot = cw + gap + nw, x0 = 540 - tot / 2, top = G.who;
+  if (no) { c.box(x0, top, x0 + cw, top + 86, chip, 1); c.put('xk', no, x0 + cw / 2, top + 43 + c.capOf('xk', 52) / 2, 52, chipTx, 'c', -0.04); }
+  c.put('xk', name, x0 + cw + gap, top + 43 + c.capOf('xk', ns) / 2, ns, WHITE, 'l', -0.04, 860);
+  // --- minute, in the chip the background already holds ---
+  const [mx0, my0, mx1, my1] = G.chip; c.put('xk', String(job.minute) + "'", (mx0 + mx1) / 2, (my0 + my1) / 2 + c.capOf('xk', 46) / 2, 46, chipTx, 'c', -0.03, mx1 - mx0 - 16);
+  // --- score row: crests in the discs, names outside, score in the middle ---
+  const cy = G.discY, cr = G.crest;
+  if (im.homeLogo) c.img(im.homeLogo, G.discL, cy, cr, cr);
+  if (im.awayLogo) c.img(im.awayLogo, G.discR, cy, cr, cr);
+  const nb = cy + c.capOf('xb', 24) / 2, soft = [255, 255, 255, 0.85];
+  c.put('xb', String(job.home.name).toUpperCase(), G.discL - G.discR0 - 18, nb, 24, soft, 'r', 0.08, 200);
+  c.put('xb', String(job.away.name).toUpperCase(), G.discR + G.discR0 + 18, nb, 24, soft, 'l', 0.08, 200);
+  const sb = cy + c.capOf('xk', 92) / 2;
+  c.put('xk', String(job.home.score), 540 - 30, sb, 92, WHITE, 'r', -0.04);
+  c.put('xk', '-', 540, sb, 92, [255, 255, 255, 0.45], 'c', 0);
+  c.put('xk', String(job.away.score), 540 + 30, sb, 92, WHITE, 'l', -0.04);
+  // --- competition line ---
+  if (job.comp) c.put('xb', String(job.comp).toUpperCase(), 540, 1300, 15, [255, 255, 255, 0.6], 'c', 0.42, 900);
+  return encodeJPEG(px, W, H, 92);
 }
 
 // ===== XI card (n8n Code node body; the canvas, the JPEG encoder, xiJob and renderXI are prepended by build_node.js) =====
@@ -350,6 +391,30 @@ function xiJob(summary, teamId, M, leagueSlug) {
 const H = this.helpers, t0 = Date.now(), c = $input.first().json || {};
 const RAW = 'https://raw.githubusercontent.com/yahooistemiom-code/fanalo-xi/main/', UA = { 'User-Agent': 'FanaloMatchDesk/1.0' };
 const no = why => [{ json: { xi: false, why: String(why).slice(0, 160), ms: Date.now() - t0 } }];
+// ===== Goal card request: { kind:'goal', slug:'esp.1', team:'<espn team id>', player:'<espn athlete id>', minute:"67'"|'90+4', home:{id,name}, away:{id,name}, score:[h,a] } =====
+// Everything the card needs was drawn before kick-off (background per club, cut-out per player): only names, score and minute are written now.
+if (c.kind === 'goal') {
+  try {
+    const t = String(c.team), p = String(c.player), mi = String(c.minute || '').replace(/'/g, '');
+    if (!/^\d+$/.test(t) || !/^\d+$/.test(p) || !/^\d{1,3}(\+\d{1,2})?$/.test(mi) || !c.home || !c.away || !Array.isArray(c.score)) return no('not a goal request');
+    const sc = c.score.map(Number); if (!sc.every(n => Number.isInteger(n) && n >= 0 && n < 30)) return no('score');
+    const getJ = async u => { const r = await H.httpRequest({ url: u, json: true, timeout: 20000, headers: UA }); return typeof r === 'string' ? JSON.parse(r) : r; };
+    const getB = async u => Buffer.from(await H.httpRequest({ url: u, encoding: 'arraybuffer', timeout: 30000, headers: UA }));
+    const M = await getJ(RAW + 'manifest.json'), club = M.clubs[t];
+    if (!club || !club.goal) return no('club has no goal card');
+    const at = club.goal.players[p], pl = club.players[p];
+    if (!at || !pl) return no('no goal portrait for player ' + p);
+    const logo = async id => { id = String(id); if (!/^\d+$/.test(id) || !(M.logos || []).includes(id)) return null; try { return decodePNG(await getB(RAW + 'logos/' + id + '.png')); } catch (e) { return null; } };
+    const nm = s => { s = String(s || '').trim(); return XI_SHORT[s] || s; };
+    const [A, bg, layer, hl, al] = await Promise.all([getJ(RAW + 'fonts.json'), getB(RAW + club.dir + '/goal/bg.png'), getB(RAW + club.dir + '/goal/' + p + '.png'), logo(c.home.id), logo(c.away.id)]);
+    A.inter = A.xb;
+    const jpg = Buffer.from(renderGoal({ geo: M.goalGeo, chip: club.goal.chip, chiptx: club.goal.chiptx, name: pl.name, no: pl.no, minute: mi, at,
+      home: { name: nm(c.home.name), score: sc[0] }, away: { name: nm(c.away.name), score: sc[1] }, comp: XI_COMP[c.slug] || '' },
+      { bg: decodePNG(bg), layer: decodePNG(layer), homeLogo: hl, awayLogo: al }, A));
+    if (jpg.length < 150000 || jpg.length > 4800000) return no('card size ' + jpg.length);
+    return [{ json: { xi: true, goal: true, club: club.name, player: pl.name, bytes: jpg.length, ms: Date.now() - t0 }, binary: { card: await H.prepareBinaryData(jpg, 'goal.jpg', 'image/jpeg') } }];
+  } catch (e) { return no('goal error: ' + (e && e.message || e)); }
+}
 if (c.kind !== 'xi' || !/^\d+$/.test(String(c.event)) || !/^\d+$/.test(String(c.team)) || !/^[a-z.0-9_]+$/.test(String(c.league))) return no('not an xi request');
 try {
   const getJ = async u => { const r = await H.httpRequest({ url: u, json: true, timeout: 20000, headers: UA }); return typeof r === 'string' ? JSON.parse(r) : r; };
@@ -362,7 +427,7 @@ try {
   const A = await getJ(RAW + 'fonts.json'); A.inter = A.xb;
   const dir = RAW + job.dir + '/', ids = job.rows.flat(), im = { bg: decodePNG(await getB(dir + 'bg.png')), tiles: {}, opp: null };
   for (let i = 0; i < ids.length; i += 4) { const part = ids.slice(i, i + 4), bufs = await Promise.all(part.map(id => getB(dir + job.layout + '/' + id + '.png'))); part.forEach((id, k) => { im.tiles[id] = decodePNG(bufs[k]); }); }
-  try { if (/^https:\/\/a\.espncdn\.com\/i\/teamlogos\/soccer\/500\/\d+\.png$/.test(job.oppLogo)) im.opp = decodePNG(await getB(job.oppLogo)); } catch (e) {}   // no crest: the name stands alone
+  try { if (/^logos\/\d+\.png$/.test(String(job.oppLogo))) im.opp = decodePNG(await getB(RAW + job.oppLogo)); } catch (e) {}   // only crests from our own archive; none there: the name stands alone
   const jpg = Buffer.from(renderXI({ club: job.club, layouts: M.layouts, rows: job.rows, opp: job.opp, comp: job.comp, date: job.date, shape: job.shape }, im, A));
   if (jpg.length < 200000 || jpg.length > 4800000) return no('card size ' + jpg.length);
   return [{ json: { xi: true, club: job.club.name, opp: job.opp, shape: job.shape, layout: job.layout, names: job.names, bytes: jpg.length, ms: Date.now() - t0 }, binary: { card: await H.prepareBinaryData(jpg, 'xi.jpg', 'image/jpeg') } }];
