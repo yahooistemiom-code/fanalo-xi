@@ -157,6 +157,25 @@ def others_in_circle(rm, q, cx, cy, ox, oy, s, D):
     band = (xx >= q['a'] - 6) & (xx <= q['b'] + 6)
     return float((m & disc & ~band).sum() / max(1, disc.sum()))
 
+def fine_head(rp, rm, hx, top, hh, notes):
+    """a second, close cut-out of the head and shoulders: the first one sees the whole photo and is coarse at the hair.
+    Then gaps inside him are closed (dark hair and a headband come out half-transparent); his outline stays as cut"""
+    try:
+        import cv2
+        cy = top + hh / 2; x0, y0, x1, y1 = [int(v) for v in (max(0, hx - 1.7 * hh), max(0, cy - 1.5 * hh), min(rp.width, hx + 1.7 * hh), min(rp.height, cy + 1.9 * hh))]
+        c = rp.crop((x0, y0, x1, y1)); k = max(1.0, 1024.0 / max(c.size)); big = c.resize((round(c.width * k), round(c.height * k)), Image.LANCZOS)
+        near = np.asarray(cut(big).resize(c.size, Image.LANCZOS)).astype(np.float32); far = np.asarray(rm).astype(np.float32).copy()
+        part = far[y0:y1, x0:x1]; core = (slice(int(max(0, top + 0.2 * hh - y0)), int(top + 0.9 * hh - y0)), slice(int(max(0, hx - 0.2 * hh - x0)), int(hx + 0.2 * hh - x0)))
+        if near[core].mean() < 150: notes.append('close cut-out lost him'); near = part
+        # the close one counts around the head and fades into the first one lower down and at the sides
+        yy, xx = np.mgrid[y0:y1, x0:x1]; w = np.clip((1.45 * hh - np.abs(xx - hx)) / (0.25 * hh), 0, 1) * np.clip((cy + 1.0 * hh - yy) / (0.4 * hh), 0, 1)
+        a = part * (1 - w) + near * w
+        b = (a > 100).astype(np.uint8); n = max(3, int(0.07 * hh)) | 1; e = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n, n))
+        b = cv2.morphologyEx(b, cv2.MORPH_CLOSE, e); cs, _ = cv2.findContours(b, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE); solid = np.zeros_like(b); cv2.drawContours(solid, cs, -1, 1, -1)
+        inner = cv2.erode(solid, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (max(3, int(0.03 * hh)) | 1,) * 2))
+        far[y0:y1, x0:x1] = np.maximum(a, inner * 255.0); return Image.fromarray(np.clip(far, 0, 255).astype(np.uint8))
+    except Exception as ex: notes.append('close cut-out failed: ' + str(ex)[:60]); return rm
+
 def silhouette(rm, q, rw, rh, ox, oy):
     """his whole cut-out at its place on the card (his own columns only). It is never trimmed with a shape: a trimmed head looks sawn off"""
     m = rm.copy(); d = ImageDraw.Draw(m)
@@ -173,10 +192,13 @@ def pops(sil, cx, cy, D, x, y, hh):
     vis = out & (m > 30); n = int(vis.sum())
     if n < 200: return ''                                             # nothing comes out: nothing to spoil
     zone = (np.abs(xx - x) <= 1.0 * hh) & (yy >= y - 1.05 * hh)
-    if (vis & ~zone).sum() > 0.004 * n: return 'an arm or something else would stick out'
-    if (vis & (m < 215)).sum() > 0.22 * n: return 'the edge of his hair is not clean'
+    side = (vis & ~zone).sum() / n
+    if side > 0.004: return 'an arm or something else would stick out (%.3f)' % side
+    soft = (vis & (m < 215)).sum() / n
+    if soft > 0.22: return 'the edge of his hair is not clean (%.2f)' % soft
     core = (((xx - x) / (0.24 * hh)) ** 2 + ((yy - y) / (0.40 * hh)) ** 2) <= 1
-    if (m[core] > 200).mean() < 0.985: return 'the cut-out misses a part of his head'
+    whole = (m[core] > 200).mean()
+    if whole < 0.985: return 'the cut-out misses a part of his head (%.3f)' % whole
     return ''
 
 def layout(src, notes):
@@ -261,25 +283,15 @@ def build(job):
         mx = hx if fb else 0.5 * q['hx'] + 0.5 * (q['a'] + q['b']) / 2
         ox = int(cx - mx * s); oy0 = int(cy - D / 2 - 0.15 * D - top * s)
         ox = min(int(cx - D / 2), max(int(cx + D / 2) - rw, ox))      # the photo always fills the circle
-        bad = ''; inside_only = False
-        # owner, 21 Dec 2026 (a head sawn off in a straight line): first the head over the ring, only when the cut-out is whole and clean; else all of him inside
-        for mode in ('out', 'in'):
-            if mode == 'out': oy = max(int(cy + D / 2) - rh, oy0)
-            else:
-                mm = np.asarray(rm)[:, int(max(0, hx - 0.8 * hh)):int(hx + 0.8 * hh)] > 100; rows = np.where(mm.any(1))[0]
-                hair = min(float(rows[0]) if len(rows) else top, top)
-                oy = max(int(cy + D / 2) - rh, min(int(cy - D / 2), int(cy - D / 2 + 0.07 * D - hair * s)))
-                if oy + hair * s < cy - D / 2 + 0.025 * D: bad = 'no room above his head'; continue
-            hcx, hcy = ox + hx * s - cx, oy + (top + hh / 2) * s - cy
-            if abs(hcx) > 0.25 * D or not (-0.62 * D < hcy < 0.12 * D): bad = 'his head is not in the circle'; continue
-            oc = others_in_circle(rm, q, cx, cy, ox, oy, s, D)
-            if oc > 0.003: bad = 'another person in the circle (%.3f)' % oc; continue
-            sil = silhouette(rm, q, rw, rh, ox, oy)
-            if mode == 'out':
-                w = pops(sil, cx, cy, D, ox + hx * s, oy + (top + hh / 2) * s, hh * s)
-                if w: bad = w; notes.append('head stays inside: ' + w); continue
-            inside_only = mode == 'in'; bad = ''; break
-        if bad: notes.append(bad + ': ' + cap[:40]); continue
+        # owner, 21 Dec 2026: his head always comes out over the ring, whole and clean. A photo that cannot do that is not used; the next one is tried
+        oy = max(int(cy + D / 2) - rh, oy0)
+        hcx, hcy = ox + hx * s - cx, oy + (top + hh / 2) * s - cy
+        if abs(hcx) > 0.25 * D or not (-0.62 * D < hcy < 0.12 * D): notes.append('his head is not in the circle: ' + cap[:40]); continue
+        oc = others_in_circle(rm, q, cx, cy, ox, oy, s, D)
+        if oc > 0.003: notes.append('another person in the circle (%.3f): %s' % (oc, cap[:40])); continue
+        sil = silhouette(fine_head(rp, rm, hx, top, hh, notes), q, rw, rh, ox, oy)
+        w = pops(sil, cx, cy, D, ox + hx * s, oy + (top + hh / 2) * s, hh * s)
+        if w: notes.append('head cannot come out cleanly, ' + w + ': ' + cap[:40]); continue
         got = True; break
     if not got: return dict(ok=False, why='no clean reaction photo', notes=notes)
     crop_out = dict(x=int(round(box[0] * kk)), y=int(round(box[1] * kk)), w=int(round((box[2] - box[0]) * kk)), h=int(round((box[3] - box[1]) * kk)))
@@ -292,9 +304,8 @@ def build(job):
     layer = Image.composite(Image.new('RGBA', (W, H), (255, 255, 255, 255)), layer, ring)
     inside = Image.new('L', (W, H), 0); inside.paste(disc(D), (int(cx - D / 2), int(cy - D / 2)))
     layer = Image.composite(photo, layer, inside)
-    if not inside_only:                                                       # his whole head and hair, exactly as cut out
-        up = Image.new('L', (W, H), 0); ImageDraw.Draw(up).rectangle((0, 0, W, int(cy - 0.12 * D)), fill=255)
-        layer = Image.composite(photo, layer, ImageChops.multiply(sil, up))
+    up = Image.new('L', (W, H), 0); ImageDraw.Draw(up).rectangle((0, 0, W, int(cy - 0.12 * D)), fill=255)
+    layer = Image.composite(photo, layer, ImageChops.multiply(sil, up))      # his whole head and hair, exactly as cut out
     # the scorer stays in front: cut him out of the circle layer
     a = ImageChops.multiply(layer.getchannel('A'), ImageChops.invert(M)); layer.putalpha(a)
     bb = a.point(lambda v: 255 if v > 2 else 0).getbbox(); out = layer.crop(bb)
