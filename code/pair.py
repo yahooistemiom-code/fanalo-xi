@@ -91,8 +91,8 @@ def sharp(im, hd):
 def placed(im, hd, t_head, t_cx, t_top, notes, tag):
     """scale and offset that put the head on its spot; the photo is nudged a little if that makes it cover the half"""
     cx, top, hh = hd; s = t_head / hh
-    if s > MAXS * 1.2: raise Small('%s photo too small (it would be enlarged x%.1f)' % (tag, s))
-    if s > MAXS: notes.append('%s: small photo, head drawn a little smaller' % tag); s = MAXS
+    if s > MAXS * 1.35: raise Small('%s photo too small (it would be enlarged x%.1f)' % (tag, s))
+    if s > MAXS: notes.append('%s: small photo, player drawn at %.0f%% size to stay sharp' % (tag, MAXS / s * 100)); s = MAXS
     s = max(s, HH / im.height * 0.72)                         # never a thin strip
     w, h = im.width * s, im.height * s; ox, oy = t_cx - cx * s, t_top - top * s
     nx = min(0.0, max(W - w, ox)) if w >= W else ox
