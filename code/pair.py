@@ -1,7 +1,9 @@
 # Two stacked photos for the Fanalo "duel" card (runs on the GitHub runner beside circle.py, nothing is stored).
 # job: { kind: 'pair', a: {src, sw, cx, top, hh}, b: {src, sw, cx, top, hh}, resume }
 #   src = photo url, sw = the width n8n saw, cx / top / hh = head centre x, head top y, head height in that photo's pixels
-# answer: { ok: true, jpg: base64 JPEG 2160x2700, notes } or { ok: false, why }
+# answer: { ok: true, jpg: base64 JPEG 2160x2700, sides: [number side of the top half, of the bottom half], notes } or { ok: false, why }
+# Rules (a card that breaks one is not made): both photos large enough (never enlarged more than 2.6x), each photo covers its half,
+# the number never sits on the player, the lower player's head crosses the line but not his arms, and the head must be sharp.
 # Top half: player A sharp, head on the left, a dark side on the right for his number.
 # Bottom half: player B cut out and sharp on the right in front of his own blurred photo; his head crosses the white line.
 import io, base64
@@ -13,9 +15,12 @@ W, H, HH = 2160, 2700, 1350
 DARK = (9, 10, 20)
 LINE = 12                 # white line between the halves
 OVER = 240                # how far above the line the lower player may reach
-A_HEAD, A_CX, A_TOP = 0.40 * HH, 0.30 * W, 0.14 * HH
-B_HEAD, B_CX, B_TOP = 0.34 * HH, 0.70 * W, -0.08 * HH
+A_HEAD, A_TOP = 0.40 * HH, 0.14 * HH
+B_HEAD, B_TOP = 0.34 * HH, -0.08 * HH
+CX = {'right': 0.30 * W, 'left': 0.70 * W}     # where the head goes when the number is on that side
 MAXS = 2.6                # never enlarge a photo more than this
+SHARP = 140               # head sharpness below this is a soft photo (press photos measure 800+, a soft or tiny head under 150)
+NUM = {'right': (0.56, 0.95), 'left': (0.05, 0.44)}   # the number block, as shares of the width
 
 
 def head(p, im):
@@ -58,10 +63,35 @@ def refine(im, mk, hd, notes, tag):
         notes.append(tag + ': face check failed (' + str(e)[:60] + ')'); return hd
 
 
+class Small(Exception): pass
+
+
+def gap(im, s, ox, oy):
+    """share of a half that the photo does not reach"""
+    x0, y0, x1, y1 = max(0, ox), max(0, oy), min(W, ox + im.width * s), min(HH, oy + im.height * s)
+    return 1 - max(0, x1 - x0) * max(0, y1 - y0) / float(W * HH)
+
+
+def busy(mk, s, ox, oy, side, rows):
+    """share of the number block that the player himself fills"""
+    m = np.asarray(layer(mk, s, ox, oy, 0, HH, 'L')) > 128; a, b = NUM[side]
+    return float(m[int(rows[0] * HH):int(rows[1] * HH), int(a * W):int(b * W)].mean())
+
+
+def sharp(im, hd):
+    """how crisp the head is in the file itself (variance of the Laplacian on a 160 px copy of the head)"""
+    try:
+        import cv2
+        cx, top, hh = hd; g = im.crop((int(cx - hh * 0.45), int(top), int(cx + hh * 0.45), int(top + hh))).convert('L').resize((144, 160), Image.BILINEAR)
+        return float(cv2.Laplacian(np.asarray(g), cv2.CV_64F).var())
+    except Exception: return None
+
+
 def placed(im, hd, t_head, t_cx, t_top, notes, tag):
     """scale and offset that put the head on its spot; the photo is nudged a little if that makes it cover the half"""
     cx, top, hh = hd; s = t_head / hh
-    if s > MAXS: notes.append('%s: small photo, head drawn smaller (x%.1f wanted)' % (tag, s)); s = MAXS
+    if s > MAXS * 1.2: raise Small('%s photo too small (it would be enlarged x%.1f)' % (tag, s))
+    if s > MAXS: notes.append('%s: small photo, head drawn a little smaller' % tag); s = MAXS
     s = max(s, HH / im.height * 0.72)                         # never a thin strip
     w, h = im.width * s, im.height * s; ox, oy = t_cx - cx * s, t_top - top * s
     nx = min(0.0, max(W - w, ox)) if w >= W else ox
@@ -114,38 +144,59 @@ def him(mask, cx, top, hh):
     return Image.fromarray((np.asarray(mask).astype(np.float32) * (np.asarray(keep) / 255.0)).astype(np.uint8))
 
 
+_m = {}
+def mask_of_cached(im, k): return _m[k]
+
+
 def build(job):
     notes = []
     A, B = load(job['a']['src']), load(job['b']['src'])
-    mb = mask_of(B)
-    ha, hb = refine(A, mask_of(A), head(job['a'], A), notes, 'top'), refine(B, mb, head(job['b'], B), notes, 'bottom')
+    mb = mask_of(B); _m['a'] = mask_of(A)
+    ha, hb = refine(A, _m['a'], head(job['a'], A), notes, 'top'), refine(B, mb, head(job['b'], B), notes, 'bottom')
+    ma = him(mask_of_cached(A, 'a'), *ha); mk = him(mb, *hb)
+    if mk is None: return dict(ok=False, why='the cut-out missed the lower player', notes=notes)
+    try:
+        opts = []
+        for sa, sb in (('right', 'left'), ('left', 'right')):                 # zig-zag: the two numbers sit on opposite sides
+            pa = placed(A, ha, A_HEAD, CX[sa], A_TOP, [], 'top'); pb = placed(B, hb, B_HEAD, CX[sb], B_TOP, [], 'bottom')
+            ba = busy(ma, *pa, sa, (0.10, 0.72)) if ma is not None else 0.0; bb = busy(mk, *pb, sb, (0.14, 0.78))
+            ga, gb = gap(A, *pa), gap(B, *pb)
+            opts.append((max(ba, bb) + ba + bb + 2 * (ga + gb), sa, sb, pa, pb, ba, bb, ga, gb))
+        _, sa, sb, pa, pb, ba, bb, ga, gb = min(opts, key=lambda o: o[0])
+        placed(A, ha, A_HEAD, CX[sa], A_TOP, notes, 'top'); placed(B, hb, B_HEAD, CX[sb], B_TOP, notes, 'bottom')
+    except Small as e: return dict(ok=False, why=str(e), notes=notes)
+    if ba > 0.30 or bb > 0.30: return dict(ok=False, why='the number would sit on the %s player (%.0f%% of its space)' % ('top' if ba > bb else 'lower', max(ba, bb) * 100), notes=notes)
+    if ga > 0.12 or gb > 0.12: return dict(ok=False, why='the %s photo does not fill its half (%.0f%% empty)' % ('top' if ga > gb else 'lower', max(ga, gb) * 100), notes=notes)
+    for tag, im, hd in (('top', A, ha), ('lower', B, hb)):
+        v = sharp(im, hd)
+        if v is not None and v < SHARP: return dict(ok=False, why='the %s player is not sharp (%.0f)' % (tag, v), notes=notes)
+        if v is not None: notes.append('%s sharpness %.0f' % (tag, v))
     card = Image.new('RGB', (W, H), DARK)
     # ---- top half
-    s, ox, oy = placed(A, ha, A_HEAD, A_CX, A_TOP, notes, 'top')
-    card.paste(side(half(A, s, ox, oy), True), (0, 0))
-    # ---- bottom half: blurred and darker, the number on the left
-    s, ox, oy = placed(B, hb, B_HEAD, B_CX, B_TOP, notes, 'bottom')
+    s, ox, oy = pa
+    card.paste(side(half(A, s, ox, oy), sa == 'right'), (0, 0))
+    # ---- bottom half: blurred and darker
+    s, ox, oy = pb
     back = ImageEnhance.Brightness(half(B, s, ox, oy).filter(ImageFilter.GaussianBlur(15))).enhance(0.60)
-    card.paste(side(back, False), (0, HH))
+    card.paste(side(back, sb == 'right'), (0, HH))
     # ---- a little shade at the very top (Fanalo mark) and bottom
     arr = np.asarray(card).astype(np.float32); y = np.linspace(0, 1, H)
     a = np.where(y < 0.08, 0.30 * (1 - y / 0.08), np.where(y > 0.90, 0.5 * (y - 0.90) / 0.10, 0))[:, None, None]
     card = Image.fromarray((arr * (1 - a) + np.array(DARK, np.float32) * a).astype(np.uint8))
     ImageDraw.Draw(card).rectangle((0, HH - LINE // 2, W, HH + LINE // 2 - 1), fill=(255, 255, 255))
     # ---- the lower player, cut out: sharp, in front of the line
-    mk = him(mb, *hb)
-    if mk is None: return dict(ok=False, why='the cut-out missed the lower player', notes=notes)
     top = HH - OVER; hgt = H - top
     al = layer(mk, s, ox, oy + HH, top, hgt, 'L'); px = layer(B, s, ox, oy + HH, top, hgt)
     fade = np.ones((hgt, 1), np.float32); fade[:40, 0] = np.linspace(0, 1, 40)        # nothing is chopped hard at the upper limit
     al = Image.fromarray((np.asarray(al).astype(np.float32) * fade).astype(np.uint8))
     m = np.asarray(al) > 128; over = m[:OVER].sum() / float(W * OVER); body = m[OVER:].mean()
-    if body < 0.10: return dict(ok=False, why='the lower player is too small in his photo', notes=notes)
-    if over > 0.22: return dict(ok=False, why='too much of the lower photo crosses the line', notes=notes)
+    if body < 0.16: return dict(ok=False, why='the lower player is too small in his photo', notes=notes)
+    if over > 0.14: return dict(ok=False, why='too much of the lower player crosses the line (raised arms)', notes=notes)
+    if over < 0.015: return dict(ok=False, why='the lower player does not reach the line', notes=notes)
     card.paste(px, (0, top), al)
-    notes.append('lower player: %.0f%% of his half, %.1f%% above the line' % (body * 100, over * 100))
+    notes.append('numbers %s / %s, in the way %.0f%% / %.0f%%; lower player %.0f%% of his half, %.1f%% above the line' % (sa, sb, ba * 100, bb * 100, body * 100, over * 100))
     buf = io.BytesIO(); card.save(buf, 'JPEG', quality=90, optimize=True)
-    return dict(ok=True, jpg=base64.b64encode(buf.getvalue()).decode(), notes=notes)
+    return dict(ok=True, jpg=base64.b64encode(buf.getvalue()).decode(), sides=[sa, sb], notes=notes)
 
 
 if __name__ == '__main__':
