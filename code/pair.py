@@ -57,6 +57,7 @@ def refine(im, mk, hd, notes, tag):
                 if best is None or S > best[2]: best = (X + S / 2, float(min(t, Y + 0.1 * S)), S, Y + S * low)
         if not best: notes.append(tag + ': no face found, head position as given'); return hd
         ncx, ntop, S, bot = best; nhh = max(0.8 * S, bot - ntop)
+        nhh = min(1.25 * hh, max(0.8 * hh, nhh))                     # the face gives the place; the size stays near the one measured twice by the vision model
         if abs(ncx - cx) > 0.25 * hh or abs(nhh - hh) > 0.2 * hh: notes.append('%s: head moved to the face found (%d px aside, size x%.2f)' % (tag, round(ncx - cx), nhh / hh))
         return ncx, ntop, nhh
     except Exception as e:
