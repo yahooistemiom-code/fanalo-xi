@@ -14,13 +14,48 @@ DARK = (9, 10, 20)
 LINE = 12                 # white line between the halves
 OVER = 240                # how far above the line the lower player may reach
 A_HEAD, A_CX, A_TOP = 0.40 * HH, 0.30 * W, 0.14 * HH
-B_HEAD, B_CX, B_TOP = 0.34 * HH, 0.68 * W, -0.08 * HH
+B_HEAD, B_CX, B_TOP = 0.34 * HH, 0.70 * W, -0.08 * HH
 MAXS = 2.6                # never enlarge a photo more than this
 
 
 def head(p, im):
     k = im.width / float(p.get('sw') or im.width)
     return float(p['cx']) * k, float(p['top']) * k, max(20.0, float(p['hh']) * k)
+
+
+def mask_of(im):
+    k = min(1.0, 1800.0 / max(im.size)); small = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS) if k < 1 else im
+    return cut(small).resize(im.size, Image.BILINEAR)
+
+
+def refine(im, mk, hd, notes, tag):
+    """The head position n8n sends comes from a vision model and can sit beside the real head. Look for the face near it
+    (frontal and both profiles) and keep only a face that has nothing but hair above it in the cut-out: that is a head, not a badge."""
+    try: import cv2
+    except Exception: return hd
+    try:
+        cx, top, hh = hd; R = 2.6 * hh; cy = top + hh / 2
+        x0, y0, x1, y1 = int(max(0, cx - R)), int(max(0, cy - R)), int(min(im.width, cx + R)), int(min(im.height, cy + R))
+        f = 150.0 / hh; reg = im.crop((x0, y0, x1, y1)); reg = reg.resize((max(1, round(reg.width * f)), max(1, round(reg.height * f))), Image.BILINEAR)
+        g = cv2.equalizeHist(np.asarray(reg.convert('L'))); m = np.asarray(mk) > 128; best = None
+        for name, flip, low in (('haarcascade_frontalface_alt2.xml', 0, 1.05), ('haarcascade_frontalface_default.xml', 0, 1.05), ('haarcascade_profileface.xml', 0, 0.95), ('haarcascade_profileface.xml', 1, 0.95)):
+            gg = np.ascontiguousarray(g[:, ::-1]) if flip else g
+            for (x, y, w, h) in cv2.CascadeClassifier(cv2.data.haarcascades + name).detectMultiScale(gg, 1.08, 4, minSize=(50, 50)):
+                if flip: x = g.shape[1] - x - w
+                X, Y, S = x0 + x / f, y0 + y / f, w / f
+                if not (0.4 * hh <= S <= 2.2 * hh): continue
+                a, b = int(X + 0.3 * S), int(X + 0.7 * S); col = m[:, a:b].any(1)
+                if not m[int(Y + 0.5 * S), int(X + 0.5 * S)]: continue
+                t = int(Y + 0.3 * S)
+                while t > 0 and col[t - 1]: t -= 1                      # up through the hair to the first empty row
+                if Y - t > 0.45 * S: continue                           # too much of him above it: not his head
+                if best is None or S > best[2]: best = (X + S / 2, float(min(t, Y + 0.1 * S)), S, Y + S * low)
+        if not best: notes.append(tag + ': no face found, head position as given'); return hd
+        ncx, ntop, S, bot = best; nhh = max(0.8 * S, bot - ntop)
+        if abs(ncx - cx) > 0.25 * hh or abs(nhh - hh) > 0.2 * hh: notes.append('%s: head moved to the face found (%d px aside, size x%.2f)' % (tag, round(ncx - cx), nhh / hh))
+        return ncx, ntop, nhh
+    except Exception as e:
+        notes.append(tag + ': face check failed (' + str(e)[:60] + ')'); return hd
 
 
 def placed(im, hd, t_head, t_cx, t_top, notes, tag):
@@ -82,7 +117,8 @@ def him(mask, cx, top, hh):
 def build(job):
     notes = []
     A, B = load(job['a']['src']), load(job['b']['src'])
-    ha, hb = head(job['a'], A), head(job['b'], B)
+    mb = mask_of(B)
+    ha, hb = refine(A, mask_of(A), head(job['a'], A), notes, 'top'), refine(B, mb, head(job['b'], B), notes, 'bottom')
     card = Image.new('RGB', (W, H), DARK)
     # ---- top half
     s, ox, oy = placed(A, ha, A_HEAD, A_CX, A_TOP, notes, 'top')
@@ -97,9 +133,7 @@ def build(job):
     card = Image.fromarray((arr * (1 - a) + np.array(DARK, np.float32) * a).astype(np.uint8))
     ImageDraw.Draw(card).rectangle((0, HH - LINE // 2, W, HH + LINE // 2 - 1), fill=(255, 255, 255))
     # ---- the lower player, cut out: sharp, in front of the line
-    k = min(1.0, 1800.0 / max(B.size)); small = B.resize((round(B.width * k), round(B.height * k)), Image.LANCZOS) if k < 1 else B
-    mk = cut(small).resize(B.size, Image.BILINEAR)
-    mk = him(mk, *hb)
+    mk = him(mb, *hb)
     if mk is None: return dict(ok=False, why='the cut-out missed the lower player', notes=notes)
     top = HH - OVER; hgt = H - top
     al = layer(mk, s, ox, oy + HH, top, hgt, 'L'); px = layer(B, s, ox, oy + HH, top, hgt)
