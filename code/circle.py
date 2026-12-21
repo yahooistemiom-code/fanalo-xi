@@ -181,7 +181,7 @@ def layout(src, notes):
     # owner rule, 21 Dec 2026 (measured on the approved circle cards): the scorer's head sits near the middle (43-53% across), its height
     # is about 15-18% of the card, its top 6-16% down; the circle (about a third of the card wide) is beside his head, at its height.
     # Every frame is scored against that layout and the closest wins; a frame with the scorer pushed to an edge or blown up is never used.
-    best = None; why = 'no room for the circle'; seen = {}
+    best = None; by = {}; why = 'no room for the circle'; seen = {}
     def miss(k, v):
         if k not in seen or v < seen[k][0]: seen[k] = (v, k)
     for z, b in outs:
@@ -203,8 +203,9 @@ def layout(src, notes):
             if r0[4] > 0.004 or r0[3] > 0.30: miss('scorer covers the circle', 2); continue
             lay = cutoff * 9 + abs(hxr - 0.48) * 4 + abs(hhr - 0.165) * 12 + abs(tpr - 0.11) * 3 + (z - 1) * 1.2 + abs(d - ideal) / ideal * 3 + r0[0]   # open the frame only as far as needed
             if best is None or lay < best[0]: best = (lay, r0, Mz, b, d, z, hxr, hhr)
+            if d not in by or lay < by[d][0]: by[d] = (lay, r0, Mz, b, d, z, hxr, hhr)   # the best frame for every circle size
     if not best: return None, (' | '.join(k for _, k in sorted(seen.values())[:3]) or why)
-    return dict(ph=ph, best=best), ''
+    return dict(ph=ph, best=best, by=by), ''
 
 def build(job):
     global D
@@ -221,19 +222,19 @@ def build(job):
         whys.append('photo %d: %s' % (k, why))
     if not L: return dict(ok=False, why='; '.join(whys)[:200], notes=notes)
     src = opts[pick]; ph = L['ph']
-    _, r0, M, box, D, z, hxr, hhr = L['best']
-    notes.append('main photo %d, layout: scorer x %.2f, head %.2f' % (pick, hxr, hhr))
-    cost, cx, cy, f, core = r0
+    D0 = L['best'][4]
     kk = (src['pw'] / ph.width) if src.get('pw') and abs(ph.width - src['pw']) > 2 else 1.0
-    crop_out = dict(x=int(round(box[0] * kk)), y=int(round(box[1] * kk)), w=int(round((box[2] - box[0]) * kk)), h=int(round((box[3] - box[1]) * kk)))
-    notes.append('frame x%.2f, circle %d' % (z, D))
     got = False
     for rp, rm, q, cap in find_reaction(job, notes):
         # head and shoulders fill the circle as on the approved cards (head about 40% of the circle); spread arms may run out of it
         fb = q.get('head') or face_box(rp, q)
         hh, hx, top = (fb[3] * 1.45, fb[0] + fb[2] / 2, fb[1] - 0.30 * fb[3]) if fb else (q['hh'], q['hx'], q['top'])
+        # the circle also follows the quality of this photo: the largest size at which his face is not enlarged more than 2.6 times
+        fit = [d for d in sorted(L['by'], reverse=True) if max(0.40 * d / hh, d / rp.width, d / rp.height) <= 2.65]
+        use = L['best'] if D0 in fit else L['by'][fit[0]] if fit else L['by'][min(L['by'])]
+        _, r0, M, box, D, z, hxr, hhr = use; cost, cx, cy, f, core = r0
         s = max(0.40 * D / hh, D / rp.width, D / rp.height)
-        if s > 2.6: notes.append('reaction photo too small (x%.1f): %s' % (s, cap[:40])); continue   # a blown-up face is soft
+        if s > 2.65: notes.append('reaction photo too small (x%.1f): %s' % (s, cap[:40])); continue   # a blown-up face is soft
         rw, rh = int(rp.width * s), int(rp.height * s)
         mx = hx if fb else 0.5 * q['hx'] + 0.5 * (q['a'] + q['b']) / 2
         ox = int(cx - mx * s); oy = int(cy - D / 2 - 0.15 * D - top * s)
@@ -244,6 +245,8 @@ def build(job):
         if oc > 0.003: notes.append('another person in the circle (%.3f): %s' % (oc, cap[:40])); continue
         got = True; break
     if not got: return dict(ok=False, why='no clean reaction photo', notes=notes)
+    crop_out = dict(x=int(round(box[0] * kk)), y=int(round(box[1] * kk)), w=int(round((box[2] - box[0]) * kk)), h=int(round((box[3] - box[1]) * kk)))
+    notes.append('main photo %d, layout: scorer x %.2f, head %.2f; frame x%.2f, circle %d, face x%.1f' % (pick, hxr, hhr, z, D, s))
     big = rp.resize((rw, rh), Image.LANCZOS)
     ca, cb = (fb[0] - 0.45 * fb[2], fb[0] + 1.45 * fb[2]) if fb else (q['a'] - 6, q['b'] + 6)   # only his head comes out of the circle, never an arm
     only = rm.copy(); dr = ImageDraw.Draw(only); dr.rectangle((0, 0, max(0, int(ca)), rm.height), fill=0); dr.rectangle((int(cb), 0, rm.width, rm.height), fill=0)
