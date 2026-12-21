@@ -54,9 +54,13 @@ def refine(im, mk, hd, notes, tag):
                 t = int(Y + 0.3 * S)
                 while t > 0 and col[t - 1]: t -= 1                      # up through the hair to the first empty row
                 if Y - t > 0.45 * S: continue                           # too much of him above it: not his head
-                if best is None or S > best[2]: best = (X + S / 2, float(min(t, Y + 0.1 * S)), S, Y + S * low, 'frontal' in name)
+                # owner, 21 Dec 2026 (Bellingham taken for Mbappe): the vision model knows WHO he is; a face further away belongs to somebody else
+                d = np.hypot(X + S / 2 - cx, Y + S / 2 - cy) / hh
+                if d > 0.75: continue
+                q = S / hh - 1.5 * d
+                if best is None or q > best[5]: best = (X + S / 2, float(min(t, Y + 0.1 * S)), S, Y + S * low, 'frontal' in name, q)
         if not best: notes.append(tag + ': no face found, head position as given'); return hd
-        ncx, ntop, S, bot, front = best; nhh = max(0.8 * S, bot - ntop)
+        ncx, ntop, S, bot, front, _ = best; nhh = max(0.8 * S, bot - ntop)
         nhh = min((1.9 if front else 1.25) * hh, max(0.8 * hh, nhh))                     # the face gives the place; the size stays near the one measured twice by the vision model
         if abs(ncx - cx) > 0.25 * hh or abs(nhh - hh) > 0.2 * hh: notes.append('%s: head moved to the face found (%d px aside, size x%.2f)' % (tag, round(ncx - cx), nhh / hh))
         return ncx, ntop, nhh
