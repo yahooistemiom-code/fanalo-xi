@@ -49,13 +49,14 @@ def person(mk):
 def disc(d, ss=4):
     m = Image.new('L', (d * ss, d * ss), 0); ImageDraw.Draw(m).ellipse((0, 0, d * ss - 1, d * ss - 1), fill=255); return m.resize((d, d), Image.LANCZOS)
 
-def place(M, D=D):
+def place(M, D=D, side=''):
     """circle centre: tucked a little behind the scorer (about 10%, never over 18% hidden), its middle never hidden, high up in a corner, clear of the mark and the score box"""
     k = 12; sm = np.asarray(M.resize((W // k, H // k))) > 100; sh, sw = sm.shape; r = D / 2 / k
     yy, xx = np.mgrid[-int(r):int(r) + 1, -int(r):int(r) + 1]; dd = xx * xx + yy * yy; full = dd <= r * r; core = dd <= (0.62 * r) ** 2
     best = None
     for cy in range(int(D / 2 + 150), int(BOX_TOP - 70 - D / 2), 24):
         for cx in range(int(D / 2 + 70), int(W - D / 2 - 70), 24):
+            if (side == 'left' and cx > W / 2) or (side == 'right' and cx < W / 2): continue   # only the corner the check found calm and empty
             if not (cx + D / 2 < MARK[0] or cx - D / 2 > MARK[2] or cy + D / 2 < MARK[1] or cy - D / 2 > MARK[3]): continue
             X, Y = int(cx / k), int(cy / k); y0, x0 = Y - int(r), X - int(r)
             if y0 < 0 or x0 < 0 or y0 + full.shape[0] > sh or x0 + full.shape[1] > sw: continue
@@ -142,7 +143,7 @@ def build(job):
     for z, b in outs:
         Mz = ML.crop((b[0] - bl[0], b[1] - bl[1], b[2] - bl[0], b[3] - bl[1])).resize((W, H), Image.LANCZOS).filter(ImageFilter.GaussianBlur(1))
         for d in ((760, 690) if z == 1.0 else (760, 720)):
-            r0 = place(Mz, d)
+            r0 = place(Mz, d, job.get('side') or '')
             if not r0: continue
             if r0[4] > 0.004 or r0[3] > 0.30: why = 'the scorer would cover the circle (%.2f, %.3f)' % (r0[3], r0[4]); continue
             best = r0; M = Mz; box = b; D = d; break
@@ -155,9 +156,14 @@ def build(job):
     r = find_reaction(job, notes)
     if not r: return dict(ok=False, why='no clean reaction photo', notes=notes)
     rp, rm, q, cap = r
-    s = max(0.46 * D / q['hh'], D / rp.width, D / rp.height)
+    # his head and shoulders fill the circle, his body centred in it, never cut at the sides
+    s = 0.40 * D / q['hh']
+    bw = max(1, q['b'] - q['a'])
+    if bw * s > 0.92 * D: s = max(0.30 * D / q['hh'], 0.92 * D / bw)
+    s = max(s, D / rp.width, D / rp.height)
     rw, rh = int(rp.width * s), int(rp.height * s)
-    ox = int(cx - q['hx'] * s); oy = int(cy - D / 2 - 0.15 * D - q['top'] * s)
+    mx = 0.5 * q['hx'] + 0.5 * (q['a'] + q['b']) / 2
+    ox = int(cx - mx * s); oy = int(cy - D / 2 - 0.15 * D - q['top'] * s)
     ox = min(int(cx - D / 2), max(int(cx + D / 2) - rw, ox)); oy = max(int(cy + D / 2) - rh, oy)      # the photo always fills the circle
     big = rp.resize((rw, rh), Image.LANCZOS)
     only = rm.copy(); dr = ImageDraw.Draw(only); dr.rectangle((0, 0, max(0, q['a'] - 6), rm.height), fill=0); dr.rectangle((q['b'] + 6, 0, rm.width, rm.height), fill=0)   # only he comes out of the circle
