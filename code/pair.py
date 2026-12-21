@@ -94,10 +94,18 @@ def placed(im, hd, t_head, t_cx, t_top, notes, tag):
     if s > MAXS * 1.35: raise Small('%s photo too small (it would be enlarged x%.1f)' % (tag, s))
     if s > MAXS: notes.append('%s: small photo, player drawn at %.0f%% size to stay sharp' % (tag, MAXS / s * 100)); s = MAXS
     s = max(s, HH / im.height * 0.72)                         # never a thin strip
-    w, h = im.width * s, im.height * s; ox, oy = t_cx - cx * s, t_top - top * s
-    nx = min(0.0, max(W - w, ox)) if w >= W else ox
-    if abs(nx - ox) <= 0.10 * W: ox = nx
-    return s, ox, oy
+    def at(s):
+        w, h = im.width * s, im.height * s; ox, oy = t_cx - cx * s, t_top - top * s
+        nx = min(0.0, max(W - w, ox)) if w >= W else ox
+        if abs(nx - ox) <= 0.10 * W: ox = nx
+        return s, ox, oy
+    r = at(s)
+    if gap(im, *r) > 0.10:                                    # a close photo: draw it a little larger so it fills its half
+        for k in (1.1, 1.2, 1.3):
+            if s * k > MAXS: break
+            r2 = at(s * k)
+            if gap(im, *r2) <= 0.10: notes.append('%s: drawn %d%% larger to fill its half' % (tag, round((k - 1) * 100))); return r2
+    return r
 
 
 def layer(im, s, ox, oy, top, height, mode='RGB'):
