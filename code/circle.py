@@ -63,7 +63,7 @@ def place(M, D=D, side=''):
             win = sm[y0:y0 + full.shape[0], x0:x0 + full.shape[1]]
             f = (win & full).sum() / full.sum(); c = (win & core).sum() / full.sum()
             if f > 0.18: continue                                     # mostly in the open: never squeezed between heads
-            cost = abs(f - 0.10) * 6 + c * 40 + cy / H * 2.0 + min(cx, W - cx) / W * 1.6   # high up, out in a corner, like the reference cards
+            cost = abs(f - 0.10) * 6 + c * 40 + cy / H * 2.0 + min(cx, W - cx) / W * 1.6 + (0.3 if cx < W / 2 else 0)   # high up, out in a corner (right preferred), like the reference cards
             if best is None or cost < best[0]: best = (cost, cx, cy, float(f), float(c))
     return best
 
@@ -143,6 +143,7 @@ def others_in_circle(rm, q, cx, cy, ox, oy, s, D):
 
 def layout(src, notes):
     """the best frame of one main photo for the circle layout, or (None, why)"""
+    if src.get('side') == 'skip': return None, 'no free corner behind his head'
     ph = load(src['photo']); c = dict(src['crop'])
     if src.get('pw') and abs(ph.width - src['pw']) > 2:
         k = ph.width / src['pw']; c = {a: v * k for a, v in c.items()}
@@ -218,7 +219,8 @@ def build(job):
         got = True; break
     if not got: return dict(ok=False, why='no clean reaction photo', notes=notes)
     big = rp.resize((rw, rh), Image.LANCZOS)
-    only = rm.copy(); dr = ImageDraw.Draw(only); dr.rectangle((0, 0, max(0, q['a'] - 6), rm.height), fill=0); dr.rectangle((q['b'] + 6, 0, rm.width, rm.height), fill=0)   # only he comes out of the circle
+    ca, cb = (fb[0] - 0.45 * fb[2], fb[0] + 1.45 * fb[2]) if fb else (q['a'] - 6, q['b'] + 6)   # only his head comes out of the circle, never an arm
+    only = rm.copy(); dr = ImageDraw.Draw(only); dr.rectangle((0, 0, max(0, int(ca)), rm.height), fill=0); dr.rectangle((int(cb), 0, rm.width, rm.height), fill=0)
     bigm = only.resize((rw, rh), Image.LANCZOS).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(0.8))
     layer = Image.new('RGBA', (W, H), (0, 0, 0, 0)); photo = Image.new('RGBA', (W, H), (0, 0, 0, 0)); photo.paste(big, (ox, oy))
     lm = Image.new('L', (W, H), 0); lm.paste(bigm, (ox, oy))
