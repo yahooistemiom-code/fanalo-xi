@@ -129,12 +129,11 @@ def others_in_circle(rm, q, cx, cy, ox, oy, s, D):
     band = (xx >= q['a'] - 6) & (xx <= q['b'] + 6)
     return float((m & disc & ~band).sum() / max(1, disc.sum()))
 
-def build(job):
-    global D
-    notes = []
-    ph = load(job['photo']); c = dict(job['crop'])
-    if job.get('pw') and abs(ph.width - job['pw']) > 2:
-        k = ph.width / job['pw']; c = {a: v * k for a, v in c.items()}
+def layout(src, notes):
+    """the best frame of one main photo for the circle layout, or (None, why)"""
+    ph = load(src['photo']); c = dict(src['crop'])
+    if src.get('pw') and abs(ph.width - src['pw']) > 2:
+        k = ph.width / src['pw']; c = {a: v * k for a, v in c.items()}
     box = tuple(int(round(v)) for v in (c['x'], c['y'], c['x'] + c['w'], c['y'] + c['h']))
     # a tight hero crop may leave no room: try a smaller circle, then open the frame a little (never past the photo edge)
     c0 = dict(x=box[0], y=box[1], w=box[2] - box[0], h=box[3] - box[1]); outs = []
@@ -162,17 +161,34 @@ def build(job):
         if not (0.34 <= hxr <= 0.62) or not (0.11 <= hhr <= 0.22) or not (0.04 <= tpr <= 0.22):
             why = 'scorer off the circle layout (x %.2f, head %.2f, top %.2f)' % (hxr, hhr, tpr); continue
         for d in (720, 690):
-            r0 = place(Mz, d, job.get('side') or '')
+            r0 = place(Mz, d, src.get('side') or '')
             if not r0: continue
             if r0[4] > 0.004 or r0[3] > 0.30: why = 'the scorer would cover the circle (%.2f, %.3f)' % (r0[3], r0[4]); continue
             if not (0.12 * H <= r0[2] <= 0.34 * H): why = 'circle not at head height'; continue
             lay = abs(hxr - 0.48) * 4 + abs(hhr - 0.165) * 12 + abs(tpr - 0.11) * 3 + r0[0]
             if best is None or lay < best[0]: best = (lay, r0, Mz, b, d, z, hxr, hhr)
-    if not best: return dict(ok=False, why=why, notes=notes)
-    _, r0, M, box, D, z, hxr, hhr = best
-    notes.append('layout: scorer x %.2f, head %.2f' % (hxr, hhr))
+    if not best: return None, why
+    return dict(ph=ph, best=best), ''
+
+def build(job):
+    global D
+    notes = []
+    # the main photo first, then up to three other photos the card accepted: the first one that fits the circle layout is used (owner, 21 Dec 2026)
+    opts = [dict(photo=job['photo'], crop=job['crop'], pw=job.get('pw'), side=job.get('side') or '')]
+    opts += [dict(photo=a['photo'], crop=a['crop'], pw=a.get('pw'), side=a.get('side') or '') for a in (job.get('alts') or [])[:3]
+             if isinstance(a, dict) and re.match(r'https://', str(a.get('photo') or '')) and isinstance(a.get('crop'), dict)]
+    L = None; pick = 0; whys = []
+    for k, o in enumerate(opts):
+        try: L, why = layout(o, notes)
+        except Exception as e: L, why = None, 'error ' + str(e)[:60]
+        if L: pick = k; break
+        whys.append('photo %d: %s' % (k, why))
+    if not L: return dict(ok=False, why='; '.join(whys)[:200], notes=notes)
+    src = opts[pick]; ph = L['ph']
+    _, r0, M, box, D, z, hxr, hhr = L['best']
+    notes.append('main photo %d, layout: scorer x %.2f, head %.2f' % (pick, hxr, hhr))
     cost, cx, cy, f, core = r0
-    kk = (job['pw'] / ph.width) if job.get('pw') and abs(ph.width - job['pw']) > 2 else 1.0
+    kk = (src['pw'] / ph.width) if src.get('pw') and abs(ph.width - src['pw']) > 2 else 1.0
     crop_out = dict(x=int(round(box[0] * kk)), y=int(round(box[1] * kk)), w=int(round((box[2] - box[0]) * kk)), h=int(round((box[3] - box[1]) * kk)))
     notes.append('frame x%.2f, circle %d' % (z, D))
     got = False
@@ -207,7 +223,7 @@ def build(job):
     a = ImageChops.multiply(layer.getchannel('A'), ImageChops.invert(M)); layer.putalpha(a)
     bb = a.point(lambda v: 255 if v > 2 else 0).getbbox(); out = layer.crop(bb)
     buf = io.BytesIO(); out.save(buf, 'PNG', optimize=True)
-    return dict(ok=True, x=bb[0], y=bb[1], w=bb[2] - bb[0], h=bb[3] - bb[1], png=base64.b64encode(buf.getvalue()).decode(), crop=crop_out, react=cap, hidden=round(f, 2), notes=notes)
+    return dict(ok=True, pick=pick, x=bb[0], y=bb[1], w=bb[2] - bb[0], h=bb[3] - bb[1], png=base64.b64encode(buf.getvalue()).decode(), crop=crop_out, react=cap, hidden=round(f, 2), notes=notes)
 
 if __name__ == '__main__':
     # on GitHub the job comes from the dispatch event file (never from the environment, which is printed in the public log)
