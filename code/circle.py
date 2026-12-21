@@ -7,6 +7,8 @@ from PIL import Image, ImageDraw, ImageFilter, ImageChops
 W, H = 2160, 2700
 UA = {'User-Agent': 'FanaloMatchDesk/1.0'}
 D, RING = 760, 13                      # circle diameter and white ring, card pixels
+DMIN, DMAX = 620, 820                  # the smallest and the largest circle
+SIZES = (820, 780, 740, 700, 660, 620)
 MARK = (40, 30, 400, 300)              # Fanalo mark (card pixels): the circle never touches it
 BOX_TOP = 0.72 * H                     # top of the score box
 WORDS = r'reacts?|reacting|dejected|looks on|look on|disappoint\w*|frustrat\w*|despair\w*|after conceding|looks dejected|stands dejected|rues'
@@ -49,12 +51,13 @@ def person(mk):
 def disc(d, ss=4):
     m = Image.new('L', (d * ss, d * ss), 0); ImageDraw.Draw(m).ellipse((0, 0, d * ss - 1, d * ss - 1), fill=255); return m.resize((d, d), Image.LANCZOS)
 
-def place(M, D=D, side=''):
+def place(M, D=D, side='', ylo=0.0, yhi=1.0):
     """circle centre: tucked a little behind the scorer (about 10%, never over 18% hidden), its middle never hidden, high up in a corner, clear of the mark and the score box"""
     k = 12; sm = np.asarray(M.resize((W // k, H // k))) > 100; sh, sw = sm.shape; r = D / 2 / k
     yy, xx = np.mgrid[-int(r):int(r) + 1, -int(r):int(r) + 1]; dd = xx * xx + yy * yy; full = dd <= r * r; core = dd <= (0.62 * r) ** 2
     best = None
     for cy in range(int(D / 2 + 150), int(BOX_TOP - 70 - D / 2), 24):
+        if not (ylo * H <= cy <= yhi * H): continue
         for cx in range(int(D / 2 + 70), int(W - D / 2 - 70), 24):
             if (side == 'left' and cx > W / 2) or (side == 'right' and cx < W / 2): continue   # only the corner the check found calm and empty
             if not (cx + D / 2 < MARK[0] or cx - D / 2 > MARK[2] or cy + D / 2 < MARK[1] or cy - D / 2 > MARK[3]): continue
@@ -175,12 +178,14 @@ def layout(src, notes):
         hxr, hhr, tpr = hp['hx'] / W, hp['hh'] / H, hp['top'] / H
         if not (0.34 <= hxr <= 0.62) or not (0.11 <= hhr <= 0.22) or not (0.04 <= tpr <= 0.22):
             miss('layout x %.2f head %.2f top %.2f z %.2f' % (hxr, hhr, tpr, z), abs(hxr - 0.48) + abs(hhr - 0.165)); continue
-        for d in (720, 690):
-            r0 = place(Mz, d, src.get('side') or '')
+        # owner rule, 21 Dec 2026: the circle is not one fixed size. It follows the scorer: about 1.6 times his head, never under 620 (29% of the
+        # card width) and never over 820 (38%); its middle stays near the height of his head, on the free side.
+        ideal = min(DMAX, max(DMIN, 1.62 * hhr * H)); hc = tpr + hhr / 2
+        for d in SIZES:
+            r0 = place(Mz, d, src.get('side') or '', max(0.12, hc - 0.10), min(0.40, hc + 0.14))
             if not r0: miss('no circle spot (x %.2f z %.2f)' % (hxr, z), 1); continue
             if r0[4] > 0.004 or r0[3] > 0.30: miss('scorer covers the circle', 2); continue
-            if not (0.12 * H <= r0[2] <= 0.34 * H): miss('circle not at head height (y %.2f)' % (r0[2] / H), 3); continue
-            lay = abs(hxr - 0.48) * 4 + abs(hhr - 0.165) * 12 + abs(tpr - 0.11) * 3 + (z - 1) * 1.2 + r0[0]   # open the frame only as far as needed
+            lay = abs(hxr - 0.48) * 4 + abs(hhr - 0.165) * 12 + abs(tpr - 0.11) * 3 + (z - 1) * 1.2 + abs(d - ideal) / ideal * 3 + r0[0]   # open the frame only as far as needed
             if best is None or lay < best[0]: best = (lay, r0, Mz, b, d, z, hxr, hhr)
     if not best: return None, (' | '.join(k for _, k in sorted(seen.values())[:3]) or why)
     return dict(ph=ph, best=best), ''
