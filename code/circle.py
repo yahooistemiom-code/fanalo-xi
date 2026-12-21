@@ -117,9 +117,17 @@ def find_reaction(job, notes):
             if not p: notes.append('no person: ' + cap[:40]); continue
             if p['share'] < 0.62 or p['wfrac'] > 0.7 or p['hh'] < im.height * 0.07 or p['top'] < 2:
                 notes.append('not one clear person (share %.2f, width %.2f, head %d): %s' % (p['share'], p['wfrac'], p['hh'], cap[:40])); continue
-            return im, mk, p, cap
+            yield im, mk, p, cap
         except Exception as e: notes.append('reaction failed: ' + str(e)[:80])
-    return None
+
+def others_in_circle(rm, q, cx, cy, ox, oy, s, D):
+    """share of the circle covered by ANY other person of the reaction photo (owner rule: only he is in the circle, not even half a face at the edge)"""
+    m = np.asarray(rm) > 100; h, w = m.shape
+    rx, ry, rr = (cx - ox) / s, (cy - oy) / s, D / 2 / s
+    yy, xx = np.ogrid[0:h, 0:w]
+    disc = (xx - rx) ** 2 + (yy - ry) ** 2 <= rr * rr
+    band = (xx >= q['a'] - 6) & (xx <= q['b'] + 6)
+    return float((m & disc & ~band).sum() / max(1, disc.sum()))
 
 def build(job):
     global D
@@ -131,7 +139,7 @@ def build(job):
     # a tight hero crop may leave no room: try a smaller circle, then open the frame a little (never past the photo edge)
     c0 = dict(x=box[0], y=box[1], w=box[2] - box[0], h=box[3] - box[1]); outs = []
     # a scorer who fills the frame leaves no room: slide the frame so he stands off-centre (the circle takes the free side), then open it a little
-    for z in (1.0, 1.15, 1.32, 1.5):
+    for z in (1.0, 1.15, 1.32, 1.5, 1.7):
         w = c0['w'] * z; h = c0['h'] * z
         if w > ph.width or h > ph.height: break
         y = min(max(0, c0['y'] - (h - c0['h']) * 0.10), ph.height - h)
@@ -142,32 +150,46 @@ def build(job):
             if not any(o[1] == bx for o in outs): outs.append((z, bx))
     bl = (min(o[1][0] for o in outs), min(o[1][1] for o in outs), max(o[1][2] for o in outs), max(o[1][3] for o in outs))
     ML = cut(ph.crop(bl))                                           # one cut-out of the area all frames share serves them all
+    # owner rule, 21 Dec 2026 (measured on the approved circle cards): the scorer's head sits near the middle (43-53% across), its height
+    # is about 15-18% of the card, its top 6-16% down; the circle (about a third of the card wide) is beside his head, at its height.
+    # Every frame is scored against that layout and the closest wins; a frame with the scorer pushed to an edge or blown up is never used.
     best = None; why = 'no room for the circle'
     for z, b in outs:
         Mz = ML.crop((b[0] - bl[0], b[1] - bl[1], b[2] - bl[0], b[3] - bl[1])).resize((W, H), Image.LANCZOS).filter(ImageFilter.GaussianBlur(1))
-        for d in ((760, 690) if z == 1.0 else (760, 720)):
+        hp = person(Mz)
+        if not hp: continue
+        hxr, hhr, tpr = hp['hx'] / W, hp['hh'] / H, hp['top'] / H
+        if not (0.34 <= hxr <= 0.62) or not (0.11 <= hhr <= 0.22) or not (0.04 <= tpr <= 0.22):
+            why = 'scorer off the circle layout (x %.2f, head %.2f, top %.2f)' % (hxr, hhr, tpr); continue
+        for d in (720, 690):
             r0 = place(Mz, d, job.get('side') or '')
             if not r0: continue
             if r0[4] > 0.004 or r0[3] > 0.30: why = 'the scorer would cover the circle (%.2f, %.3f)' % (r0[3], r0[4]); continue
-            best = r0; M = Mz; box = b; D = d; break
-        if best: break
+            if not (0.12 * H <= r0[2] <= 0.34 * H): why = 'circle not at head height'; continue
+            lay = abs(hxr - 0.48) * 4 + abs(hhr - 0.165) * 12 + abs(tpr - 0.11) * 3 + r0[0]
+            if best is None or lay < best[0]: best = (lay, r0, Mz, b, d, z, hxr, hhr)
     if not best: return dict(ok=False, why=why, notes=notes)
-    cost, cx, cy, f, core = best
+    _, r0, M, box, D, z, hxr, hhr = best
+    notes.append('layout: scorer x %.2f, head %.2f' % (hxr, hhr))
+    cost, cx, cy, f, core = r0
     kk = (job['pw'] / ph.width) if job.get('pw') and abs(ph.width - job['pw']) > 2 else 1.0
     crop_out = dict(x=int(round(box[0] * kk)), y=int(round(box[1] * kk)), w=int(round((box[2] - box[0]) * kk)), h=int(round((box[3] - box[1]) * kk)))
     notes.append('frame x%.2f, circle %d' % (z, D))
-    r = find_reaction(job, notes)
-    if not r: return dict(ok=False, why='no clean reaction photo', notes=notes)
-    rp, rm, q, cap = r
-    # his head and shoulders fill the circle, his body centred in it, never cut at the sides
-    s = 0.40 * D / q['hh']
-    bw = max(1, q['b'] - q['a'])
-    if bw * s > 0.92 * D: s = max(0.30 * D / q['hh'], 0.92 * D / bw)
-    s = max(s, D / rp.width, D / rp.height)
-    rw, rh = int(rp.width * s), int(rp.height * s)
-    mx = 0.5 * q['hx'] + 0.5 * (q['a'] + q['b']) / 2
-    ox = int(cx - mx * s); oy = int(cy - D / 2 - 0.15 * D - q['top'] * s)
-    ox = min(int(cx - D / 2), max(int(cx + D / 2) - rw, ox)); oy = max(int(cy + D / 2) - rh, oy)      # the photo always fills the circle
+    got = False
+    for rp, rm, q, cap in find_reaction(job, notes):
+        # his head and shoulders fill the circle, his body centred in it, never cut at the sides
+        s = 0.40 * D / q['hh']
+        bw = max(1, q['b'] - q['a'])
+        if bw * s > 0.92 * D: s = max(0.30 * D / q['hh'], 0.92 * D / bw)
+        s = max(s, D / rp.width, D / rp.height)
+        rw, rh = int(rp.width * s), int(rp.height * s)
+        mx = 0.5 * q['hx'] + 0.5 * (q['a'] + q['b']) / 2
+        ox = int(cx - mx * s); oy = int(cy - D / 2 - 0.15 * D - q['top'] * s)
+        ox = min(int(cx - D / 2), max(int(cx + D / 2) - rw, ox)); oy = max(int(cy + D / 2) - rh, oy)      # the photo always fills the circle
+        oc = others_in_circle(rm, q, cx, cy, ox, oy, s, D)
+        if oc > 0.003: notes.append('another person in the circle (%.3f): %s' % (oc, cap[:40])); continue
+        got = True; break
+    if not got: return dict(ok=False, why='no clean reaction photo', notes=notes)
     big = rp.resize((rw, rh), Image.LANCZOS)
     only = rm.copy(); dr = ImageDraw.Draw(only); dr.rectangle((0, 0, max(0, q['a'] - 6), rm.height), fill=0); dr.rectangle((q['b'] + 6, 0, rm.width, rm.height), fill=0)   # only he comes out of the circle
     bigm = only.resize((rw, rh), Image.LANCZOS).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(0.8))
