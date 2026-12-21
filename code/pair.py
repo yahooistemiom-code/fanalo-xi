@@ -176,6 +176,7 @@ def build(job):
     if not ok['top'] or not ok['lower']: return dict(ok=False, why='no %s photo could be downloaded' % ('top' if not ok['top'] else 'lower'), notes=log)
     for ia in ok['top']:
         for ib in ok['lower']:
+            if As[ia]['src'] == Bs[ib]['src']: continue   # two moments of one player: never the same photo in both halves
             try: res = _one(As[ia], Bs[ib])
             except Small as e: res = dict(ok=False, why=str(e), notes=[])
             if res.get('ok'):
