@@ -175,7 +175,7 @@ def pops(sil, cx, cy, D, x, y, hh):
     zone = (np.abs(xx - x) <= 1.0 * hh) & (yy >= y - 1.05 * hh)
     if (vis & ~zone).sum() > 0.004 * n: return 'an arm or something else would stick out'
     if (vis & (m < 215)).sum() > 0.22 * n: return 'the edge of his hair is not clean'
-    core = (((xx - x) / (0.34 * hh)) ** 2 + ((yy - y) / (0.42 * hh)) ** 2) <= 1
+    core = (((xx - x) / (0.24 * hh)) ** 2 + ((yy - y) / (0.40 * hh)) ** 2) <= 1
     if (m[core] > 200).mean() < 0.985: return 'the cut-out misses a part of his head'
     return ''
 
