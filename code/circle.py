@@ -193,12 +193,15 @@ def layout(src, notes):
             miss('layout x %.2f head %.2f top %.2f z %.2f' % (hxr, hhr, tpr, z), abs(hxr - 0.48) + abs(hhr - 0.165)); continue
         # owner rule, 21 Dec 2026: the circle is not one fixed size. It follows the scorer: about 1.6 times his head, never under 620 (29% of the
         # card width) and never over 820 (38%); its middle stays near the height of his head, on the free side.
+        # a team-mate cut in half at the left or right edge looks careless: such a frame costs points
+        ms = np.asarray(Mz.resize((216, 270))) > 120; ga, gb = hp['a'] / W * 216, hp['b'] / W * 216
+        cutoff = max(float(ms[20:190, :10].mean()) if ga > 14 else 0.0, float(ms[20:190, -10:].mean()) if gb < 202 else 0.0)
         ideal = min(DMAX, max(DMIN, 1.62 * hhr * H)); hc = tpr + hhr / 2
         for d in SIZES:
             r0 = place(Mz, d, src.get('side') or '', max(0.12, hc - 0.10), min(0.40, hc + 0.14))
             if not r0: miss('no circle spot (x %.2f z %.2f)' % (hxr, z), 1); continue
             if r0[4] > 0.004 or r0[3] > 0.30: miss('scorer covers the circle', 2); continue
-            lay = abs(hxr - 0.48) * 4 + abs(hhr - 0.165) * 12 + abs(tpr - 0.11) * 3 + (z - 1) * 1.2 + abs(d - ideal) / ideal * 3 + r0[0]   # open the frame only as far as needed
+            lay = cutoff * 9 + abs(hxr - 0.48) * 4 + abs(hhr - 0.165) * 12 + abs(tpr - 0.11) * 3 + (z - 1) * 1.2 + abs(d - ideal) / ideal * 3 + r0[0]   # open the frame only as far as needed
             if best is None or lay < best[0]: best = (lay, r0, Mz, b, d, z, hxr, hhr)
     if not best: return None, (' | '.join(k for _, k in sorted(seen.values())[:3]) or why)
     return dict(ph=ph, best=best), ''
@@ -246,7 +249,12 @@ def build(job):
     only = rm.copy(); dr = ImageDraw.Draw(only); dr.rectangle((0, 0, max(0, int(ca)), rm.height), fill=0); dr.rectangle((int(cb), 0, rm.width, rm.height), fill=0)
     bigm = only.resize((rw, rh), Image.LANCZOS).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(0.8))
     layer = Image.new('RGBA', (W, H), (0, 0, 0, 0)); photo = Image.new('RGBA', (W, H), (0, 0, 0, 0)); photo.paste(big, (ox, oy))
+    bigm = bigm.point(lambda v: max(0, min(255, int((v - 140) * 2.7))))      # half-transparent bits of background stuck to his hair go
     lm = Image.new('L', (W, H), 0); lm.paste(bigm, (ox, oy))
+    if fb:                                                                    # and only what lies on his head (a rounded box around it) may stick out
+        ex, ey = 0.62 * hh * s * 0.92, 0.58 * hh * s; yy, xx = np.ogrid[0:H, 0:W]
+        keep = (np.abs((xx - (ox + hx * s)) / ex) ** 2.4 + np.abs((yy - (oy + (top + hh / 2) * s)) / ey) ** 2.4) <= 1
+        lm = ImageChops.multiply(lm, Image.fromarray((keep * 255).astype('uint8')).filter(ImageFilter.GaussianBlur(3)))
     sd = Image.new('L', (W, H), 0); ImageDraw.Draw(sd).ellipse((cx - D / 2 + 10, cy - D / 2 + 26, cx + D / 2 + 10, cy + D / 2 + 26), fill=140)
     layer = Image.composite(Image.new('RGBA', (W, H), (0, 0, 0, 255)), layer, sd.filter(ImageFilter.GaussianBlur(34)))
     ring = Image.new('L', (W, H), 0); ring.paste(disc(D + 2 * RING), (int(cx - D / 2 - RING), int(cy - D / 2 - RING)))
