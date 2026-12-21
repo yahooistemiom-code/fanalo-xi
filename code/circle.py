@@ -69,7 +69,7 @@ def find_reaction(job, notes):
     """a photo of the beaten side from this match whose caption says he reacts / looks dejected; one clear person"""
     if job.get('react'): cands = [(job['react'], 'given')]
     else:
-        opp, win, date = job['opp'], job.get('win', ''), job['date']
+        opp, win, date = job['opp'], job.get('win', ''), str(job.get('date') or '00000000')
         days = {date[4:8]}
         try:
             import datetime
@@ -104,8 +104,9 @@ def find_reaction(job, notes):
         if re.fullmatch(r'[a-z0-9_.]+', str(job.get('slug') or '')) and re.fullmatch(r'\d+', str(job.get('oppId') or '')):   # the beaten club's own news feed
             try: walk(json.loads(get('https://site.api.espn.com/apis/site/v2/sports/soccer/%s/news?team=%s&limit=50' % (job['slug'], job['oppId']))))
             except Exception as e: notes.append('team feed: ' + str(e)[:60])
-        notes.append('reaction photos by caption: %d, spare %d' % (len(cands), len(spare))); cands = cands[:4] + spare[:3]
-    for url, cap in cands[:6]:
+        g = [(str(r.get('url')), str(r.get('cap') or '')[:160]) for r in (job.get('reacts') or []) if isinstance(r, dict) and re.match(r'https://', str(r.get('url') or ''))]   # Google (n8n searched the last 24 hours): tried first
+        notes.append('reaction photos: google %d, espn by caption %d, spare %d' % (len(g), len(cands), len(spare))); cands = g[:5] + cands[:4] + spare[:3]
+    for url, cap in cands[:9]:
         try:
             im = load(url); mk = cut(im); p = person(mk)
             if not p: notes.append('no person: ' + cap[:40]); continue
