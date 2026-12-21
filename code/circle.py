@@ -27,11 +27,11 @@ def cut(img):
     if _sess is None: _sess = new_session('isnet-general-use')
     return remove(img, session=_sess, only_mask=True, post_process_mask=False).convert('L')
 
-def person(mk):
+def person(mk, at_x=None):
     """the main person of a mask: column band with the most mask -> a, b, top, bot, head centre x, head height, share of the mask that is him"""
     m = np.asarray(mk) > 128; h, w = m.shape; cols = m.sum(0)
     if cols.max() < h * 0.15: return None
-    c = int(cols.argmax()); a = b = c; lim = max(2, h * 0.01)
+    c = min(w - 1, max(0, int(at_x))) if at_x is not None else int(cols.argmax()); a = b = c; lim = max(2, h * 0.01)
     while a > 0 and cols[a - 1] > lim: a -= 1
     while b < w - 1 and cols[b + 1] > lim: b += 1
     rows = np.where(m[:, a:b + 1].any(1))[0]; top, bot = int(rows[0]), int(rows[-1])
@@ -72,6 +72,7 @@ def place(M, D=D, side='', ylo=0.0, yhi=1.0):
 
 def find_reaction(job, notes):
     """a photo of the beaten side from this match whose caption says he reacts / looks dejected; one clear person"""
+    heads = {str(r.get('url')): r.get('head') for r in (job.get('reacts') or []) if isinstance(r, dict)}
     if job.get('react'): cands = [(job['react'], 'given')]
     elif job.get('checked'):   # n8n's Gemini look already vetted Google and ESPN pictures: only those, never an unchecked one
         cands = [(str(r.get('url')), str(r.get('cap') or '')[:160]) for r in (job.get('reacts') or []) if isinstance(r, dict) and re.match(r'https://', str(r.get('url') or ''))]
@@ -116,12 +117,24 @@ def find_reaction(job, notes):
         notes.append('reaction photos: google %d, espn by caption %d, spare %d' % (len(g), len(cands), len(spare))); cands = g[:5] + cands[:4] + spare[:3]
     for url, cap in cands[:9]:
         try:
-            im = load(url); mk = cut(im); p = person(mk)
+            im = load(url); mk = cut(im); hd = head_box(heads.get(url), im, mk); p = person(mk, hd[0] + hd[2] / 2 if hd else None)
+            if p: p['head'] = hd
             if not p: notes.append('no person: ' + cap[:40]); continue
-            if p['share'] < 0.62 or p['wfrac'] > 0.7 or p['hh'] < im.height * 0.07 or p['top'] < 2:
+            if (not hd and p['share'] < 0.62) or p['wfrac'] > 0.7 or p['hh'] < im.height * 0.07 or p['top'] < 2:
                 notes.append('not one clear person (share %.2f, width %.2f, head %d): %s' % (p['share'], p['wfrac'], p['hh'], cap[:40])); continue
             yield im, mk, p, cap
         except Exception as e: notes.append('reaction failed: ' + str(e)[:80])
+
+def head_box(hd, img, mk):
+    """the head n8n's Gemini look marked ([ymin, xmin, ymax, xmax], 0-1000), as a face square like face_box gives; None when the cut-out has no head there"""
+    try:
+        y0, x0, y1, x1 = [float(v) / 1000 for v in hd]; x0, x1, y0, y1 = x0 * img.width, x1 * img.width, y0 * img.height, y1 * img.height
+        h = y1 - y0; w = x1 - x0
+        if h < 24 or w < 16 or not (0.45 < w / h < 1.6): return None
+        m = np.asarray(mk) > 100
+        if m[int(y0):int(y1), int(x0):int(x1)].mean() < 0.35: return None
+        f = h / 1.45; return (x0 + x1) / 2 - f / 2, y0 + 0.30 * f, f, f
+    except Exception: return None
 
 def face_box(img, q):
     """his face (OpenCV), the biggest one inside his own columns: a raised arm makes the mask-measured head too big"""
@@ -130,7 +143,7 @@ def face_box(img, q):
         g = cv2.cvtColor(np.asarray(img), cv2.COLOR_RGB2GRAY)
         cc = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
         fs = cc.detectMultiScale(g, 1.08, 5, minSize=(max(24, img.width // 40), max(24, img.width // 40)))
-        fs = [f for f in fs if q['a'] - 10 <= f[0] + f[2] / 2 <= q['b'] + 10]
+        fs = [f for f in fs if q['a'] - 10 <= f[0] + f[2] / 2 <= q['b'] + 10 and f[1] + f[3] / 2 - q['top'] < 1.6 * f[3] + 0.12 * (q['bot'] - q['top'])]   # at the top of him: a shirt number is not a face
         if not len(fs): return None
         x, y, w, h = max(fs, key=lambda f: f[2] * f[3]); return float(x), float(y), float(w), float(h)
     except Exception: return None
@@ -214,13 +227,16 @@ def build(job):
     got = False
     for rp, rm, q, cap in find_reaction(job, notes):
         # head and shoulders fill the circle as on the approved cards (head about 40% of the circle); spread arms may run out of it
-        fb = face_box(rp, q)
+        fb = q.get('head') or face_box(rp, q)
         hh, hx, top = (fb[3] * 1.45, fb[0] + fb[2] / 2, fb[1] - 0.30 * fb[3]) if fb else (q['hh'], q['hx'], q['top'])
         s = max(0.40 * D / hh, D / rp.width, D / rp.height)
+        if s > 2.6: notes.append('reaction photo too small (x%.1f): %s' % (s, cap[:40])); continue   # a blown-up face is soft
         rw, rh = int(rp.width * s), int(rp.height * s)
         mx = hx if fb else 0.5 * q['hx'] + 0.5 * (q['a'] + q['b']) / 2
         ox = int(cx - mx * s); oy = int(cy - D / 2 - 0.15 * D - top * s)
         ox = min(int(cx - D / 2), max(int(cx + D / 2) - rw, ox)); oy = max(int(cy + D / 2) - rh, oy)      # the photo always fills the circle
+        hcx, hcy = ox + hx * s - cx, oy + (top + hh / 2) * s - cy
+        if abs(hcx) > 0.25 * D or not (-0.62 * D < hcy < 0.12 * D): notes.append('his head is not in the circle: ' + cap[:40]); continue
         oc = others_in_circle(rm, q, cx, cy, ox, oy, s, D)
         if oc > 0.003: notes.append('another person in the circle (%.3f): %s' % (oc, cap[:40])); continue
         got = True; break
