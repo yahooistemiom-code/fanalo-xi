@@ -70,6 +70,9 @@ def place(M, D=D, side=''):
 def find_reaction(job, notes):
     """a photo of the beaten side from this match whose caption says he reacts / looks dejected; one clear person"""
     if job.get('react'): cands = [(job['react'], 'given')]
+    elif job.get('checked'):   # n8n's Gemini look already vetted Google and ESPN pictures: only those, never an unchecked one
+        cands = [(str(r.get('url')), str(r.get('cap') or '')[:160]) for r in (job.get('reacts') or []) if isinstance(r, dict) and re.match(r'https://', str(r.get('url') or ''))]
+        notes.append('reaction photos checked by the look: %d' % len(cands))
     else:
         opp, win, date = job['opp'], job.get('win', ''), str(job.get('date') or '00000000')
         days = {date[4:8]}
