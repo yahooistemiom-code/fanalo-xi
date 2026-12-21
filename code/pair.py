@@ -54,10 +54,10 @@ def refine(im, mk, hd, notes, tag):
                 t = int(Y + 0.3 * S)
                 while t > 0 and col[t - 1]: t -= 1                      # up through the hair to the first empty row
                 if Y - t > 0.45 * S: continue                           # too much of him above it: not his head
-                if best is None or S > best[2]: best = (X + S / 2, float(min(t, Y + 0.1 * S)), S, Y + S * low)
+                if best is None or S > best[2]: best = (X + S / 2, float(min(t, Y + 0.1 * S)), S, Y + S * low, 'frontal' in name)
         if not best: notes.append(tag + ': no face found, head position as given'); return hd
-        ncx, ntop, S, bot = best; nhh = max(0.8 * S, bot - ntop)
-        nhh = min(1.25 * hh, max(0.8 * hh, nhh))                     # the face gives the place; the size stays near the one measured twice by the vision model
+        ncx, ntop, S, bot, front = best; nhh = max(0.8 * S, bot - ntop)
+        nhh = min((1.9 if front else 1.25) * hh, max(0.8 * hh, nhh))                     # the face gives the place; the size stays near the one measured twice by the vision model
         if abs(ncx - cx) > 0.25 * hh or abs(nhh - hh) > 0.2 * hh: notes.append('%s: head moved to the face found (%d px aside, size x%.2f)' % (tag, round(ncx - cx), nhh / hh))
         return ncx, ntop, nhh
     except Exception as e:
@@ -168,7 +168,7 @@ def build(job):
     """n8n sends the best checked photo of each player and up to two checked spares. A site may refuse the download here,
     or a pair may break a rule: then the next pair is tried. 'used' tells n8n which photos made the card."""
     As = [job['a']] + list(job.get('a_alt') or [])[:2]; Bs = [job['b']] + list(job.get('b_alt') or [])[:2]
-    log, ok = [], {'top': [], 'lower': []}
+    log, ok, good = [], {'top': [], 'lower': []}, []
     for tag, L in (('top', As), ('lower', Bs)):
         for i, p in enumerate(L):
             try: _load(p['src']); ok[tag].append(i)
@@ -180,8 +180,10 @@ def build(job):
             try: res = _one(As[ia], Bs[ib])
             except Small as e: res = dict(ok=False, why=str(e), notes=[])
             if res.get('ok'):
-                res['used'] = [ia, ib]; res['notes'] = log + (['top photo %d, lower photo %d' % (ia, ib)] if ia or ib else []) + res['notes']; return res
+                # owner, 21 Dec 2026: every pair is laid out and the best one wins: clear room for both numbers, two heads of about the same size
+                res['used'] = [ia, ib]; res['notes'] = ['top photo %d, lower photo %d, score %.2f' % (ia, ib, res['score'])] + res['notes']; good.append((res.pop('score') + 0.06 * (ia + ib), len(good), res)); continue
             log.append('top %d + lower %d: %s' % (ia, ib, res.get('why')))
+    if good: r = min(good)[2]; r['notes'] = log + r['notes']; return r
     return dict(ok=False, why=log[-1][:160], notes=log)
 
 
@@ -202,7 +204,10 @@ def _one(ja, jb):
         _, sa, sb, pa, pb, ba, bb, ga, gb = min(opts, key=lambda o: o[0])
         placed(A, ha, A_HEAD, CX[sa], A_TOP, notes, 'top'); placed(B, hb, B_HEAD, CX[sb], B_TOP, notes, 'bottom')
     except Small as e: return dict(ok=False, why=str(e), notes=notes)
-    if ba > 0.30 or bb > 0.30: return dict(ok=False, why='the number would sit on the %s player (%.0f%% of its space)' % ('top' if ba > bb else 'lower', max(ba, bb) * 100), notes=notes)
+    da, db = ha[2] * pa[0] / HH, hb[2] * pb[0] / HH                         # the heads as drawn, as shares of a half
+    if da > 0.52 or db > 0.48: return dict(ok=False, why='the %s head is too large (%.0f%% of its half)' % ('top' if da > 0.52 else 'lower', (da if da > 0.52 else db) * 100), notes=notes)
+    if max(da, db) / min(da, db) > 1.6: return dict(ok=False, why='the two heads differ too much in size (%.0f%% and %.0f%%)' % (da * 100, db * 100), notes=notes)
+    if ba > 0.24 or bb > 0.24: return dict(ok=False, why='the number would sit on the %s player (%.0f%% of its space)' % ('top' if ba > bb else 'lower', max(ba, bb) * 100), notes=notes)
     if ga > 0.12 or gb > 0.12: return dict(ok=False, why='the %s photo does not fill its half (%.0f%% empty)' % ('top' if ga > gb else 'lower', max(ga, gb) * 100), notes=notes)
     for tag, im, hd in (('top', A, ha), ('lower', B, hb)):
         v = sharp(im, hd)
@@ -230,10 +235,11 @@ def _one(ja, jb):
     if body < 0.16: return dict(ok=False, why='the lower player is too small in his photo', notes=notes)
     if over > 0.14: return dict(ok=False, why='too much of the lower player crosses the line (raised arms)', notes=notes)
     if over < 0.015: return dict(ok=False, why='the lower player does not reach the line', notes=notes)
-    card.paste(px, (0, top), al)
+    card.paste(side(px, sb == 'right'), (0, top), al)       # an arm that reaches the number's side goes dark, so the number reads
     notes.append('numbers %s / %s, in the way %.0f%% / %.0f%%; lower player %.0f%% of his half, %.1f%% above the line' % (sa, sb, ba * 100, bb * 100, body * 100, over * 100))
     buf = io.BytesIO(); card.save(buf, 'JPEG', quality=90, optimize=True)
-    return dict(ok=True, jpg=base64.b64encode(buf.getvalue()).decode(), sides=[sa, sb], notes=notes)
+    notes.append('heads %.0f%% / %.0f%% of their halves' % (da * 100, db * 100))
+    return dict(ok=True, jpg=base64.b64encode(buf.getvalue()).decode(), sides=[sa, sb], notes=notes, score=2 * max(ba, bb) + ba + bb + abs(np.log(da / db / (A_HEAD / B_HEAD))))
 
 
 if __name__ == '__main__':
