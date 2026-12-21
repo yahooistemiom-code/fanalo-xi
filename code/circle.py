@@ -159,7 +159,8 @@ def others_in_circle(rm, q, cx, cy, ox, oy, s, D):
 
 def fine_head(rp, rm, hx, top, hh, notes):
     """a second, close cut-out of the head and shoulders: the first one sees the whole photo and is coarse at the hair.
-    Then gaps inside him are closed (dark hair and a headband come out half-transparent); his outline stays as cut"""
+    Then the hair is matted (every strand gets its own transparency) and the old background's colour is taken out of the edge.
+    Returns the mask and the photo with those clean edge colours"""
     try:
         import cv2
         cy = top + hh / 2; x0, y0, x1, y1 = [int(v) for v in (max(0, hx - 1.7 * hh), max(0, cy - 1.5 * hh), min(rp.width, hx + 1.7 * hh), min(rp.height, cy + 1.9 * hh))]
@@ -170,18 +171,23 @@ def fine_head(rp, rm, hx, top, hh, notes):
         # the close one counts around the head and fades into the first one lower down and at the sides
         yy, xx = np.mgrid[y0:y1, x0:x1]; w = np.clip((1.45 * hh - np.abs(xx - hx)) / (0.25 * hh), 0, 1) * np.clip((cy + 1.0 * hh - yy) / (0.4 * hh), 0, 1)
         a = part * (1 - w) + near * w
-        b = (a > 100).astype(np.uint8); n = max(3, int(0.07 * hh)) | 1; e = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n, n))
-        b = cv2.morphologyEx(b, cv2.MORPH_CLOSE, e); cs, _ = cv2.findContours(b, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE); solid = np.zeros_like(b); cv2.drawContours(solid, cs, -1, 1, -1)
-        inner = cv2.erode(solid, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (max(3, int(0.03 * hh)) | 1,) * 2))
-        far[y0:y1, x0:x1] = np.maximum(a, inner * 255.0); return Image.fromarray(np.clip(far, 0, 255).astype(np.uint8))
-    except Exception as ex: notes.append('close cut-out failed: ' + str(ex)[:60]); return rm
+        b = (a > 128).astype(np.uint8); el = lambda f: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (max(3, int(f * hh)) | 1,) * 2)
+        b = cv2.morphologyEx(b, cv2.MORPH_OPEN, el(0.05)); cs, _ = cv2.findContours(b, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE); solid = np.zeros_like(b); cv2.drawContours(solid, cs, -1, 1, -1)
+        from pymatting import estimate_alpha_cf, estimate_foreground_ml
+        ker = 2 * int(0.10 * hh) + 1, 2 * int(0.05 * hh) + 1; sure = cv2.erode(solid, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (ker[0],) * 2), borderValue=1); far0 = cv2.dilate(solid, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (ker[1],) * 2))
+        tri = np.full(solid.shape, 0.5); tri[sure > 0] = 1.0; tri[far0 == 0] = 0.0
+        rgb = np.asarray(c).astype(np.float64) / 255; al = np.clip(estimate_alpha_cf(rgb, tri), 0, 1); fg = estimate_foreground_ml(rgb, al)
+        m2 = al * 255.0; far[y0:y1, x0:x1] = part * (1 - w) + m2 * w
+        ph = np.asarray(rp).astype(np.float64).copy(); ph[y0:y1, x0:x1] = np.clip(fg, 0, 1) * 255
+        return Image.fromarray(np.clip(far, 0, 255).astype(np.uint8)), Image.fromarray(ph.astype(np.uint8))
+    except Exception as ex: notes.append('close cut-out failed: ' + str(ex)[:60]); return rm, rp
 
 def silhouette(rm, q, rw, rh, ox, oy):
     """his whole cut-out at its place on the card (his own columns only). It is never trimmed with a shape: a trimmed head looks sawn off"""
     m = rm.copy(); d = ImageDraw.Draw(m)
     if q['a'] > 6: d.rectangle((0, 0, int(q['a'] - 6), rm.height), fill=0)
     if q['b'] < rm.width - 7: d.rectangle((int(q['b'] + 6), 0, rm.width, rm.height), fill=0)
-    m = m.resize((rw, rh), Image.LANCZOS).filter(ImageFilter.GaussianBlur(0.8)).point(lambda v: max(0, min(255, int((v - 110) * 2.0))))
+    m = m.resize((rw, rh), Image.LANCZOS).filter(ImageFilter.GaussianBlur(0.8)).point(lambda v: max(0, min(255, int((v - 45) * 1.35))))
     out = Image.new('L', (W, H), 0); out.paste(m, (ox, oy)); return out
 
 def pops(sil, cx, cy, D, x, y, hh):
@@ -195,7 +201,7 @@ def pops(sil, cx, cy, D, x, y, hh):
     side = (vis & ~zone).sum() / n
     if side > 0.004: return 'an arm or something else would stick out (%.3f)' % side
     soft = (vis & (m < 215)).sum() / n
-    if soft > 0.22: return 'the edge of his hair is not clean (%.2f)' % soft
+    if soft > 0.30: return 'the edge of his hair is not clean (%.2f)' % soft
     core = (((xx - x) / (0.24 * hh)) ** 2 + ((yy - y) / (0.40 * hh)) ** 2) <= 1
     whole = (m[core] > 200).mean()
     if whole < 0.985: return 'the cut-out misses a part of his head (%.3f)' % whole
@@ -289,7 +295,7 @@ def build(job):
         if abs(hcx) > 0.25 * D or not (-0.62 * D < hcy < 0.12 * D): notes.append('his head is not in the circle: ' + cap[:40]); continue
         oc = others_in_circle(rm, q, cx, cy, ox, oy, s, D)
         if oc > 0.003: notes.append('another person in the circle (%.3f): %s' % (oc, cap[:40])); continue
-        sil = silhouette(fine_head(rp, rm, hx, top, hh, notes), q, rw, rh, ox, oy)
+        fm, clean = fine_head(rp, rm, hx, top, hh, notes); sil = silhouette(fm, q, rw, rh, ox, oy)
         w = pops(sil, cx, cy, D, ox + hx * s, oy + (top + hh / 2) * s, hh * s)
         if w: notes.append('head cannot come out cleanly, ' + w + ': ' + cap[:40]); continue
         got = True; break
@@ -305,7 +311,8 @@ def build(job):
     inside = Image.new('L', (W, H), 0); inside.paste(disc(D), (int(cx - D / 2), int(cy - D / 2)))
     layer = Image.composite(photo, layer, inside)
     up = Image.new('L', (W, H), 0); ImageDraw.Draw(up).rectangle((0, 0, W, int(cy - 0.12 * D)), fill=255)
-    layer = Image.composite(photo, layer, ImageChops.multiply(sil, up))      # his whole head and hair, exactly as cut out
+    pop = Image.new('RGBA', (W, H), (0, 0, 0, 0)); pop.paste(clean.resize((rw, rh), Image.LANCZOS), (ox, oy))
+    head = Image.composite(photo, pop, inside); head.putalpha(ImageChops.multiply(sil, up)); layer = Image.alpha_composite(layer, head)      # his whole head and hair, exactly as cut out
     # the scorer stays in front: cut him out of the circle layer
     a = ImageChops.multiply(layer.getchannel('A'), ImageChops.invert(M)); layer.putalpha(a)
     bb = a.point(lambda v: 255 if v > 2 else 0).getbbox(); out = layer.crop(bb)
