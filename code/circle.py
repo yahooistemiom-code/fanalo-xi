@@ -120,6 +120,18 @@ def find_reaction(job, notes):
             yield im, mk, p, cap
         except Exception as e: notes.append('reaction failed: ' + str(e)[:80])
 
+def face_box(img, q):
+    """his face (OpenCV), the biggest one inside his own columns: a raised arm makes the mask-measured head too big"""
+    try:
+        import cv2
+        g = cv2.cvtColor(np.asarray(img), cv2.COLOR_RGB2GRAY)
+        cc = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
+        fs = cc.detectMultiScale(g, 1.08, 5, minSize=(max(24, img.width // 40), max(24, img.width // 40)))
+        fs = [f for f in fs if q['a'] - 10 <= f[0] + f[2] / 2 <= q['b'] + 10]
+        if not len(fs): return None
+        x, y, w, h = max(fs, key=lambda f: f[2] * f[3]); return float(x), float(y), float(w), float(h)
+    except Exception: return None
+
 def others_in_circle(rm, q, cx, cy, ox, oy, s, D):
     """share of the circle covered by ANY other person of the reaction photo (owner rule: only he is in the circle, not even half a face at the edge)"""
     m = np.asarray(rm) > 100; h, w = m.shape
@@ -165,7 +177,7 @@ def layout(src, notes):
             if not r0: continue
             if r0[4] > 0.004 or r0[3] > 0.30: why = 'the scorer would cover the circle (%.2f, %.3f)' % (r0[3], r0[4]); continue
             if not (0.12 * H <= r0[2] <= 0.34 * H): why = 'circle not at head height'; continue
-            lay = abs(hxr - 0.48) * 4 + abs(hhr - 0.165) * 12 + abs(tpr - 0.11) * 3 + r0[0]
+            lay = abs(hxr - 0.48) * 4 + abs(hhr - 0.165) * 12 + abs(tpr - 0.11) * 3 + (z - 1) * 1.2 + r0[0]   # open the frame only as far as needed
             if best is None or lay < best[0]: best = (lay, r0, Mz, b, d, z, hxr, hhr)
     if not best: return None, why
     return dict(ph=ph, best=best), ''
@@ -194,10 +206,12 @@ def build(job):
     got = False
     for rp, rm, q, cap in find_reaction(job, notes):
         # head and shoulders fill the circle as on the approved cards (head about 40% of the circle); spread arms may run out of it
-        s = max(0.40 * D / q['hh'], D / rp.width, D / rp.height)
+        fb = face_box(rp, q)
+        hh, hx, top = (fb[3] * 1.45, fb[0] + fb[2] / 2, fb[1] - 0.30 * fb[3]) if fb else (q['hh'], q['hx'], q['top'])
+        s = max(0.40 * D / hh, D / rp.width, D / rp.height)
         rw, rh = int(rp.width * s), int(rp.height * s)
-        mx = 0.5 * q['hx'] + 0.5 * (q['a'] + q['b']) / 2
-        ox = int(cx - mx * s); oy = int(cy - D / 2 - 0.15 * D - q['top'] * s)
+        mx = hx if fb else 0.5 * q['hx'] + 0.5 * (q['a'] + q['b']) / 2
+        ox = int(cx - mx * s); oy = int(cy - D / 2 - 0.15 * D - top * s)
         ox = min(int(cx - D / 2), max(int(cx + D / 2) - rw, ox)); oy = max(int(cy + D / 2) - rh, oy)      # the photo always fills the circle
         oc = others_in_circle(rm, q, cx, cy, ox, oy, s, D)
         if oc > 0.003: notes.append('another person in the circle (%.3f): %s' % (oc, cap[:40])); continue
