@@ -125,12 +125,18 @@ def build(job):
     box = tuple(int(round(v)) for v in (c['x'], c['y'], c['x'] + c['w'], c['y'] + c['h']))
     # a tight hero crop may leave no room: try a smaller circle, then open the frame a little (never past the photo edge)
     c0 = dict(x=box[0], y=box[1], w=box[2] - box[0], h=box[3] - box[1]); outs = []
+    # a scorer who fills the frame leaves no room: slide the frame so he stands off-centre (the circle takes the free side), then open it a little
     for z in (1.0, 1.15, 1.32, 1.5):
         w = c0['w'] * z; h = c0['h'] * z
         if w > ph.width or h > ph.height: break
-        x = min(max(0, c0['x'] + c0['w'] / 2 - w / 2), ph.width - w); y = min(max(0, c0['y'] - (h - c0['h']) * 0.10), ph.height - h)
-        outs.append((z, tuple(int(round(v)) for v in (x, y, x + w, y + h))))
-    zl, bl = outs[-1]; ML = cut(ph.crop(bl))                      # one cut-out of the widest frame serves them all
+        y = min(max(0, c0['y'] - (h - c0['h']) * 0.10), ph.height - h)
+        for sh in (0, 0.16, -0.16, 0.26, -0.26):
+            x = c0['x'] + c0['w'] / 2 - w / 2 + sh * w
+            if x < 0 or x + w > ph.width: continue
+            bx = tuple(int(round(v)) for v in (x, y, x + w, y + h))
+            if not any(o[1] == bx for o in outs): outs.append((z, bx))
+    bl = (min(o[1][0] for o in outs), min(o[1][1] for o in outs), max(o[1][2] for o in outs), max(o[1][3] for o in outs))
+    ML = cut(ph.crop(bl))                                           # one cut-out of the area all frames share serves them all
     best = None; why = 'no room for the circle'
     for z, b in outs:
         Mz = ML.crop((b[0] - bl[0], b[1] - bl[1], b[2] - bl[0], b[3] - bl[1])).resize((W, H), Image.LANCZOS).filter(ImageFilter.GaussianBlur(1))
