@@ -145,16 +145,43 @@ def him(mask, cx, top, hh):
     return Image.fromarray((np.asarray(mask).astype(np.float32) * (np.asarray(keep) / 255.0)).astype(np.uint8))
 
 
-_m = {}
-def mask_of_cached(im, k): return _m[k]
+
+
+_img, _mk = {}, {}
+def _load(src):
+    if src not in _img: _img[src] = load(src)
+    return _img[src]
+def _mask(src):
+    if src not in _mk: _mk[src] = mask_of(_img[src])
+    return _mk[src]
 
 
 def build(job):
+    """n8n sends the best checked photo of each player and up to two checked spares. A site may refuse the download here,
+    or a pair may break a rule: then the next pair is tried. 'used' tells n8n which photos made the card."""
+    As = [job['a']] + list(job.get('a_alt') or [])[:2]; Bs = [job['b']] + list(job.get('b_alt') or [])[:2]
+    log, ok = [], {'top': [], 'lower': []}
+    for tag, L in (('top', As), ('lower', Bs)):
+        for i, p in enumerate(L):
+            try: _load(p['src']); ok[tag].append(i)
+            except Exception as e: log.append('%s photo %d: download refused (%s)' % (tag, i, str(e)[:40]))
+    if not ok['top'] or not ok['lower']: return dict(ok=False, why='no %s photo could be downloaded' % ('top' if not ok['top'] else 'lower'), notes=log)
+    for ia in ok['top']:
+        for ib in ok['lower']:
+            try: res = _one(As[ia], Bs[ib])
+            except Small as e: res = dict(ok=False, why=str(e), notes=[])
+            if res.get('ok'):
+                res['used'] = [ia, ib]; res['notes'] = log + (['top photo %d, lower photo %d' % (ia, ib)] if ia or ib else []) + res['notes']; return res
+            log.append('top %d + lower %d: %s' % (ia, ib, res.get('why')))
+    return dict(ok=False, why=log[-1][:160], notes=log)
+
+
+def _one(ja, jb):
     notes = []
-    A, B = load(job['a']['src']), load(job['b']['src'])
-    mb = mask_of(B); _m['a'] = mask_of(A)
-    ha, hb = refine(A, _m['a'], head(job['a'], A), notes, 'top'), refine(B, mb, head(job['b'], B), notes, 'bottom')
-    ma = him(mask_of_cached(A, 'a'), *ha); mk = him(mb, *hb)
+    A, B = _img[ja['src']], _img[jb['src']]
+    mb = _mask(jb['src']); ma0 = _mask(ja['src'])
+    ha, hb = refine(A, ma0, head(ja, A), notes, 'top'), refine(B, mb, head(jb, B), notes, 'bottom')
+    ma = him(ma0, *ha); mk = him(mb, *hb)
     if mk is None: return dict(ok=False, why='the cut-out missed the lower player', notes=notes)
     try:
         opts = []
