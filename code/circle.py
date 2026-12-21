@@ -50,7 +50,7 @@ def disc(d, ss=4):
     m = Image.new('L', (d * ss, d * ss), 0); ImageDraw.Draw(m).ellipse((0, 0, d * ss - 1, d * ss - 1), fill=255); return m.resize((d, d), Image.LANCZOS)
 
 def place(M, D=D):
-    """circle centre: tucked a little behind the scorer (about 13% hidden), its middle never hidden, as high as possible, clear of the mark and the score box"""
+    """circle centre: tucked a little behind the scorer (about 10%, never over 18% hidden), its middle never hidden, high up in a corner, clear of the mark and the score box"""
     k = 12; sm = np.asarray(M.resize((W // k, H // k))) > 100; sh, sw = sm.shape; r = D / 2 / k
     yy, xx = np.mgrid[-int(r):int(r) + 1, -int(r):int(r) + 1]; dd = xx * xx + yy * yy; full = dd <= r * r; core = dd <= (0.62 * r) ** 2
     best = None
@@ -61,7 +61,8 @@ def place(M, D=D):
             if y0 < 0 or x0 < 0 or y0 + full.shape[0] > sh or x0 + full.shape[1] > sw: continue
             win = sm[y0:y0 + full.shape[0], x0:x0 + full.shape[1]]
             f = (win & full).sum() / full.sum(); c = (win & core).sum() / full.sum()
-            cost = abs(f - 0.13) * 6 + c * 40 + cy / H * 1.2
+            if f > 0.18: continue                                     # mostly in the open: never squeezed between heads
+            cost = abs(f - 0.10) * 6 + c * 40 + cy / H * 2.0 + min(cx, W - cx) / W * 1.6   # high up, out in a corner, like the reference cards
             if best is None or cost < best[0]: best = (cost, cx, cy, float(f), float(c))
     return best
 
