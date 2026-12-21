@@ -238,6 +238,9 @@ def _one(ja, jb):
     m = np.asarray(al) > 128; over = m[:OVER].sum() / float(W * OVER); body = m[OVER:].mean()
     if body < 0.16: return dict(ok=False, why='the lower player is too small in his photo', notes=notes)
     if over > 0.14: return dict(ok=False, why='too much of the lower player crosses the line (raised arms)', notes=notes)
+    if m[:44].any(): return dict(ok=False, why='the lower player would be chopped at his upper edge', notes=notes)
+    hm = np.asarray(mk)[:3, int(max(0, hb[0] - 0.6 * hb[2])):int(hb[0] + 0.6 * hb[2])]
+    if hm.size and (hm > 128).any(): return dict(ok=False, why='the head of the lower player is cut by the edge of his photo', notes=notes)
     if over < 0.015: return dict(ok=False, why='the lower player does not reach the line', notes=notes)
     card.paste(side(px, sb == 'right'), (0, top), al)       # an arm that reaches the number's side goes dark, so the number reads
     notes.append('numbers %s / %s, in the way %.0f%% / %.0f%%; lower player %.0f%% of his half, %.1f%% above the line' % (sa, sb, ba * 100, bb * 100, body * 100, over * 100))
