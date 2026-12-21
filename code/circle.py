@@ -165,22 +165,24 @@ def layout(src, notes):
     # owner rule, 21 Dec 2026 (measured on the approved circle cards): the scorer's head sits near the middle (43-53% across), its height
     # is about 15-18% of the card, its top 6-16% down; the circle (about a third of the card wide) is beside his head, at its height.
     # Every frame is scored against that layout and the closest wins; a frame with the scorer pushed to an edge or blown up is never used.
-    best = None; why = 'no room for the circle'
+    best = None; why = 'no room for the circle'; seen = {}
+    def miss(k, v):
+        if k not in seen or v < seen[k][0]: seen[k] = (v, k)
     for z, b in outs:
         Mz = ML.crop((b[0] - bl[0], b[1] - bl[1], b[2] - bl[0], b[3] - bl[1])).resize((W, H), Image.LANCZOS).filter(ImageFilter.GaussianBlur(1))
         hp = person(Mz)
         if not hp: continue
         hxr, hhr, tpr = hp['hx'] / W, hp['hh'] / H, hp['top'] / H
         if not (0.34 <= hxr <= 0.62) or not (0.11 <= hhr <= 0.22) or not (0.04 <= tpr <= 0.22):
-            why = 'scorer off the circle layout (x %.2f, head %.2f, top %.2f)' % (hxr, hhr, tpr); continue
+            miss('layout x %.2f head %.2f top %.2f z %.2f' % (hxr, hhr, tpr, z), abs(hxr - 0.48) + abs(hhr - 0.165)); continue
         for d in (720, 690):
             r0 = place(Mz, d, src.get('side') or '')
-            if not r0: continue
-            if r0[4] > 0.004 or r0[3] > 0.30: why = 'the scorer would cover the circle (%.2f, %.3f)' % (r0[3], r0[4]); continue
-            if not (0.12 * H <= r0[2] <= 0.34 * H): why = 'circle not at head height'; continue
+            if not r0: miss('no circle spot (x %.2f z %.2f)' % (hxr, z), 1); continue
+            if r0[4] > 0.004 or r0[3] > 0.30: miss('scorer covers the circle', 2); continue
+            if not (0.12 * H <= r0[2] <= 0.34 * H): miss('circle not at head height (y %.2f)' % (r0[2] / H), 3); continue
             lay = abs(hxr - 0.48) * 4 + abs(hhr - 0.165) * 12 + abs(tpr - 0.11) * 3 + (z - 1) * 1.2 + r0[0]   # open the frame only as far as needed
             if best is None or lay < best[0]: best = (lay, r0, Mz, b, d, z, hxr, hhr)
-    if not best: return None, why
+    if not best: return None, (' | '.join(k for _, k in sorted(seen.values())[:3]) or why)
     return dict(ph=ph, best=best), ''
 
 def build(job):
