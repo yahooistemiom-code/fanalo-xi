@@ -193,11 +193,8 @@ def build(job):
     notes.append('frame x%.2f, circle %d' % (z, D))
     got = False
     for rp, rm, q, cap in find_reaction(job, notes):
-        # his head and shoulders fill the circle, his body centred in it, never cut at the sides
-        s = 0.40 * D / q['hh']
-        bw = max(1, q['b'] - q['a'])
-        if bw * s > 0.92 * D: s = max(0.30 * D / q['hh'], 0.92 * D / bw)
-        s = max(s, D / rp.width, D / rp.height)
+        # head and shoulders fill the circle as on the approved cards (head about 40% of the circle); spread arms may run out of it
+        s = max(0.40 * D / q['hh'], D / rp.width, D / rp.height)
         rw, rh = int(rp.width * s), int(rp.height * s)
         mx = 0.5 * q['hx'] + 0.5 * (q['a'] + q['b']) / 2
         ox = int(cx - mx * s); oy = int(cy - D / 2 - 0.15 * D - q['top'] * s)
