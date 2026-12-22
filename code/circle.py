@@ -369,6 +369,8 @@ def build(job):
     bb = a.point(lambda v: 255 if v > 2 else 0).getbbox(); out = layer.crop(bb)
     buf = io.BytesIO(); out.save(buf, 'PNG', optimize=True)
     ground = Image.new('RGB', (bb[2] - bb[0] + 160, bb[3] - bb[1] + 160), (38, 40, 48)); sb = seen.crop(bb); ground.paste(sb.convert('RGB'), (80, 80), sb.getchannel('A'))   # the same ground all round, also when the head is near the top of the card
+    orig = Image.new('RGB', ground.size, (38, 40, 48)); po = photo.crop((bb[0] - 80, bb[1] - 80, bb[2] + 80, bb[3] + 80)); orig.paste(po.convert('RGB'), (0, 0), po.getchannel('A'))
+    two = Image.new('RGB', (2 * ground.width + 40, ground.height), (255, 255, 255)); two.paste(orig, (0, 0)); two.paste(ground, (ground.width + 40, 0)); ground = two   # left the untouched photo, right the inset: a missing piece shows by comparing
     lb = io.BytesIO(); ground.save(lb, 'JPEG', quality=92)   # for the final look: the inset whole, on a plain dark ground
     return dict(ok=True, look=base64.b64encode(lb.getvalue()).decode(), pick=pick, x=bb[0], y=bb[1], w=bb[2] - bb[0], h=bb[3] - bb[1], png=base64.b64encode(buf.getvalue()).decode(), crop=crop_out, react=cap, hidden=round(f, 2), notes=notes)
 
