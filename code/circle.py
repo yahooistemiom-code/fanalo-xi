@@ -194,6 +194,39 @@ def fine_head(rp, rm, hx, top, hh, notes):
         return Image.fromarray(np.clip(far, 0, 255).astype(np.uint8)), Image.fromarray(ph.astype(np.uint8))
     except Exception as ex: notes.append('close cut-out failed: ' + str(ex)[:60]); return rm, rp
 
+def front(card, M, cx, cy, D, notes):
+    """the people of the main photo who stand in front of the circle, cut out again up close and matted strand by strand: the coarse mask kept
+    dark blots of the old background beside their hair. Returns (alpha, clean colours) on the card, or (M, None) when that is not possible"""
+    try:
+        import cv2
+        from pymatting import estimate_alpha_cf, estimate_foreground_ml
+        R = int(D / 2 + RING + 70); x0, y0, x1, y1 = max(0, int(cx - R)), max(0, int(cy - R)), min(W, int(cx + R)), min(H, int(cy + R))
+        c = card.crop((x0, y0, x1, y1)); m0 = np.asarray(M.crop((x0, y0, x1, y1))).astype(np.float32)
+        yy, xx = np.mgrid[y0:y1, x0:x1]; disc_ = (xx - cx) ** 2 + (yy - cy) ** 2 <= (D / 2 + RING) ** 2
+        if ((m0 > 20) & disc_).sum() < 150: return M, None                     # nobody in front of it
+        # the close cut-out sees more than the circle, so that it knows who is a person
+        X0, Y0, X1, Y1 = max(0, x0 - 260), max(0, y0 - 100), min(W, x1 + 260), min(H, y1 + 500)
+        near = np.asarray(cut(card.crop((X0, Y0, X1, Y1)))).astype(np.float32)[y0 - Y0:y1 - Y0, x0 - X0:x1 - X0]
+        el = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * n + 1,) * 2)
+        both = ((m0 > 200) & (near > 200)).astype(np.uint8); some = ((m0 > 25) | ((near > 60) & (cv2.dilate((m0 > 25).astype(np.uint8), el(40)) > 0))).astype(np.uint8)
+        sure = cv2.erode(both, el(15), borderValue=1); far = cv2.dilate(some, el(12)) == 0
+        rgb8 = np.asarray(c); f32 = rgb8.astype(np.float32); kn = far.astype(np.float32); sg = 45.0
+        bgc = cv2.GaussianBlur(f32 * kn[..., None], (0, 0), sg) / np.maximum(cv2.GaussianBlur(kn, (0, 0), sg), 1e-3)[..., None]
+        sm = cv2.GaussianBlur(f32, (0, 0), 3.0); g = cv2.cvtColor(rgb8, cv2.COLOR_RGB2GRAY).astype(np.float32); kw = 15
+        sd = np.sqrt(np.maximum(cv2.blur(g * g, (kw, kw)) - cv2.blur(g, (kw, kw)) ** 2, 0))
+        flat = (np.abs(sm - bgc).max(-1) < 24) & (sd < 7) & (sure == 0); lab = cv2.connectedComponents((flat | far).astype(np.uint8))[1]
+        tri = np.full(m0.shape, 0.5); tri[sure > 0] = 1.0; tri[far | (flat & np.isin(lab, np.unique(lab[far])))] = 0.0
+        if not (tri == 1).any() or not (tri == 0).any(): return M, None
+        rgb = rgb8.astype(np.float64) / 255; al = np.clip(estimate_alpha_cf(cv2.GaussianBlur(rgb, (0, 0), 0.8), tri), 0, 1)
+        al = np.clip((al - 0.06) / 0.88, 0, 1); fg = np.clip(estimate_foreground_ml(rgb, al), 0, 1)
+        # scraps that hang on nobody are not hair
+        n, lb = cv2.connectedComponents((al > 0.25).astype(np.uint8)); keep = np.unique(lb[(sure > 0)]); al[(lb > 0) & ~np.isin(lb, keep)] = 0
+        A = np.asarray(M).copy(); A[y0:y1, x0:x1] = (al * 255).astype(np.uint8)
+        C = np.asarray(card).copy(); C[y0:y1, x0:x1] = (fg * 255).astype(np.uint8)
+        notes.append('people in front of the circle matted, changed %.1f%%' % (100 * np.abs(al * 255 - m0)[disc_].mean() / 255))
+        return Image.fromarray(A), Image.fromarray(C)
+    except Exception as ex: notes.append('front matting failed: ' + str(ex)[:60]); return M, None
+
 def silhouette(rm, q, rw, rh, ox, oy):
     """his whole cut-out at its place on the card (his own columns only). It is never trimmed with a shape: a trimmed head looks sawn off"""
     m = rm.copy(); d = ImageDraw.Draw(m)
@@ -327,10 +360,16 @@ def build(job):
     pop = Image.new('RGBA', (W, H), (0, 0, 0, 0)); pop.paste(clean.resize((rw, rh), Image.LANCZOS), (ox, oy))
     head = Image.composite(photo, pop, inside); head.putalpha(ImageChops.multiply(sil, up)); layer = Image.alpha_composite(layer, head)      # his whole head and hair, exactly as cut out
     # the scorer stays in front: cut him out of the circle layer
-    seen = layer; a = ImageChops.multiply(layer.getchannel('A'), ImageChops.invert(M)); layer = layer.copy(); layer.putalpha(a)
+    seen = layer; MF, CF = front(ph.crop(box).resize((W, H), Image.LANCZOS).convert('RGB'), M, cx, cy, D, notes)
+    if CF is None: a = ImageChops.multiply(layer.getchannel('A'), ImageChops.invert(MF)); layer = layer.copy()
+    else:      # at soft hair the clean hair colour is laid over the inset; where he is solid the card's own photo shows
+        a = ImageChops.multiply(layer.getchannel('A'), MF.point(lambda v: 255 if v < 225 else int(255 * (255 - v) / 30)))
+        layer = Image.composite(CF.convert('RGBA'), layer, MF)
+    layer.putalpha(a)
     bb = a.point(lambda v: 255 if v > 2 else 0).getbbox(); out = layer.crop(bb)
     buf = io.BytesIO(); out.save(buf, 'PNG', optimize=True)
-    lb = io.BytesIO(); Image.alpha_composite(Image.new('RGBA', (W, H), (38, 40, 48, 255)), seen).crop((bb[0] - 60, bb[1] - 60, bb[2] + 60, bb[3] + 60)).convert('RGB').save(lb, 'JPEG', quality=92)   # for the final look: the inset whole, on a plain dark ground
+    ground = Image.new('RGB', (bb[2] - bb[0] + 160, bb[3] - bb[1] + 160), (38, 40, 48)); sb = seen.crop(bb); ground.paste(sb.convert('RGB'), (80, 80), sb.getchannel('A'))   # the same ground all round, also when the head is near the top of the card
+    lb = io.BytesIO(); ground.save(lb, 'JPEG', quality=92)   # for the final look: the inset whole, on a plain dark ground
     return dict(ok=True, look=base64.b64encode(lb.getvalue()).decode(), pick=pick, x=bb[0], y=bb[1], w=bb[2] - bb[0], h=bb[3] - bb[1], png=base64.b64encode(buf.getvalue()).decode(), crop=crop_out, react=cap, hidden=round(f, 2), notes=notes)
 
 if __name__ == '__main__':
