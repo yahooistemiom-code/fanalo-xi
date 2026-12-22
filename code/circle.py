@@ -177,6 +177,8 @@ def fine_head(rp, rm, hx, top, hh, notes):
         tight = solid(cv2.morphologyEx((a > 128).astype(np.uint8), cv2.MORPH_OPEN, el(0.05)))       # surely him
         wide = solid(cv2.morphologyEx((a > 90).astype(np.uint8), cv2.MORPH_CLOSE, el(0.12)))        # him, with dark hair the cut-out was unsure of
         sure = np.maximum(cv2.erode(tight, el(0.16), borderValue=1), cv2.erode(wide, el(0.34), borderValue=1)); far0 = cv2.dilate(wide, el(0.08))
+        # the middle of his head is him, whatever is in front of it (hands, a headband): only the outline is matted
+        mid = ((xx - hx) / (0.32 * hh)) ** 2 + ((yy - cy) / (0.42 * hh)) ** 2 < 1; sure[mid & (cv2.erode(wide, el(0.06), borderValue=1) > 0)] = 1
         from pymatting import estimate_alpha_cf, estimate_foreground_ml
         tri = np.full(tight.shape, 0.5); tri[sure > 0] = 1.0; tri[far0 == 0] = 0.0
         rgb = np.asarray(c).astype(np.float64) / 255; al = np.clip(estimate_alpha_cf(rgb, tri), 0, 1); fg = estimate_foreground_ml(rgb, al)
