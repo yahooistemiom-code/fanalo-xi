@@ -79,8 +79,25 @@ def gap(im, s, ox, oy):
 
 def busy(mk, s, ox, oy, side, rows):
     """share of the number block that the player himself fills"""
-    m = np.asarray(layer(mk, s, ox, oy, 0, HH, 'L')) > 128; a, b = NUM[side]
-    return float(m[int(rows[0] * HH):int(rows[1] * HH), int(a * W):int(b * W)].mean())
+    q = 8.0; r = mk.resize((max(1, round(mk.width * s / q)), max(1, round(mk.height * s / q))), Image.BILINEAR)     # an eighth of the size is enough to measure
+    o = Image.new('L', (int(W / q), int(HH / q)), 0); o.paste(r, (round(ox / q), round(oy / q))); m = np.asarray(o) > 128; a, b = NUM[side]
+    return float(m[int(rows[0] * HH / q):int(rows[1] * HH / q), int(a * W / q):int(b * W / q)].mean())
+
+
+def tries(im, mk, hd, base_head, t_top, sd, rows, tag):
+    """one half, many layouts: the head a little smaller or larger and a little nearer to or further from the number"""
+    out, seen = [], set()
+    for f in (1.0, 0.9, 1.12, 0.8, 1.25):
+        for d in (0.0, 0.04, 0.08, -0.04):                                      # + = away from the number
+            cx = CX[sd] + (-d if sd == 'right' else d) * W
+            try: p = placed(im, hd, base_head * f, cx, t_top, [], tag)
+            except Small: continue
+            k = tuple(round(v, 2) for v in p)
+            if k in seen: continue
+            seen.add(k); b = busy(mk, *p, sd, rows) if mk is not None else 0.0; g = gap(im, *p); h = hd[2] * p[0] / HH
+            hx = (hd[0] * p[0] + p[1]) / W; off = max(0.0, 0.13 - min(hx, 1 - hx))   # his head stays well inside the frame
+            out.append((3 * b + 2 * g + 0.25 * abs(np.log(f)) + abs(d) + (5 if b > 0.24 else 0) + (5 if g > 0.12 else 0) + 40 * off, p, b, g, h))
+    return sorted(out, key=lambda o: o[0])[:8]
 
 
 def sharp(im, hd):
@@ -171,7 +188,7 @@ def _mask(src):
 def build(job):
     """n8n sends the best checked photo of each player and up to two checked spares. A site may refuse the download here,
     or a pair may break a rule: then the next pair is tried. 'used' tells n8n which photos made the card."""
-    As = [job['a']] + list(job.get('a_alt') or [])[:2]; Bs = [job['b']] + list(job.get('b_alt') or [])[:2]
+    As = [job['a']] + list(job.get('a_alt') or [])[:3]; Bs = [job['b']] + list(job.get('b_alt') or [])[:3]
     log, ok, good = [], {'top': [], 'lower': []}, []
     for tag, L in (('top', As), ('lower', Bs)):
         for i, p in enumerate(L):
@@ -201,12 +218,14 @@ def _one(ja, jb):
     try:
         opts = []
         for sa, sb in (('right', 'left'), ('left', 'right')):                 # zig-zag: the two numbers sit on opposite sides
-            pa = placed(A, ha, A_HEAD, CX[sa], A_TOP, [], 'top'); pb = placed(B, hb, B_HEAD, CX[sb], B_TOP, [], 'bottom')
-            ba = busy(ma, *pa, sa, (0.10, 0.72)) if ma is not None else 0.0; bb = busy(mk, *pb, sb, (0.14, 0.78))
-            ga, gb = gap(A, *pa), gap(B, *pb)
-            opts.append((max(ba, bb) + ba + bb + 2 * (ga + gb), sa, sb, pa, pb, ba, bb, ga, gb))
+            for ca, pa, ba, ga, xa in tries(A, ma, ha, A_HEAD, A_TOP, sa, (0.10, 0.72), 'top'):
+                for cb, pb, bb, gb, xb in tries(B, mk, hb, B_HEAD, B_TOP, sb, (0.14, 0.78), 'lower'):
+                    bad = xa > 0.52 or xb > 0.48 or max(xa, xb) / min(xa, xb) > 1.6
+                    opts.append((ca + cb + 0.4 * abs(np.log(xa / xb / (A_HEAD / B_HEAD))) + (5 if bad else 0), sa, sb, pa, pb, ba, bb, ga, gb))
+        if not opts:
+            for tag, im, hd, th, tt in (('top', A, ha, A_HEAD, A_TOP), ('lower', B, hb, B_HEAD, B_TOP)): placed(im, hd, 0.8 * th, CX['right'], tt, [], tag)
+            return dict(ok=False, why='no layout fits', notes=notes)
         _, sa, sb, pa, pb, ba, bb, ga, gb = min(opts, key=lambda o: o[0])
-        placed(A, ha, A_HEAD, CX[sa], A_TOP, notes, 'top'); placed(B, hb, B_HEAD, CX[sb], B_TOP, notes, 'bottom')
     except Small as e: return dict(ok=False, why=str(e), notes=notes)
     da, db = ha[2] * pa[0] / HH, hb[2] * pb[0] / HH                         # the heads as drawn, as shares of a half
     if da > 0.52 or db > 0.48: return dict(ok=False, why='the %s head is too large (%.0f%% of its half)' % ('top' if da > 0.52 else 'lower', (da if da > 0.52 else db) * 100), notes=notes)

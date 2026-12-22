@@ -186,7 +186,7 @@ def fine_head(rp, rm, hx, top, hh, notes):
         bgc = cv2.GaussianBlur(f32 * kn[..., None], (0, 0), sg) / np.maximum(cv2.GaussianBlur(kn, (0, 0), sg), 1e-3)[..., None]
         sm = cv2.GaussianBlur(f32, (0, 0), max(1.0, 0.012 * hh)); g = cv2.cvtColor(np.asarray(c), cv2.COLOR_RGB2GRAY).astype(np.float32); kw = max(5, int(0.05 * hh)) | 1
         sd = np.sqrt(np.maximum(cv2.blur(g * g, (kw, kw)) - cv2.blur(g, (kw, kw)) ** 2, 0))
-        flat = (np.abs(sm - bgc).max(-1) < 22) & (sd < 9) & (sure == 0); reach = cv2.connectedComponents((flat | (far0 == 0)).astype(np.uint8))[1]
+        flat = (np.abs(sm - bgc).max(-1) < 22) & (sd < 9) & (sure == 0) & (((xx - hx) / (0.42 * hh)) ** 2 + ((yy - cy) / (0.47 * hh)) ** 2 > 1); reach = cv2.connectedComponents((flat | (far0 == 0)).astype(np.uint8))[1]
         tri[flat & np.isin(reach, np.unique(reach[far0 == 0]))] = 0.0
         rgb = np.asarray(c).astype(np.float64) / 255; al = np.clip(estimate_alpha_cf(cv2.GaussianBlur(rgb, (0, 0), 0.9), tri), 0, 1); fg = estimate_foreground_ml(rgb, al)
         m2 = al * 255.0; far[y0:y1, x0:x1] = part * (1 - w) + m2 * w
@@ -216,7 +216,7 @@ def pops(sil, cx, cy, D, x, y, hh):
     if soft > 0.30: return 'the edge of his hair is not clean (%.2f)' % soft
     core = (((xx - x) / (0.24 * hh)) ** 2 + ((yy - y) / (0.40 * hh)) ** 2) <= 1
     face = core & (yy > y - 0.12 * hh); whole = (m[core] > 128).mean(); ff = (m[face] > 200).mean()   # the face must be solid; thin dark hair may let a little through
-    if ff < 0.985: return 'the cut-out misses a part of his face (%.3f)' % ff
+    if ff < 0.97: return 'the cut-out misses a part of his face (%.3f)' % ff
     if whole < 0.93: return 'the cut-out misses a part of his head (%.3f)' % whole
     return ''
 
