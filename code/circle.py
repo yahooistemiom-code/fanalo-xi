@@ -181,7 +181,14 @@ def fine_head(rp, rm, hx, top, hh, notes):
         mid = ((xx - hx) / (0.32 * hh)) ** 2 + ((yy - cy) / (0.42 * hh)) ** 2 < 1; sure[mid & (cv2.erode(wide, el(0.06), borderValue=1) > 0)] = 1
         from pymatting import estimate_alpha_cf, estimate_foreground_ml
         tri = np.full(tight.shape, 0.5); tri[sure > 0] = 1.0; tri[far0 == 0] = 0.0
-        rgb = np.asarray(c).astype(np.float64) / 255; al = np.clip(estimate_alpha_cf(rgb, tri), 0, 1); fg = estimate_foreground_ml(rgb, al)
+        # flat patches beside his hair in the colour of the old background are background (hair has texture); JPEG blocks would otherwise stay on as grey squares
+        f32 = np.asarray(c).astype(np.float32); kn = (far0 == 0).astype(np.float32); sg = 0.22 * hh
+        bgc = cv2.GaussianBlur(f32 * kn[..., None], (0, 0), sg) / np.maximum(cv2.GaussianBlur(kn, (0, 0), sg), 1e-3)[..., None]
+        sm = cv2.GaussianBlur(f32, (0, 0), max(1.0, 0.012 * hh)); g = cv2.cvtColor(np.asarray(c), cv2.COLOR_RGB2GRAY).astype(np.float32); kw = max(5, int(0.05 * hh)) | 1
+        sd = np.sqrt(np.maximum(cv2.blur(g * g, (kw, kw)) - cv2.blur(g, (kw, kw)) ** 2, 0))
+        flat = (np.abs(sm - bgc).max(-1) < 22) & (sd < 9) & (sure == 0); reach = cv2.connectedComponents((flat | (far0 == 0)).astype(np.uint8))[1]
+        tri[flat & np.isin(reach, np.unique(reach[far0 == 0]))] = 0.0
+        rgb = np.asarray(c).astype(np.float64) / 255; al = np.clip(estimate_alpha_cf(cv2.GaussianBlur(rgb, (0, 0), 0.9), tri), 0, 1); fg = estimate_foreground_ml(rgb, al)
         m2 = al * 255.0; far[y0:y1, x0:x1] = part * (1 - w) + m2 * w
         ph = np.asarray(rp).astype(np.float64).copy(); ph[y0:y1, x0:x1] = np.clip(fg, 0, 1) * 255
         return Image.fromarray(np.clip(far, 0, 255).astype(np.uint8)), Image.fromarray(ph.astype(np.uint8))
