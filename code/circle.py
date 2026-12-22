@@ -171,11 +171,14 @@ def fine_head(rp, rm, hx, top, hh, notes):
         # the close one counts around the head and fades into the first one lower down and at the sides
         yy, xx = np.mgrid[y0:y1, x0:x1]; w = np.clip((1.45 * hh - np.abs(xx - hx)) / (0.25 * hh), 0, 1) * np.clip((cy + 1.0 * hh - yy) / (0.4 * hh), 0, 1)
         a = part * (1 - w) + near * w
-        b = (a > 128).astype(np.uint8); el = lambda f: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (max(3, int(f * hh)) | 1,) * 2)
-        b = cv2.morphologyEx(b, cv2.MORPH_OPEN, el(0.05)); cs, _ = cv2.findContours(b, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE); solid = np.zeros_like(b); cv2.drawContours(solid, cs, -1, 1, -1)
+        el = lambda f: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * int(f * hh / 2) + 3,) * 2)
+        def solid(b):
+            cs, _ = cv2.findContours(b, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE); o = np.zeros_like(b); cv2.drawContours(o, cs, -1, 1, -1); return o
+        tight = solid(cv2.morphologyEx((a > 128).astype(np.uint8), cv2.MORPH_OPEN, el(0.05)))       # surely him
+        wide = solid(cv2.morphologyEx((a > 90).astype(np.uint8), cv2.MORPH_CLOSE, el(0.12)))        # him, with dark hair the cut-out was unsure of
+        sure = np.maximum(cv2.erode(tight, el(0.16), borderValue=1), cv2.erode(wide, el(0.34), borderValue=1)); far0 = cv2.dilate(wide, el(0.08))
         from pymatting import estimate_alpha_cf, estimate_foreground_ml
-        ker = 2 * int(0.10 * hh) + 1, 2 * int(0.05 * hh) + 1; sure = cv2.erode(solid, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (ker[0],) * 2), borderValue=1); far0 = cv2.dilate(solid, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (ker[1],) * 2))
-        tri = np.full(solid.shape, 0.5); tri[sure > 0] = 1.0; tri[far0 == 0] = 0.0
+        tri = np.full(tight.shape, 0.5); tri[sure > 0] = 1.0; tri[far0 == 0] = 0.0
         rgb = np.asarray(c).astype(np.float64) / 255; al = np.clip(estimate_alpha_cf(rgb, tri), 0, 1); fg = estimate_foreground_ml(rgb, al)
         m2 = al * 255.0; far[y0:y1, x0:x1] = part * (1 - w) + m2 * w
         ph = np.asarray(rp).astype(np.float64).copy(); ph[y0:y1, x0:x1] = np.clip(fg, 0, 1) * 255
@@ -314,10 +317,11 @@ def build(job):
     pop = Image.new('RGBA', (W, H), (0, 0, 0, 0)); pop.paste(clean.resize((rw, rh), Image.LANCZOS), (ox, oy))
     head = Image.composite(photo, pop, inside); head.putalpha(ImageChops.multiply(sil, up)); layer = Image.alpha_composite(layer, head)      # his whole head and hair, exactly as cut out
     # the scorer stays in front: cut him out of the circle layer
-    a = ImageChops.multiply(layer.getchannel('A'), ImageChops.invert(M)); layer.putalpha(a)
+    seen = layer; a = ImageChops.multiply(layer.getchannel('A'), ImageChops.invert(M)); layer = layer.copy(); layer.putalpha(a)
     bb = a.point(lambda v: 255 if v > 2 else 0).getbbox(); out = layer.crop(bb)
     buf = io.BytesIO(); out.save(buf, 'PNG', optimize=True)
-    return dict(ok=True, pick=pick, x=bb[0], y=bb[1], w=bb[2] - bb[0], h=bb[3] - bb[1], png=base64.b64encode(buf.getvalue()).decode(), crop=crop_out, react=cap, hidden=round(f, 2), notes=notes)
+    lb = io.BytesIO(); Image.alpha_composite(Image.new('RGBA', (W, H), (38, 40, 48, 255)), seen).crop(bb).convert('RGB').save(lb, 'JPEG', quality=92)   # for the final look: the inset whole, on a plain dark ground
+    return dict(ok=True, look=base64.b64encode(lb.getvalue()).decode(), pick=pick, x=bb[0], y=bb[1], w=bb[2] - bb[0], h=bb[3] - bb[1], png=base64.b64encode(buf.getvalue()).decode(), crop=crop_out, react=cap, hidden=round(f, 2), notes=notes)
 
 if __name__ == '__main__':
     # on GitHub the job comes from the dispatch event file (never from the environment, which is printed in the public log)
@@ -325,7 +329,7 @@ if __name__ == '__main__':
     job = json.loads(json.load(open(ev))['inputs']['job']) if ev and len(sys.argv) < 2 else json.load(open(sys.argv[1]))
     try: res = __import__('pair').build(job) if job.get('kind') == 'pair' else build(job)   # pair.py: the two stacked photos of the duel card
     except Exception as e: res = dict(ok=False, why='error: ' + str(e)[:200])
-    print(json.dumps({k: v for k, v in res.items() if k not in ('png', 'react', 'jpg')}))
+    print(json.dumps({k: v for k, v in res.items() if k not in ('png', 'react', 'jpg', 'look')}))
     if job.get('resume'):
         req = urllib.request.Request(job['resume'], data=json.dumps(res).encode(), headers={'Content-Type': 'application/json', **UA}, method='POST')
         print('sent', urllib.request.urlopen(req, timeout=60).status)
