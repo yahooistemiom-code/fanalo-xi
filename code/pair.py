@@ -87,7 +87,7 @@ def busy(mk, s, ox, oy, side, rows):
 def tries(im, mk, hd, base_head, t_top, sd, rows, tag):
     """one half, many layouts: the head a little smaller or larger and a little nearer to or further from the number"""
     out, seen = [], set()
-    for f in (1.0, 0.9, 1.12, 0.8, 1.25):
+    for f in [v / (base_head / HH) for v in ((0.38, 0.34, 0.30, 0.27, 0.43) if tag == 'top' else (0.34, 0.31, 0.28, 0.255, 0.39))]:   # waist-up is as good as a close head, and small photos stay sharp
         for d in (0.0, 0.04, 0.08, -0.04):                                      # + = away from the number
             cx = CX[sd] + (-d if sd == 'right' else d) * W
             try: p = placed(im, hd, base_head * f, cx, t_top, [], tag)
@@ -96,7 +96,7 @@ def tries(im, mk, hd, base_head, t_top, sd, rows, tag):
             if k in seen: continue
             seen.add(k); b = busy(mk, *p, sd, rows) if mk is not None else 0.0; g = gap(im, *p); h = hd[2] * p[0] / HH
             hx = (hd[0] * p[0] + p[1]) / W; off = max(0.0, 0.13 - min(hx, 1 - hx))   # his head stays well inside the frame
-            out.append((3 * b + 2 * g + 0.25 * abs(np.log(f)) + abs(d) + 0.6 * max(0.0, p[0] - 2.0) + (5 if b > 0.24 else 0) + (5 if g > 0.12 else 0) + 40 * off, p, b, g, h))
+            out.append((3 * b + 2 * g + 0.12 * abs(np.log(f)) + abs(d) + 0.6 * max(0.0, p[0] - 2.0) + (5 if b > 0.24 else 0) + (5 if g > 0.12 else 0) + 40 * off, p, b, g, h))
     return sorted(out, key=lambda o: o[0])[:8]
 
 
@@ -255,7 +255,7 @@ def _one(ja, jb):
     fade = np.ones((hgt, 1), np.float32); fade[:40, 0] = np.linspace(0, 1, 40)        # nothing is chopped hard at the upper limit
     al = Image.fromarray((np.asarray(al).astype(np.float32) * fade).astype(np.uint8))
     m = np.asarray(al) > 128; over = m[:OVER].sum() / float(W * OVER); body = m[OVER:].mean()
-    if body < 0.16: return dict(ok=False, why='the lower player is too small in his photo', notes=notes)
+    if body < 0.12: return dict(ok=False, why='the lower player is too small in his photo', notes=notes)
     if over > 0.14: return dict(ok=False, why='too much of the lower player crosses the line (raised arms)', notes=notes)
     if m[:44].any(): return dict(ok=False, why='the lower player would be chopped at his upper edge', notes=notes)
     hm = np.asarray(mk)[:3, int(max(0, hb[0] - 0.6 * hb[2])):int(hb[0] + 0.6 * hb[2])]
