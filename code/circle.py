@@ -272,15 +272,28 @@ def layout(src, notes):
             if x < 0 or x + w > ph.width: continue
             bx = tuple(int(round(v)) for v in (x, y, x + w, y + h))
             if not any(o[1] == bx for o in outs): outs.append((z, bx))
+    # 21 Dec 2026: frames a little tighter than the crop, tried only when none of the frames above fits (a head too low, a photo without spare width); 950 px keeps the card sharp
+    near = []
+    for z in (0.94, 0.88):
+        w = c0['w'] * z; h = c0['h'] * z
+        if w < 950: break
+        for dy in (0.5, 1.0, 0.0):
+            for sh in (0, 0.10, -0.10, 0.2, -0.2):
+                x = c0['x'] + c0['w'] / 2 - w / 2 + sh * w; y = c0['y'] + (c0['h'] - h) * dy
+                if x < 0 or x + w > ph.width: continue
+                near.append((z, tuple(int(round(v)) for v in (x, y, x + w, y + h))))
     bl = (min(o[1][0] for o in outs), min(o[1][1] for o in outs), max(o[1][2] for o in outs), max(o[1][3] for o in outs))
     ML = cut(ph.crop(bl))                                           # one cut-out of the area all frames share serves them all
     # owner rule, 21 Dec 2026 (measured on the approved circle cards): the scorer's head sits near the middle (43-53% across), its height
     # is about 15-18% of the card, its top 6-16% down; the circle (about a third of the card wide) is beside his head, at its height.
     # Every frame is scored against that layout and the closest wins; a frame with the scorer pushed to an edge or blown up is never used.
-    best = None; by = {}; why = 'no room for the circle'; seen = {}
+    tight = False; best = None; by = {}; why = 'no room for the circle'; seen = {}
     def miss(k, v):
         if k not in seen or v < seen[k][0]: seen[k] = (v, k)
-    for z, b in outs:
+    for z, b in outs + near:
+        if z < 1 and best: break
+        if z < 1 and not tight:      # the second round gets its own cut-out, so cards that fitted before stay exactly as they were
+            tight = True; bl = (min(o[1][0] for o in near), min(o[1][1] for o in near), max(o[1][2] for o in near), max(o[1][3] for o in near)); ML = cut(ph.crop(bl))
         Mz = ML.crop((b[0] - bl[0], b[1] - bl[1], b[2] - bl[0], b[3] - bl[1])).resize((W, H), Image.LANCZOS).filter(ImageFilter.GaussianBlur(1))
         hp = person(Mz)
         if not hp: continue
@@ -297,7 +310,7 @@ def layout(src, notes):
             r0 = place(Mz, d, src.get('side') or '', max(0.12, hc - 0.10), min(0.40, hc + 0.14))
             if not r0: miss('no circle spot (x %.2f z %.2f)' % (hxr, z), 1); continue
             if r0[4] > 0.004 or r0[3] > 0.30: miss('scorer covers the circle', 2); continue
-            lay = cutoff * 9 + abs(hxr - 0.48) * 4 + abs(hhr - 0.165) * 12 + abs(tpr - 0.11) * 3 + (z - 1) * 1.2 + abs(d - ideal) / ideal * 3 + r0[0]   # open the frame only as far as needed
+            lay = cutoff * 9 + abs(hxr - 0.48) * 4 + abs(hhr - 0.165) * 12 + abs(tpr - 0.11) * 3 + abs(z - 1) * 1.2 + abs(d - ideal) / ideal * 3 + r0[0]   # open the frame only as far as needed
             if best is None or lay < best[0]: best = (lay, r0, Mz, b, d, z, hxr, hhr)
             if d not in by or lay < by[d][0]: by[d] = (lay, r0, Mz, b, d, z, hxr, hhr)   # the best frame for every circle size
     if not best: return None, (' | '.join(k for _, k in sorted(seen.values())[:3]) or why)
