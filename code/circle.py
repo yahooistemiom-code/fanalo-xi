@@ -206,8 +206,9 @@ def pops(sil, cx, cy, D, x, y, hh):
     soft = (vis & (m < 215)).sum() / n
     if soft > 0.30: return 'the edge of his hair is not clean (%.2f)' % soft
     core = (((xx - x) / (0.24 * hh)) ** 2 + ((yy - y) / (0.40 * hh)) ** 2) <= 1
-    whole = (m[core] > 200).mean()
-    if whole < 0.985: return 'the cut-out misses a part of his head (%.3f)' % whole
+    face = core & (yy > y - 0.12 * hh); whole = (m[core] > 128).mean(); ff = (m[face] > 200).mean()   # the face must be solid; thin dark hair may let a little through
+    if ff < 0.985: return 'the cut-out misses a part of his face (%.3f)' % ff
+    if whole < 0.93: return 'the cut-out misses a part of his head (%.3f)' % whole
     return ''
 
 def layout(src, notes):
@@ -320,7 +321,7 @@ def build(job):
     seen = layer; a = ImageChops.multiply(layer.getchannel('A'), ImageChops.invert(M)); layer = layer.copy(); layer.putalpha(a)
     bb = a.point(lambda v: 255 if v > 2 else 0).getbbox(); out = layer.crop(bb)
     buf = io.BytesIO(); out.save(buf, 'PNG', optimize=True)
-    lb = io.BytesIO(); Image.alpha_composite(Image.new('RGBA', (W, H), (38, 40, 48, 255)), seen).crop(bb).convert('RGB').save(lb, 'JPEG', quality=92)   # for the final look: the inset whole, on a plain dark ground
+    lb = io.BytesIO(); Image.alpha_composite(Image.new('RGBA', (W, H), (38, 40, 48, 255)), seen).crop((bb[0] - 60, bb[1] - 60, bb[2] + 60, bb[3] + 60)).convert('RGB').save(lb, 'JPEG', quality=92)   # for the final look: the inset whole, on a plain dark ground
     return dict(ok=True, look=base64.b64encode(lb.getvalue()).decode(), pick=pick, x=bb[0], y=bb[1], w=bb[2] - bb[0], h=bb[3] - bb[1], png=base64.b64encode(buf.getvalue()).decode(), crop=crop_out, react=cap, hidden=round(f, 2), notes=notes)
 
 if __name__ == '__main__':
