@@ -77,6 +77,19 @@ def gap(im, s, ox, oy):
     return 1 - max(0, x1 - x0) * max(0, y1 - y0) / float(W * HH)
 
 
+def hole(im, mk, s, ox, oy, sd):
+    """like gap(), but an empty strip on the dark number side alone counts little: the background is carried on there, soft and dark.
+    Not when he himself touches that edge of his photo: an arm chopped off in mid-air would show"""
+    g = gap(im, s, ox, oy)
+    if g <= 0.02 or mk is None: return g
+    x0, x1, y0, y1 = ox, ox + im.width * s, oy, oy + im.height * s
+    if y0 > 0.02 * HH or y1 < 0.98 * HH or (x0 > 0.02 * W if sd == 'right' else x1 < 0.98 * W): return g
+    m = np.asarray(mk); e = m[:, -max(2, im.width // 200):] if sd == 'right' else m[:, :max(2, im.width // 200)]
+    a, b = int(max(0, -oy / s)), int(min(im.height, (HH - oy) / s))
+    if (e[a:b] > 100).any(1).mean() > 0.02: return g
+    return g * 0.28
+
+
 def busy(mk, s, ox, oy, side, rows):
     """share of the number block that the player himself fills"""
     q = 8.0; r = mk.resize((max(1, round(mk.width * s / q)), max(1, round(mk.height * s / q))), Image.BILINEAR)     # an eighth of the size is enough to measure
@@ -94,7 +107,7 @@ def tries(im, mk, hd, base_head, t_top, sd, rows, tag):
             except Small: continue
             k = tuple(round(v, 2) for v in p)
             if k in seen: continue
-            seen.add(k); b = busy(mk, *p, sd, rows) if mk is not None else 0.0; g = gap(im, *p); h = hd[2] * p[0] / HH
+            seen.add(k); b = busy(mk, *p, sd, rows) if mk is not None else 0.0; g = hole(im, mk, *p, sd); h = hd[2] * p[0] / HH
             hx = (hd[0] * p[0] + p[1]) / W; off = max(0.0, 0.13 - min(hx, 1 - hx))   # his head stays well inside the frame
             out.append((3 * b + 2 * g + 0.12 * abs(np.log(f)) + abs(d) + 0.6 * max(0.0, p[0] - 2.0) + (5 if b > 0.24 else 0) + (5 if g > 0.12 else 0) + 40 * off, p, b, g, h))
     return sorted(out, key=lambda o: o[0])[:8]
@@ -146,6 +159,14 @@ def half(im, s, ox, oy):
     """one half: the photo on its soft fill, with feathered edges where it does not reach the frame"""
     cover = Image.new('L', (im.width, im.height), 255); m = layer(cover, s, ox, oy, 0, HH, 'L')
     out = base(im)
+    try:                                                      # the photo's own edge colours carried on, soft: no visible seam
+        import cv2
+        q = 8; l, t = max(0, round(ox / q)), max(0, round(oy / q)); rr, bb = max(0, round((W - ox - im.width * s) / q)), max(0, round((HH - oy - im.height * s) / q))
+        if l or t or rr or bb:
+            sm = np.asarray(im.resize((max(1, round(im.width * s / q)), max(1, round(im.height * s / q))), Image.LANCZOS)); a0, b0 = max(0, round(-ox / q)), max(0, round(-oy / q))
+            sm = cv2.copyMakeBorder(sm[b0:, a0:], t, bb, l, rr, cv2.BORDER_REPLICATE); sm = cv2.GaussianBlur(sm, (0, 0), 14)[:HH // q + 1, :W // q + 1]
+            out = Image.fromarray(sm).resize((W, HH), Image.BICUBIC)
+    except Exception: pass
     if m.getextrema()[0] < 255: m = m.filter(ImageFilter.MinFilter(9)).filter(ImageFilter.GaussianBlur(70)).point(lambda v: max(0, min(255, (v - 128) * 2)))
     out.paste(layer(im, s, ox, oy, 0, HH), (0, 0), m); return out
 
