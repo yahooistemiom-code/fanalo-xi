@@ -159,6 +159,34 @@ def side(img, right):
     return Image.fromarray(arr.astype(np.uint8))
 
 
+def calm(img, sd, keep=None):
+    """a bright board or lamp behind the number: darken only that side, as much as it needs, and never the player himself (keep = his mask)"""
+    arr = np.asarray(img).astype(np.float32); a, b = NUM[sd]; q = arr[int(0.10 * HH):int(0.78 * HH), int(a * W):int(b * W)]
+    lum = float(np.percentile(q @ np.array([0.299, 0.587, 0.114], np.float32), 92))
+    if lum <= 62: return img
+    x = np.linspace(0, 1, W); x = x if sd == 'right' else x[::-1]
+    g = np.clip((x - 0.36) / 0.24, 0, 1); g = g * g * (3 - 2 * g) * (1 - 50.0 / lum)
+    d = np.repeat(g[None, :], arr.shape[0], 0)
+    if keep is not None: d = d * (1 - np.asarray(keep.filter(ImageFilter.GaussianBlur(3))).astype(np.float32) / 255)
+    d = d[..., None]; return Image.fromarray((arr * (1 - d) + np.array(DARK, np.float32) * d).astype(np.uint8))
+
+
+def without(img, m, rad):
+    """blur of a half without the player in it: otherwise his white shirt glows around the sharp cut-out"""
+    q = 4; sm = (W // q, HH // q); m = m.filter(ImageFilter.MaxFilter(9)).resize(sm, Image.BILINEAR); a = np.asarray(img.resize(sm, Image.BILINEAR)).astype(np.float32); w = 1 - np.asarray(m).astype(np.float32) / 255
+    w = np.where(w > 0.97, 1.0, 0.0).astype(np.float32); out = None
+    for s in (rad / q, 3 * rad / q, 12 * rad / q, 45 * rad / q):                       # near him: from the nearest background there is
+        ww = _gb(w, s); c = np.stack([_gb(a[..., i] * w, s) for i in range(3)], -1) / np.maximum(ww, 1e-4)[..., None]
+        if out is None: out, have = c, np.clip(ww / 0.25, 0, 1)[..., None]
+        else: out = out * have + c * (1 - have); have = np.maximum(have, np.clip(ww / 0.25, 0, 1)[..., None])
+    return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)).resize((W, HH), Image.BICUBIC)
+
+
+def _gb(z, s):
+    import cv2
+    return cv2.GaussianBlur(z, (0, 0), s)
+
+
 def him(mask, cx, top, hh):
     """keep only the person whose head is at the given spot (mask pixels joined to his face)"""
     k = 480.0 / mask.width; small = mask.resize((480, max(1, round(mask.height * k))), Image.BILINEAR).point(lambda v: 255 if v > 110 else 0)
@@ -239,11 +267,11 @@ def _one(ja, jb):
     card = Image.new('RGB', (W, H), DARK)
     # ---- top half
     s, ox, oy = pa
-    card.paste(side(half(A, s, ox, oy), sa == 'right'), (0, 0))
+    card.paste(calm(side(half(A, s, ox, oy), sa == 'right'), sa, layer(ma, s, ox, oy, 0, HH, 'L') if ma is not None else None), (0, 0))
     # ---- bottom half: blurred and darker
     s, ox, oy = pb
-    back = ImageEnhance.Brightness(half(B, s, ox, oy).filter(ImageFilter.GaussianBlur(15))).enhance(0.60)
-    card.paste(side(back, sb == 'right'), (0, HH))
+    back = ImageEnhance.Brightness(without(half(B, s, ox, oy), layer(mk, s, ox, oy, 0, HH, 'L'), 15)).enhance(0.60)
+    card.paste(calm(side(back, sb == 'right'), sb), (0, HH))
     # ---- a little shade at the very top (Fanalo mark) and bottom
     arr = np.asarray(card).astype(np.float32); y = np.linspace(0, 1, H)
     a = np.where(y < 0.08, 0.30 * (1 - y / 0.08), np.where(y > 0.90, 0.5 * (y - 0.90) / 0.10, 0))[:, None, None]
