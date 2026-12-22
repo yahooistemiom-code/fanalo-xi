@@ -249,6 +249,10 @@ def build(job):
             if As[ia]['src'] == Bs[ib]['src']: continue   # two moments of one player: never the same photo in both halves
             try: res = _one(As[ia], Bs[ib])
             except Small as e: res = dict(ok=False, why=str(e), notes=[])
+            if not res.get('ok'):                                # raised arms, no clean cut-out: he stays inside his own half, like the man above
+                try: r2 = _one(As[ia], Bs[ib], False)
+                except Small as e: r2 = dict(ok=False, why=str(e), notes=[])
+                if r2.get('ok'): r2['score'] += 1.5; r2['notes'].append('not over the line: ' + str(res.get('why'))); res = r2
             if res.get('ok'):
                 # owner, 21 Dec 2026: every pair is laid out and the best one wins: clear room for both numbers, two heads of about the same size
                 res['used'] = [ia, ib]; res['notes'] = ['top photo %d, lower photo %d, score %.2f' % (ia, ib, res['score'])] + res['notes']; good.append((res.pop('score') + 0.06 * (ia + ib), len(good), res)); continue
@@ -257,8 +261,8 @@ def build(job):
     return dict(ok=False, why=log[-1][:160], notes=log)
 
 
-def _one(ja, jb):
-    notes = []
+def _one(ja, jb, pop=True):
+    notes = []; bt = B_TOP if pop else 0.10 * HH
     A, B = _img[ja['src']], _img[jb['src']]
     mb = _mask(jb['src']); ma0 = _mask(ja['src'])
     ha, hb = refine(A, ma0, head(ja, A), notes, 'top'), refine(B, mb, head(jb, B), notes, 'bottom')
@@ -268,11 +272,11 @@ def _one(ja, jb):
         opts = []
         for sa, sb in (('right', 'left'), ('left', 'right')):                 # zig-zag: the two numbers sit on opposite sides
             for ca, pa, ba, ga, xa in tries(A, ma, ha, A_HEAD, A_TOP, sa, (0.10, 0.72), 'top'):
-                for cb, pb, bb, gb, xb in tries(B, mk, hb, B_HEAD, B_TOP, sb, (0.14, 0.78), 'lower'):
+                for cb, pb, bb, gb, xb in tries(B, mk, hb, B_HEAD, bt, sb, (0.14, 0.78), 'lower'):
                     bad = xa > 0.52 or xb > 0.48 or max(xa, xb) / min(xa, xb) > 1.6
                     opts.append((ca + cb + 0.4 * abs(np.log(xa / xb / (A_HEAD / B_HEAD))) + (5 if bad else 0), sa, sb, pa, pb, ba, bb, ga, gb))
         if not opts:
-            for tag, im, hd, th, tt in (('top', A, ha, A_HEAD, A_TOP), ('lower', B, hb, B_HEAD, B_TOP)): placed(im, hd, 0.8 * th, CX['right'], tt, [], tag)
+            for tag, im, hd, th, tt in (('top', A, ha, A_HEAD, A_TOP), ('lower', B, hb, B_HEAD, bt)): placed(im, hd, 0.8 * th, CX['right'], tt, [], tag)
             return dict(ok=False, why='no layout fits', notes=notes)
         _, sa, sb, pa, pb, ba, bb, ga, gb = min(opts, key=lambda o: o[0])
     except Small as e: return dict(ok=False, why=str(e), notes=notes)
@@ -291,26 +295,30 @@ def _one(ja, jb):
     card.paste(calm(side(half(A, s, ox, oy), sa == 'right'), sa, layer(ma, s, ox, oy, 0, HH, 'L') if ma is not None else None), (0, 0))
     # ---- bottom half: blurred and darker
     s, ox, oy = pb
-    back = ImageEnhance.Brightness(without(half(B, s, ox, oy), layer(mk, s, ox, oy, 0, HH, 'L'), 15)).enhance(0.60)
-    card.paste(calm(side(back, sb == 'right'), sb), (0, HH))
+    lm = layer(mk, s, ox, oy, 0, HH, 'L') if mk is not None else None
+    if pop: back = ImageEnhance.Brightness(without(half(B, s, ox, oy), lm, 15)).enhance(0.60)
+    else: back = half(B, s, ox, oy)
+    card.paste(calm(side(back, sb == 'right'), sb, None if pop else lm), (0, HH))
     # ---- a little shade at the very top (Fanalo mark) and bottom
     arr = np.asarray(card).astype(np.float32); y = np.linspace(0, 1, H)
     a = np.where(y < 0.08, 0.30 * (1 - y / 0.08), np.where(y > 0.90, 0.5 * (y - 0.90) / 0.10, 0))[:, None, None]
     card = Image.fromarray((arr * (1 - a) + np.array(DARK, np.float32) * a).astype(np.uint8))
     ImageDraw.Draw(card).rectangle((0, HH - LINE // 2, W, HH + LINE // 2 - 1), fill=(255, 255, 255))
-    # ---- the lower player, cut out: sharp, in front of the line
-    top = HH - OVER; hgt = H - top
-    al = layer(mk, s, ox, oy + HH, top, hgt, 'L'); px = layer(B, s, ox, oy + HH, top, hgt)
-    fade = np.ones((hgt, 1), np.float32); fade[:40, 0] = np.linspace(0, 1, 40)        # nothing is chopped hard at the upper limit
-    al = Image.fromarray((np.asarray(al).astype(np.float32) * fade).astype(np.uint8))
-    m = np.asarray(al) > 128; over = m[:OVER].sum() / float(W * OVER); body = m[OVER:].mean()
-    if body < 0.12: return dict(ok=False, why='the lower player is too small in his photo', notes=notes)
-    if over > 0.14: return dict(ok=False, why='too much of the lower player crosses the line (raised arms)', notes=notes)
-    if m[:44].any(): return dict(ok=False, why='the lower player would be chopped at his upper edge', notes=notes)
-    hm = np.asarray(mk)[:3, int(max(0, hb[0] - 0.6 * hb[2])):int(hb[0] + 0.6 * hb[2])]
-    if hm.size and (hm > 128).any(): return dict(ok=False, why='the head of the lower player is cut by the edge of his photo', notes=notes)
-    if over < 0.015: return dict(ok=False, why='the lower player does not reach the line', notes=notes)
-    card.paste(side(px, sb == 'right'), (0, top), al)       # an arm that reaches the number's side goes dark, so the number reads
+    body = over = 0.0
+    if pop:
+        # ---- the lower player, cut out: sharp, in front of the line
+        top = HH - OVER; hgt = H - top
+        al = layer(mk, s, ox, oy + HH, top, hgt, 'L'); px = layer(B, s, ox, oy + HH, top, hgt)
+        fade = np.ones((hgt, 1), np.float32); fade[:40, 0] = np.linspace(0, 1, 40)        # nothing is chopped hard at the upper limit
+        al = Image.fromarray((np.asarray(al).astype(np.float32) * fade).astype(np.uint8))
+        m = np.asarray(al) > 128; over = m[:OVER].sum() / float(W * OVER); body = m[OVER:].mean()
+        if body < 0.12: return dict(ok=False, why='the lower player is too small in his photo', notes=notes)
+        if over > 0.14: return dict(ok=False, why='too much of the lower player crosses the line (raised arms)', notes=notes)
+        if m[:44].any(): return dict(ok=False, why='the lower player would be chopped at his upper edge', notes=notes)
+        hm = np.asarray(mk)[:3, int(max(0, hb[0] - 0.6 * hb[2])):int(hb[0] + 0.6 * hb[2])]
+        if hm.size and (hm > 128).any(): return dict(ok=False, why='the head of the lower player is cut by the edge of his photo', notes=notes)
+        if over < 0.015: return dict(ok=False, why='the lower player does not reach the line', notes=notes)
+        card.paste(side(px, sb == 'right'), (0, top), al)       # an arm that reaches the number's side goes dark, so the number reads
     notes.append('numbers %s / %s, in the way %.0f%% / %.0f%%; lower player %.0f%% of his half, %.1f%% above the line' % (sa, sb, ba * 100, bb * 100, body * 100, over * 100))
     buf = io.BytesIO(); card.save(buf, 'JPEG', quality=90, optimize=True)
     notes.append('heads %.0f%% / %.0f%% of their halves' % (da * 100, db * 100))
