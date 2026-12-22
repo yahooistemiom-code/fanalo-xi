@@ -96,7 +96,7 @@ def tries(im, mk, hd, base_head, t_top, sd, rows, tag):
             if k in seen: continue
             seen.add(k); b = busy(mk, *p, sd, rows) if mk is not None else 0.0; g = gap(im, *p); h = hd[2] * p[0] / HH
             hx = (hd[0] * p[0] + p[1]) / W; off = max(0.0, 0.13 - min(hx, 1 - hx))   # his head stays well inside the frame
-            out.append((3 * b + 2 * g + 0.25 * abs(np.log(f)) + abs(d) + (5 if b > 0.24 else 0) + (5 if g > 0.12 else 0) + 40 * off, p, b, g, h))
+            out.append((3 * b + 2 * g + 0.25 * abs(np.log(f)) + abs(d) + 0.6 * max(0.0, p[0] - 2.0) + (5 if b > 0.24 else 0) + (5 if g > 0.12 else 0) + 40 * off, p, b, g, h))
     return sorted(out, key=lambda o: o[0])[:8]
 
 
