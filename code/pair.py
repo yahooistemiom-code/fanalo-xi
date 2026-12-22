@@ -274,7 +274,7 @@ def _one(ja, jb, pop=True):
             for ca, pa, ba, ga, xa in tries(A, ma, ha, A_HEAD, A_TOP, sa, (0.10, 0.72), 'top'):
                 for cb, pb, bb, gb, xb in tries(B, mk, hb, B_HEAD, bt, sb, (0.14, 0.78), 'lower'):
                     bad = xa > 0.52 or xb > 0.48 or max(xa, xb) / min(xa, xb) > 1.6
-                    opts.append((ca + cb + 0.4 * abs(np.log(xa / xb / (A_HEAD / B_HEAD))) + (5 if bad else 0), sa, sb, pa, pb, ba, bb, ga, gb))
+                    opts.append((ca + cb + 0.8 * abs(np.log(xa / xb / (A_HEAD / B_HEAD))) + (5 if bad else 0), sa, sb, pa, pb, ba, bb, ga, gb))
         if not opts:
             for tag, im, hd, th, tt in (('top', A, ha, A_HEAD, A_TOP), ('lower', B, hb, B_HEAD, bt)): placed(im, hd, 0.8 * th, CX['right'], tt, [], tag)
             return dict(ok=False, why='no layout fits', notes=notes)
@@ -303,6 +303,14 @@ def _one(ja, jb, pop=True):
     arr = np.asarray(card).astype(np.float32); y = np.linspace(0, 1, H)
     a = np.where(y < 0.08, 0.30 * (1 - y / 0.08), np.where(y > 0.90, 0.5 * (y - 0.90) / 0.10, 0))[:, None, None]
     card = Image.fromarray((arr * (1 - a) + np.array(DARK, np.float32) * a).astype(np.uint8))
+    # ---- a bright sleeve or board under one of the two marks in the top corners: a soft shade there, so the mark reads
+    arr = np.asarray(card).astype(np.float32); yy, xx = np.mgrid[0:HH // 2, 0:W]
+    for mx in (0.075 * W, 0.915 * W):
+        my = 0.055 * H; q = arr[int(my - 90):int(my + 90), int(mx - 90):int(mx + 90)]; lum = float(np.percentile(q @ np.array([0.299, 0.587, 0.114], np.float32), 75))
+        if lum <= 95: continue
+        g = np.exp(-(((xx - mx) / 170.0) ** 2 + ((yy - my) / 170.0) ** 2) ** 1.5)[..., None] * min(0.68, 1 - 60.0 / lum)
+        arr[:HH // 2] = arr[:HH // 2] * (1 - g) + np.array(DARK, np.float32) * g
+    card = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
     ImageDraw.Draw(card).rectangle((0, HH - LINE // 2, W, HH + LINE // 2 - 1), fill=(255, 255, 255))
     body = over = 0.0
     if pop:
