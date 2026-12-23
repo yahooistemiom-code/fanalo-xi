@@ -1,5 +1,5 @@
 # Hoops: which card today. Numbers -> idea -> his photo -> layout. No AI.
-import sys,os,json,colorsys,datetime
+import sys,os,re,json,colorsys,datetime
 D=os.environ.get('HOOPS_DATA') or os.path.dirname(os.path.abspath(__file__));H=os.path.dirname(os.path.abspath(__file__));sys.path.insert(0,H)
 from concurrent.futures import ThreadPoolExecutor as T
 from veri import *
@@ -88,8 +88,9 @@ def stat(want,avoid,rest):   # -> (key, players, html, post text); avoid = cards
     for w in list(want)+[x for x in G if x not in want]:
         for r in G[w](): return r
     return None
+last=lambda n:re.sub(r' (Jr|Sr|II|III|IV)\.?$','',plain(n)).split(' ',1)[-1]
 def story(n):   # n: players, headline, line
-    t=load()[1];P=n['players'][:2];tm=next((r[2] for r in json.load(open(D+'/kadro.json')) if r[1]==P[0]),'');tint=light(*t.get(tm,('1d428a','ffffff')))[1]
+    t=load()[1];P=n['players'][:2];tm=next((r[2] for r in json.load(open(D+'/kadro.json')) if r[1]==P[0]),'');ac,tint,_=light(*t.get(tm,('1d428a','ffffff')));h=n['headline'];lab=n.get('label') or 'NEW'
     for x in P:   # a traded man must not appear in his old shirt
         i=[r[0] for r in json.load(open(D+'/kadro.json')) if r[1]==x]
         if i:
@@ -106,10 +107,10 @@ def story(n):   # n: players, headline, line
             try: q=pair(p['url'],P)
             except Exception: continue
             if q['ok']:
-                hh=min(260,700*q['hh']/max(1,q['gap']));f=hh>120 and fit(q,540,110,hh,960)
-                if f: return q['key'],K.news(q['key'],f,tint,n['headline'],n['line'])
+                hh=min(260,700*q['hh']/max(1,q['gap']));f=hh>120 and fit(q,540,K.room(h)[1],min(hh,K.room(h)[2]),1010)
+                if f: return q['key'],K.news(q['key'],f,ac,tint,h,lab,' & '.join(last(x) for x in P),n['line'])
         if n.get('both'): return None
     for x in P:
-        r=pick(x,(560,95,300,980))
-        if r: return r[0],K.news(r[0],r[1],tint,n['headline'],n['line'])
+        r=pick(x,K.room(h))
+        if r: return r[0],K.news(r[0],r[1],ac,tint,h,lab,plain(x),n['line'])
     return None

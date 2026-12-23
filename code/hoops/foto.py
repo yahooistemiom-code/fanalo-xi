@@ -21,7 +21,7 @@ def photos(name,since=SEASON,L=None):
     L=L or json.load(open(D+'/arsiv.json'));full=strip(name);last=full.split(' ',1)[-1].replace(' Jr.','');o=[]
     for k,v in L.items():
         h=' '.join(strip(x) for x in v['heads']);cap=strip(v['cap']);w=cap+' '+h
-        if v['day']<max(since,SEASON) or OLD.search(h) or BAD.search(cap) or not re.search(r'\b'+re.escape(last)+r'\b',w): continue
+        if v['day']<max(since,SEASON) or (OLD.search(h) and not re.search(re.escape(full)+r'\b.{0,8} of the ',cap)) or BAD.search(cap) or not re.search(r'\b'+re.escape(last)+r'\b',w): continue
         o.append(dict(key=k,url=v['url'],day=v['day'],score=(2 if full in cap else 0)+(1 if last in h else 0),cap=v['cap'][:110],head=h[:90]))
     return sorted(o,key=lambda x:(-x['score'],-int(x['day'])))
 if __name__=='__main__':
