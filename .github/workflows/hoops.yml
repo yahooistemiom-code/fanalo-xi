@@ -1,0 +1,39 @@
+name: hoops
+on:
+  workflow_dispatch:
+    inputs:
+      job: { description: 'job as JSON', required: true }
+permissions:
+  contents: read
+jobs:
+  hoops:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HOOPS_DATA: ${{ github.workspace }}/hd
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: code }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.u2net
+          key: hoops-tools-v1
+      - uses: actions/cache@v4
+        with:
+          path: |
+            hd/yuz-model
+            hd/portre.npz
+            hd/yuzler.json
+            hd/arsiv.json
+            hd/kadro.json
+          key: hoops-lib-${{ github.run_id }}
+          restore-keys: hoops-lib-
+      - run: pip install -q "rembg[cpu]" pillow numpy "opencv-python-headless<5"
+      - name: draw
+        env:
+          JOB: ${{ inputs.job }}
+        run: python code/hoops/kos.py
