@@ -179,6 +179,9 @@ def fine_head(rp, rm, hx, top, hh, notes):
         sure = np.maximum(cv2.erode(tight, el(0.16), borderValue=1), cv2.erode(wide, el(0.34), borderValue=1)); far0 = cv2.dilate(wide, el(0.08))
         # the middle of his head is him, whatever is in front of it (hands, a headband): only the outline is matted
         mid = ((xx - hx) / (0.32 * hh)) ** 2 + ((yy - cy) / (0.42 * hh)) ** 2 < 1; sure[mid & (cv2.erode(wide, el(0.06), borderValue=1) > 0)] = 1
+        # owner, 23 Dec 2026 (Donnarumma: the ring ran over the back of his hair): dark hair on a dark background looks like background to the steps below.
+        # Where the cut-out itself is certain, a little inside its edge, it is him
+        firm = cv2.erode(solid((a > 225).astype(np.uint8)), el(0.09), borderValue=1); sure[firm > 0] = 1
         from pymatting import estimate_alpha_cf, estimate_foreground_ml
         tri = np.full(tight.shape, 0.5); tri[sure > 0] = 1.0; tri[far0 == 0] = 0.0
         # flat patches beside his hair in the colour of the old background are background (hair has texture); JPEG blocks would otherwise stay on as grey squares
@@ -188,7 +191,11 @@ def fine_head(rp, rm, hx, top, hh, notes):
         sd = np.sqrt(np.maximum(cv2.blur(g * g, (kw, kw)) - cv2.blur(g, (kw, kw)) ** 2, 0))
         flat = (np.abs(sm - bgc).max(-1) < 22) & (sd < 9) & (sure == 0) & (((xx - hx) / (0.42 * hh)) ** 2 + ((yy - cy) / (0.47 * hh)) ** 2 > 1); reach = cv2.connectedComponents((flat | (far0 == 0)).astype(np.uint8))[1]
         tri[flat & np.isin(reach, np.unique(reach[far0 == 0]))] = 0.0
-        rgb = np.asarray(c).astype(np.float64) / 255; al = np.clip(estimate_alpha_cf(cv2.GaussianBlur(rgb, (0, 0), 0.9), tri), 0, 1); fg = estimate_foreground_ml(rgb, al)
+        rgb = np.asarray(c).astype(np.float64) / 255; al = np.clip(estimate_alpha_cf(cv2.GaussianBlur(rgb, (0, 0), 0.9), tri), 0, 1)
+        # a background as dark as his hair: colours cannot tell them apart there, so the cut-out decides (a dark rest beside dark hair is not seen)
+        lum = np.array([0.299, 0.587, 0.114]); dk = np.clip((85 - bgc @ lum) / 25, 0, 1) * np.clip((95 - sm @ lum) / 25, 0, 1)
+        al = np.maximum(al, np.clip((a / 255.0 - 0.15) / 0.85, 0, 1) * dk)
+        fg = estimate_foreground_ml(rgb, al)
         m2 = al * 255.0; far[y0:y1, x0:x1] = part * (1 - w) + m2 * w
         ph = np.asarray(rp).astype(np.float64).copy(); ph[y0:y1, x0:x1] = np.clip(fg, 0, 1) * 255
         return Image.fromarray(np.clip(far, 0, 255).astype(np.uint8)), Image.fromarray(ph.astype(np.uint8))
@@ -234,6 +241,12 @@ def silhouette(rm, q, rw, rh, ox, oy):
     if q['b'] < rm.width - 7: d.rectangle((int(q['b'] + 6), 0, rm.width, rm.height), fill=0)
     m = m.resize((rw, rh), Image.LANCZOS).filter(ImageFilter.GaussianBlur(0.8)).point(lambda v: max(0, min(255, int((v - 45) * 1.35))))
     out = Image.new('L', (W, H), 0); out.paste(m, (ox, oy)); return out
+
+def bitten(sil, whole, cx, cy, D, hh):
+    """how much of his head the ring would run over: places on the ring where the first cut-out surely has him and the final one does not (share of a head, squared)"""
+    yy, xx = np.ogrid[0:H, 0:W]; d2 = (xx - cx) ** 2 + (yy - cy) ** 2
+    band = (d2 >= (D / 2 - 6) ** 2) & (d2 <= (D / 2 + RING + 6) ** 2) & (yy < cy - 0.12 * D)
+    return float((band & (np.asarray(whole) > 235) & (np.asarray(sil) < 128)).sum() / max(1.0, RING * hh))
 
 def pops(sil, cx, cy, D, x, y, hh):
     """may the head come out over the ring? '' = yes, else why not. x, y, hh: the middle and the height of his head on the card.
@@ -356,6 +369,8 @@ def build(job):
         if oc > 0.003: notes.append('another person in the circle (%.3f): %s' % (oc, cap[:40])); continue
         fm, clean = fine_head(rp, rm, hx, top, hh, notes); sil = silhouette(fm, q, rw, rh, ox, oy)
         w = pops(sil, cx, cy, D, ox + hx * s, oy + (top + hh / 2) * s, hh * s)
+        bt = bitten(sil, silhouette(rm, q, rw, rh, ox, oy), cx, cy, D, hh * s)
+        if not w and bt > 0.045: w = 'the ring would run over his head (%.2f)' % bt
         if w: notes.append('head cannot come out cleanly, ' + w + ': ' + cap[:40]); continue
         got = True; break
     if not got: return dict(ok=False, why='no clean reaction photo', notes=notes)
