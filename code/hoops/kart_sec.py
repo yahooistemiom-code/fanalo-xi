@@ -107,10 +107,10 @@ def story(n):   # n: players, headline, line
             try: q=pair(p['url'],P)
             except Exception: continue
             if q['ok']:
-                hh=min(260,700*q['hh']/max(1,q['gap']));f=hh>120 and fit(q,540,K.room(h)[1],min(hh,K.room(h)[2]),1010)
+                hh=min(300,700*q['hh']/max(1,q['gap']));f=hh>120 and fit(q,540,K.room(h)[1],min(hh,K.room(h)[2]),1010)
                 if f: return q['key'],K.news(q['key'],f,ac,tint,h,lab,' & '.join(last(x) for x in P),n['line'])
         if n.get('both'): return None
     for x in P:
-        r=pick(x,K.room(h))
+        r=pick(x,K.room(h)) or pick(x,(540,120,260,900))   # no photo that large: a little smaller
         if r: return r[0],K.news(r[0],r[1],ac,tint,h,lab,plain(x),n['line'])
     return None

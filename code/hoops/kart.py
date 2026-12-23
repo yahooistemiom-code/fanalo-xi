@@ -29,13 +29,21 @@ def leaders(f,geo,color,tint,title,L):
     n0,v0=L[0];r='<div class="n" style="font-size:270px">%s</div><div class="n" style="font-size:%dpx;margin:26px 0 40px">%s</div>'%(v0,min(92,int(600/(len(n0)*.4))),n0.upper())
     r+=''.join('<div style="display:flex;align-items:baseline;gap:26px;padding:17px 0;border-top:1px solid rgba(255,255,255,.16)"><div class="n" style="font-size:80px;width:132px">%s</div><div class="s" style="font-size:25px;letter-spacing:2px;opacity:.8">%s</div></div>'%(v,n) for n,v in L[1:])
     return page(bg(f,*geo,tint,.62,0,3)+glow(color,760,420,700,.35)+cut(f,*geo,color)+'<div class="f" style="background:linear-gradient(90deg,rgba(4,5,9,.94) 0%%,rgba(4,5,9,.8) 42%%,transparent 70%%)"></div><div class="f" style="background:linear-gradient(180deg,transparent 50%%,rgba(4,5,9,.72) 100%%)"></div><div class="a" style="left:60px;bottom:62px;width:660px"><div class="s" style="margin-bottom:30px">%s</div>%s</div>'%(title,r))
-def big(h):   # the headline as one or two giant lines: (lines, font size, height in px)
+NEWS_CSS="""<style>@font-face{font-family:S;font-weight:900;src:url(BigShoulders-900.woff2)}@font-face{font-family:L;font-weight:600;src:url(Barlow-600.woff2)}
+.h{font-family:S;font-weight:900;white-space:nowrap;width:max-content;line-height:.9;padding:.03em 0}.grain{z-index:1}.top{z-index:2}</style>"""
+# every giant line is measured in the browser and sized to the card, so no letter is ever cut or runs out
+FIT="""<script>document.fonts.ready.then(()=>document.querySelectorAll('[data-w]').forEach(e=>{e.style.fontSize='100px';e.style.fontSize=Math.min(+e.dataset.m,e.dataset.w*100/e.offsetWidth)+'px'}))</script>"""
+def lines(h,n=14):
     W=h.upper().split();L=[' '.join(W)]
-    if len(L[0])>8 and len(W)>1: L=min(([' '.join(W[:i]),' '.join(W[i:])] for i in range(1,len(W))),key=lambda q:max(map(len,q)))
-    fs=min(600 if len(L)==1 else 350,int(930/(max(map(len,L))*.405)));return L,fs,int(fs*.7*1.12*len(L)+(len(L)-1)*fs*.1)
-def room(h,two=False):   # where his head goes: over the foot of the headline, never over more of it
-    top=int(74+big(h)[2]*(.8 if len(big(h)[0])>1 else .74));return (560,top,min(300,int(.36*(1190-top))),1010)
-def news(f,geo,color,tint,head,label,name,small):
-    L,fs,_=big(head);t=''.join('<div class="n g" style="font-size:%dpx;height:%dpx;line-height:%dpx;transform:skewX(-9deg) scaleY(1.12);transform-origin:0 0;padding:0 40px 0 6px;width:max-content;margin:0 auto">%s</div>'%(fs,int(fs*.884),int(fs*.78),q) for q in L)
-    n=name.upper();b='<div class="a" style="left:60px;right:60px;bottom:58px"><div style="display:inline-block;background:%s;color:#07080c;font:800 27px/1 M;letter-spacing:3px;padding:13px 18px 12px;transform:skewX(-9deg)">%s</div><div class="n" style="font-size:%dpx;margin:26px 0 24px">%s</div><div style="font:600 34px/1.34 M;max-width:950px;color:rgba(255,255,255,.88)">%s</div></div>'%(color,label,min(150,int(960/(len(n)*.4))),n,small)
-    return page(bg(f,*geo,tint,.6,1)+glow(color,560,430,860,.6)+'<div class="a" style="left:0;right:0;top:66px;filter:drop-shadow(0 12px 40px rgba(0,0,0,.45))">%s</div>'%t+cut(f,*geo,color)+'<div class="f" style="background:linear-gradient(180deg,transparent 50%,rgba(4,5,9,.88) 69%,#040509 82%)"></div>'+b,'top:auto;right:60px;bottom:330px')
+    if len(L[0])>n and len(W)>1: L=min(([' '.join(W[:i]),' '.join(W[i:])] for i in range(1,len(W))),key=lambda q:max(map(len,q)))
+    return L
+def bright(c):   # team colour for giant words on black: lightened until it reads well
+    v=[int(c[i:i+2],16)/255 for i in (1,3,5)];lum=lambda v:sum(k*(x/12.92 if x<=.04045 else ((x+.055)/1.055)**2.4) for k,x in zip((.2126,.7152,.0722),v))
+    while lum(v)<.21: v=[x+(1-x)*.06 for x in v]
+    return '#%02x%02x%02x'%tuple(round(x*255) for x in v)
+def room(h): return (540,96,350 if len(lines(h))==1 else 320,1000)   # his head: large, high, clear of every word
+def news(f,geo,color,tint,head,label,name,small):   # the photo, his face clean, then the news as one sentence: NAME / WHAT HAPPENED
+    L=lines(head);one=len(L)==1;color=bright(color)
+    t='<div class="h" data-w="960" data-m="%d">%s</div>'%(190 if one else 150,name.upper())+''.join('<div class="h" data-w="960" data-m="%d" style="color:%s">%s</div>'%(290 if one else 180,color,q) for q in L)
+    dark='<div class="f" style="background:linear-gradient(180deg,rgba(4,5,9,.35) 0,transparent 16%,transparent 40%,rgba(4,5,9,.72) 58%,rgba(4,5,9,.95) 72%,#040509 84%)"></div><div class="f" style="background:radial-gradient(900px 330px at 540px 1400px,'+color+',transparent);opacity:.42"></div><div class="a" style="left:0;right:0;bottom:0;height:12px;background:'+color+'"></div>'
+    return page(NEWS_CSS+bg(f,*geo,tint,.92,1).replace('opacity:.72','opacity:.3')+glow(color,540,430,820,.22)+cut(f,*geo,color)+dark+'<div class="a top h" style="left:52px;top:50px;font-size:46px;letter-spacing:2px;line-height:1;background:%s;color:#07080c;padding:10px 20px 11px">%s</div><div class="a top" style="left:60px;right:60px;bottom:66px;display:flex;flex-direction:column;align-items:center">%s<div style="font:600 38px/1.28 L;color:rgba(255,255,255,.92);text-align:center;max-width:940px;text-wrap:balance;margin-top:20px">%s</div></div>'%(color,label,t,small)+FIT)
