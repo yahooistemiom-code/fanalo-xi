@@ -25,8 +25,8 @@ def versus(A,B,rows,sub,NA,NB):
     for (f,geo,color,tint,gx),clip in P: o+=cut(f,*geo,color)
     o+='<div class="f" style="background:linear-gradient(180deg,transparent 34%,rgba(4,5,9,.93) 58%,#040509 72%)"></div>'
     t=''.join('<div style="display:grid;grid-template-columns:1fr 250px 1fr;align-items:center;height:112px;border-top:1px solid rgba(255,255,255,.15)"><div class="n" style="font-size:102px;color:%s">%s</div><div class="s m" style="text-align:center;font-size:27px;letter-spacing:4px">%s</div><div class="n" style="font-size:102px;text-align:right;color:%s">%s</div></div>'%('#fff' if a>=b else 'rgba(255,255,255,.4)',fa,l,'#fff' if b>=a else 'rgba(255,255,255,.4)',fb) for l,a,b,fa,fb in rows)
-    n=lambda s,al:'<div class="n" data-w="385" data-m="118" style="width:max-content;text-align:%s">%s</div>'%(al,s)
-    return page(o+'<div class="a" style="left:60px;right:60px;bottom:52px"><div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:26px">%s<div class="s" style="padding-bottom:22px;font-size:25px;letter-spacing:4px">%s</div>%s</div>%s</div>'%(n(NA,'left'),sub,n(NB,'right'),t))
+    n=lambda s,al:'<div class="n" data-w="365" data-m="118" style="width:max-content;text-align:%s">%s</div>'%(al,s)
+    return page(o+'<div class="a" style="left:60px;right:60px;bottom:52px"><div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:26px">%s<div class="s" style="padding-bottom:20px;font-size:22px;letter-spacing:3px;white-space:nowrap">%s</div>%s</div>%s</div>'%(n(NA,'left'),sub,n(NB,'right'),t))
 def leaders(f,geo,color,tint,title,L):
     n0,v0=L[0];r='<div class="n" style="font-size:270px">%s</div><div class="n" data-w="600" data-m="88" style="width:max-content;margin:18px 0 34px">%s</div>'%(v0,n0.upper())
     r+=''.join('<div style="display:flex;align-items:baseline;gap:26px;padding:17px 0;border-top:1px solid rgba(255,255,255,.16)"><div class="n" style="font-size:80px;width:132px">%s</div><div class="s" style="font-size:30px;letter-spacing:2px;opacity:.85">%s</div></div>'%(v,n) for n,v in L[1:])
