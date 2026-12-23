@@ -193,7 +193,7 @@ def fine_head(rp, rm, hx, top, hh, notes):
         tri[flat & np.isin(reach, np.unique(reach[far0 == 0]))] = 0.0
         rgb = np.asarray(c).astype(np.float64) / 255; al = np.clip(estimate_alpha_cf(cv2.GaussianBlur(rgb, (0, 0), 0.9), tri), 0, 1)
         # a background as dark as his hair: colours cannot tell them apart there, so the cut-out decides (a dark rest beside dark hair is not seen)
-        lum = np.array([0.299, 0.587, 0.114]); dk = np.clip((85 - bgc @ lum) / 25, 0, 1) * np.clip((95 - sm @ lum) / 25, 0, 1)
+        lum = np.array([0.299, 0.587, 0.114]); dk = np.clip((135 - bgc @ lum) / 25, 0, 1) * np.clip((115 - sm @ lum) / 25, 0, 1)
         al = np.maximum(al, np.clip((a / 255.0 - 0.15) / 0.85, 0, 1) * dk)
         fg = estimate_foreground_ml(rgb, al)
         m2 = al * 255.0; far[y0:y1, x0:x1] = part * (1 - w) + m2 * w
@@ -247,6 +247,29 @@ def bitten(sil, whole, cx, cy, D, hh):
     yy, xx = np.ogrid[0:H, 0:W]; d2 = (xx - cx) ** 2 + (yy - cy) ** 2
     band = (d2 >= (D / 2 - 6) ** 2) & (d2 <= (D / 2 + RING + 6) ** 2) & (yy < cy - 0.12 * D)
     return float((band & (np.asarray(whole) > 235) & (np.asarray(sil) < 128)).sum() / max(1.0, RING * hh))
+
+def sawn(sil, cx, cy, D, ox, oy, rw):
+    """an arm or a head that comes out over the ring but is cut off by the edge of the photo itself (owner, 23 Dec 2026: a hand sawn off in a straight line)"""
+    m = np.asarray(sil) > 100; yy, xx = np.ogrid[0:H, 0:W]; out = m & ((xx - cx) ** 2 + (yy - cy) ** 2 > (D / 2 + RING) ** 2) & (yy < cy - 0.12 * D)
+    t, l, r_ = max(0, oy), max(0, ox), min(W, ox + rw)
+    return bool(out[t:t + 5].any(0).sum() > 12 or out[:, l:l + 5].any(1).sum() > 12 or out[:, max(0, r_ - 5):r_].any(1).sum() > 12)
+
+def framed(rp, x, y, d):
+    """is the part of the photo behind the circle not one real photo? '' = fine. A ruler-straight upright or level line right through it = a border or two pictures side by side;
+    a band without any picture in it = an empty or faded-out edge (owner, 23 Dec 2026)"""
+    n = 400; c = np.asarray(rp.crop((int(x), int(y), int(x + d), int(y + d))).resize((n, n), Image.LANCZOS)).astype(np.float32)
+    yy, xx = np.mgrid[0:n, 0:n]; ins = (xx - n / 2) ** 2 + (yy - n / 2) ** 2 <= (n / 2 - 2) ** 2
+    for name, a, i in (('upright', c, ins), ('level', c.transpose(1, 0, 2), ins.T)):
+        g = a[:, 3:] - a[:, :-3]; ok = i[:, 3:] & i[:, :-3]; tall = ok.sum(0)
+        for sg in (1, -1):
+            f = ((g * sg).max(-1) > 16) & ok; k = f.sum(0) / np.maximum(tall, 1)
+            if ((k > 0.93) & (tall > 0.3 * n)).any(): return 'a straight %s line runs through the photo' % name
+        if name == 'upright': continue                                    # a dark stand or a blurred wall at the side is normal; under his chest there must be a picture
+        w = i.sum(0); sd = np.array([a[i[:, j], j].std(0).max() if j > 0.6 * n and w[j] > 0.3 * n else 99 for j in range(n)]); run = 0
+        for v in sd:
+            run = run + 1 if v < 5 else 0
+            if run > 0.04 * n: return 'an empty band in the photo'
+    return ''
 
 def pops(sil, cx, cy, D, x, y, hh):
     """may the head come out over the ring? '' = yes, else why not. x, y, hh: the middle and the height of his head on the card.
@@ -370,6 +393,8 @@ def build(job):
         fm, clean = fine_head(rp, rm, hx, top, hh, notes); sil = silhouette(fm, q, rw, rh, ox, oy)
         w = pops(sil, cx, cy, D, ox + hx * s, oy + (top + hh / 2) * s, hh * s)
         bt = bitten(sil, silhouette(rm, q, rw, rh, ox, oy), cx, cy, D, hh * s)
+        if not w and sawn(sil, cx, cy, D, ox, oy, rw): w = 'a part of him is cut off by the edge of the photo'
+        if not w: w = framed(rp, (cx - D / 2 - ox) / s, (cy - D / 2 - oy) / s, D / s)
         if not w and bt > 0.045: w = 'the ring would run over his head (%.2f)' % bt
         if w: notes.append('head cannot come out cleanly, ' + w + ': ' + cap[:40]); continue
         got = True; break
