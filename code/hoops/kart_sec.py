@@ -84,8 +84,8 @@ def stat(want,avoid,rest):   # -> (key, players, html, post text); avoid = cards
     for w in list(want)+[x for x in G if x not in want]:
         for r in G[w](): return r
     return None
-def story(n):   # n: players, team (abbreviation), headline, line
-    t=load()[1];P=n['players'][:2];tint=light(*t.get(n.get('team'),('1d428a','ffffff')))[1]
+def story(n):   # n: players, headline, line
+    t=load()[1];P=n['players'][:2];tm=next((r[2] for r in json.load(open(D+'/kadro.json')) if r[1]==P[0]),'');tint=light(*t.get(tm,('1d428a','ffffff')))[1]
     for x in P:   # a traded man must not appear in his old shirt
         i=[r[0] for r in json.load(open(D+'/kadro.json')) if r[1]==x]
         if i:

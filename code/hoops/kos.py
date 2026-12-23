@@ -1,4 +1,4 @@
-# Fanalo Hoops card, drawn on a GitHub runner. job: { kind:'stat', want:[..], avoid:[..], rest:[..], resume } or { kind:'news', news:{players,team,headline,line,both,moved}, resume }
+# Fanalo Hoops card, drawn on a GitHub runner. job: { kind:'stat', want:[..], avoid:[..], rest:[..], resume } or { kind:'news', stat:{the job to fall back on}, news:{players,team,headline,line,both,moved}, resume }
 # answer: { ok:true, key, players, text, jpg: base64 } or { ok:false, why }. Photos stay on the runner; nothing is stored in the repo.
 import os,sys,json,base64,subprocess,shutil,glob,hashlib,urllib.request
 H=os.path.dirname(os.path.abspath(__file__));D=os.environ.setdefault('HOOPS_DATA',H+'/data');os.makedirs(D+'/yuz-model',exist_ok=True);sys.path.insert(0,H)
@@ -35,10 +35,13 @@ def run(job):
     harvest()
     from kart_sec import stat,story
     if job['kind']=='news':
-        r=story(job['news'])
-        return dict(ok=True,key=r[0],players=job['news']['players'],text='',jpg=shot(r[1])) if r else dict(ok=False,why='no sure photo for the story')
+        try: r=story(job['news'])
+        except Exception as e: r=None;print('story:',e)
+        if r: return dict(ok=True,kind='news',key=r[0],players=job['news']['players'],text='',jpg=shot(r[1]))
+        if not job.get('stat'): return dict(ok=False,why='no sure photo for the story')
+        job=job['stat']   # no sure photo of the man in the news: a number card instead
     r=stat(job.get('want') or ['form'],set(job.get('avoid') or []),set(job.get('rest') or []))
-    return dict(ok=True,key=r[0],players=r[1],text=r[3],jpg=shot(r[2])) if r else dict(ok=False,why='no card with a sure photo today')
+    return dict(ok=True,kind='stat',key=r[0],players=r[1],text=r[3],jpg=shot(r[2])) if r else dict(ok=False,why='no card with a sure photo today')
 if __name__=='__main__':
     job=json.loads(os.environ.get('JOB') or sys.argv[1])
     try: res=run(job)
