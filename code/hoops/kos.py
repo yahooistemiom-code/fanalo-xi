@@ -1,4 +1,4 @@
-# Fanalo Hoops card, drawn on a GitHub runner. job: { kind:'stat', want:[..], avoid:[..], rest:[..], resume } or { kind:'news', stat:{the job to fall back on}, news:{players,team,headline,line,both,moved}, more:[other news to try], resume }; a stat job may carry try:['night','final','tonight','stat'], tried in that order
+# Fanalo Hoops card, drawn on a GitHub runner. job: { kind:'stat', want:[..], avoid:[..], rest:[..], resume } or { kind:'news', stat:{the job to fall back on}, news:{players,team,headline,line,both,moved}, more:[other news to try], resume }; a stat job may carry try:['night','final','tonight','stat'], tried in that order, and game + day: the card of a game that has just ended
 # answer: { ok:true, key, players, text, jpg: base64 } or { ok:false, why }. Photos stay on the runner; nothing is stored in the repo.
 import os,sys,json,base64,subprocess,shutil,glob,hashlib,urllib.request
 H=os.path.dirname(os.path.abspath(__file__));D=os.environ.setdefault('HOOPS_DATA',H+'/data');os.makedirs(D+'/yuz-model',exist_ok=True);sys.path.insert(0,H)
@@ -42,9 +42,9 @@ def run(job):
         if not job.get('stat'): return dict(ok=False,why='no sure photo for the story')
         job=job['stat']   # no sure photo of the man in the news: a number card instead
     import gece,datetime
-    a,z=set(job.get('avoid') or []),set(job.get('rest') or []);today=datetime.datetime.now(gece.NY).date();y=today-datetime.timedelta(1)
-    G=dict(night=lambda:gece.night(y,a,z),final=lambda:gece.final(y,a,z),tonight=lambda:gece.tonight(today,a,z),stat=lambda:stat(job.get('want') or ['form'],a,z))
-    for t in job.get('try') or ['stat']:
+    a,z=set(job.get('avoid') or []),set(job.get('rest') or []);today=datetime.datetime.now(gece.NY).date();o=job.get('game');y=datetime.date.fromisoformat(job['day']) if o or job.get('day') else today   # never yesterday's games
+    G=dict(night=lambda:gece.night(y,a,z,o),final=lambda:gece.final(y,a,z,o),tonight=lambda:gece.tonight(today,a,z),stat=lambda:stat(job.get('want') or ['form'],a,z))
+    for t in job['try'] if 'try' in job else ['stat']:
         try: r=G[t]()
         except Exception as e: r=None;print(t,'failed:',type(e).__name__,e)
         if r: return dict(ok=True,kind='stat',key=r[0],players=r[1],text=r[3],jpg=shot(r[2]))

@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor as T
 from veri import *
 from foto import photos
 from yerlesim import prepare,pair,fit
-import kart as K
+import kart as K, soz as Z
 from yuz import seen as seen_by
 CAT=dict(pointsPerGame='Points per game',assistsPerGame='Assists per game',reboundsPerGame='Rebounds per game',blocksPerGame='Blocks per game',stealsPerGame='Steals per game')
 def hexhl(h): r,g_,b=[int(h[i:i+2],16)/255 for i in(0,2,4)];return colorsys.rgb_to_hls(r,g_,b)
@@ -54,7 +54,7 @@ def ideas(c):
 
 plain=lambda n:n.replace('č','c').replace('ć','c')
 def stat(want,avoid,rest):   # -> (key, players, html, post text); avoid = cards already shown, rest = men shown in the last days
-    c,t=load();I,A=ideas(c)
+    c,t=load();I,A=ideas(c);nick={x['team']['abbreviation']:x['team']['name'] for x in g(S+'v2/sports/basketball/nba/teams')['sports'][0]['leagues'][0]['teams']}
     def form():
         done=set()
         for sc,n,tm,lab,a in I:
@@ -64,7 +64,7 @@ def stat(want,avoid,rest):   # -> (key, players, html, post text); avoid = cards
             if not r: continue
             ac,wash,_=light(*t[tm]);ex=max([('%.1f'%a['stl'],'stl',a['stl']/2),('%.1f'%a['blk'],'blk',a['blk']/2),('%.0f%%'%a['fg'],'fg',a['fg']/52)],key=lambda x:x[2])
             h=K.hero(r[0],r[1],ac,wash,'%.1f'%a['pts'],84,20,650,lab,plain(n).upper(),[('%.1f'%a['reb'],'reb'),('%.1f'%a['ast'],'ast'),ex[:2]],.6,1)
-            yield k,[n],h,'%s %s:\n\n%.1f PTS\n%.1f REB\n%.1f AST\n%s %s'%(plain(n),'over the last 5 games' if 'last 5' in lab else 'in '+lab.split(' in ')[1],a['pts'],a['reb'],a['ast'],ex[0],ex[1].upper())
+            yield k,[n],h,Z.form(k,plain(n),a,'last 5' in lab,A[n][2],nick.get(tm,tm),ex[0]+' '+ex[1].upper())
     def lead():
         for q,lab in CAT.items():
             L=c[q][:5];n=L[0]['athlete']['displayName'];k='lead:'+q
@@ -72,7 +72,7 @@ def stat(want,avoid,rest):   # -> (key, players, html, post text); avoid = cards
             r=pick(n,(730,80,215,1350))
             if not r: continue
             ac,wash,_=light(*t[L[0]['team']['abbreviation']])
-            yield k,[n],K.leaders(r[0],r[1],ac,wash,lab,[(plain(x['athlete']['displayName']),x['displayValue']) for x in L]),'%s leaders this season:\n\n%s'%(lab,'\n'.join('%d. %s, %s'%(i+1,plain(x['athlete']['displayName']),x['displayValue']) for i,x in enumerate(L)))
+            yield k,[n],K.leaders(r[0],r[1],ac,wash,lab,[(plain(x['athlete']['displayName']),x['displayValue']) for x in L]),Z.lead(k,lab,[(plain(x['athlete']['displayName']),x['displayValue']) for x in L])
     def vs():
         N=[n for n in A if len(A[n][2])>=15];P=sorted((abs(A[a][1]['pts']-A[b][1]['pts']),a,b) for i,a in enumerate(N) for b in N[i+1:i+7] if A[a][0]!=A[b][0]);u=lambda n:plain(n).split(' ',1)[-1].replace(' Jr.','').upper()
         for d,a,b in P:
@@ -83,7 +83,7 @@ def stat(want,avoid,rest):   # -> (key, players, html, post text); avoid = cards
             l,m=A[a][1],A[b][1];ca,cb=light(*t[A[a][0]]),light(*t[A[b][0]])
             if abs(ca[2]-cb[2])<.09 or ca[0]==cb[0]: cb=('#E8ECF4','#4A5262',0)
             f=lambda key,lb:(lb,round(l[key],1),round(m[key],1),'%.1f'%l[key],'%.1f'%m[key])
-            yield k,[a,b],K.versus((ra[0],ra[1],ca[0],ca[1],220),(rb[0],rb[1],cb[0],cb[1],840),[f('pts','Points'),f('reb','Rebounds'),f('ast','Assists'),f('fg','FG %')],'This season',u(a),u(b)),'%s or %s this season?\n\n%s: %.1f PTS, %.1f REB, %.1f AST\n%s: %.1f PTS, %.1f REB, %.1f AST'%(plain(a),plain(b),plain(a).split(' ',1)[-1],l['pts'],l['reb'],l['ast'],plain(b).split(' ',1)[-1],m['pts'],m['reb'],m['ast'])
+            yield k,[a,b],K.versus((ra[0],ra[1],ca[0],ca[1],220),(rb[0],rb[1],cb[0],cb[1],840),[f('pts','Points'),f('reb','Rebounds'),f('ast','Assists'),f('fg','FG %')],'This season',u(a),u(b)),Z.vs(k,plain(a),plain(b),l,m,last(a),last(b))
     G=dict(form=form,lead=lead,vs=vs)
     for w in list(want)+[x for x in G if x not in want]:
         for r in G[w](): return r
