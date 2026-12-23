@@ -1,7 +1,14 @@
 # Free ESPN numbers for the hoops cards. No AI.
 import urllib.request,json
 S='https://site.api.espn.com/apis/site/';W='https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/'
-def g(u): return json.loads(urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'FanaloMatchDesk/1.0'}),timeout=20).read())
+def get(u,timeout=20,tries=3):   # a short outage at the source must not cost the card; a 404 is final
+    import time,urllib.error
+    for k in range(tries):
+        try: return urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'FanaloMatchDesk/1.0'}),timeout=timeout).read()
+        except Exception as e:
+            if (isinstance(e,urllib.error.HTTPError) and e.code<500 and e.code!=429) or k==tries-1: raise Exception('%s from %s'%(e,u.split('/')[2]+'/…/'+u.split('?')[0].split('/')[-1]))
+            time.sleep(2+4*k)
+def g(u): return json.loads(get(u))
 def log(i):   # regular season games, newest first
     d=g(W+'athletes/%s/gamelog'%i);n=d['names'];o=[]
     for s in d['seasonTypes']:

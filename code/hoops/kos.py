@@ -7,7 +7,7 @@ MODELS={'face_recognition_sface/face_recognition_sface_2021dec.onnx':'0ba9fbfa01
 def models():
     for p,sha in MODELS.items():
         d,f=p.split('/');o=D+'/yuz-model/'+f
-        if not os.path.exists(o): open(o,'wb').write(urllib.request.urlopen(urllib.request.Request('https://huggingface.co/opencv/%s/resolve/main/%s'%(d,f),headers=UA),timeout=90).read())
+        if not os.path.exists(o): from veri import get;b=get('https://huggingface.co/opencv/%s/resolve/main/%s'%(d,f),90);open(o,'wb').write(b)
         if hashlib.sha256(open(o,'rb').read()).hexdigest()!=sha: os.remove(o);raise Exception('model file changed: '+f)
 def roster():
     from veri import g,S

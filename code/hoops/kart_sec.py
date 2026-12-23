@@ -33,9 +33,13 @@ def pick(name,geo,used=()):   # his best photo that fits this place on the card
     return None
 def ideas(c):
     top=[(x['athlete']['id'],x['athlete']['displayName'],(x.get('team') or {}).get('abbreviation')) for x in c['pointsPerGame'][:25]]
-    with T(4) as p: L=list(p.map(lambda x:log(x[0]),top))
+    def safe(x):
+        try: return log(x[0])
+        except Exception as e: print('no log for',x[1],e);return []
+    with T(4) as p: L=list(p.map(safe,top))
     now=datetime.datetime.now(datetime.timezone.utc);o=[];A={}
     for (i,n,t),G in zip(top,L):
+        if not G: continue
         A[n]=(t,avg(G),G)
         for x in G:   # first game of his current spell: older photos show another shirt
             if x.get('team') and G[0].get('team') and x['team']!=G[0]['team']: break
