@@ -9,7 +9,6 @@ UA = {'User-Agent': 'FanaloMatchDesk/1.0'}
 D, RING = 760, 13                      # circle diameter and white ring, card pixels
 DMIN, DMAX = 620, 820                  # the smallest and the largest circle
 SIZES = (820, 780, 740, 700, 660, 620)
-OVER = 0.10                            # how much of the circle the scorer covers, ideally
 MARK = (40, 30, 400, 300)              # Fanalo mark (card pixels): the circle never touches it
 BOX_TOP = 0.72 * H                     # top of the score box
 WORDS = r'reacts?|reacting|dejected|looks on|look on|disappoint\w*|frustrat\w*|despair\w*|after conceding|looks dejected|stands dejected|rues'
@@ -52,7 +51,7 @@ def person(mk, at_x=None):
 def disc(d, ss=4):
     m = Image.new('L', (d * ss, d * ss), 0); ImageDraw.Draw(m).ellipse((0, 0, d * ss - 1, d * ss - 1), fill=255); return m.resize((d, d), Image.LANCZOS)
 
-def place(M, D=D, side='', ylo=0.0, yhi=1.0):
+def place(M, D=D, side='', ylo=0.0, yhi=1.0, over=0.10):
     """circle centre: tucked a little behind the scorer (about 10%, never over 18% hidden), its middle never hidden, high up in a corner, clear of the mark and the score box"""
     k = 12; sm = np.asarray(M.resize((W // k, H // k))) > 100; sh, sw = sm.shape; r = D / 2 / k
     yy, xx = np.mgrid[-int(r):int(r) + 1, -int(r):int(r) + 1]; dd = xx * xx + yy * yy; full = dd <= r * r; core = dd <= (0.62 * r) ** 2
@@ -67,7 +66,7 @@ def place(M, D=D, side='', ylo=0.0, yhi=1.0):
             win = sm[y0:y0 + full.shape[0], x0:x0 + full.shape[1]]
             f = (win & full).sum() / full.sum(); c = (win & core).sum() / full.sum()
             if f > 0.18: continue                                     # mostly in the open: never squeezed between heads
-            cost = abs(f - OVER) * 6 + c * 40 + cy / H * 2.0 + min(cx, W - cx) / W * 1.6 + (0.3 if cx < W / 2 else 0)   # high up, out in a corner (right preferred), like the reference cards
+            cost = abs(f - over) * 6 + c * 40 + cy / H * 2.0 + min(cx, W - cx) / W * 1.6 + (0.3 if cx < W / 2 else 0)   # high up, out in a corner (right preferred), like the reference cards
             if best is None or cost < best[0]: best = (cost, cx, cy, float(f), float(c))
     return best
 
@@ -353,11 +352,21 @@ def layout(src, notes):
     if not best: return None, (' | '.join(k for _, k in sorted(seen.values())[:3]) or why)
     return dict(ph=ph, best=best, by=by), ''
 
+def grown(use, side, hh, rp):
+    """owner, 23 Dec 2026 (Hazard and Beria): a small circle beside a lot of free space looks lost. Same frame, larger circle, only when it still looks right:
+    there is room for it (it hardly touches the main person), the second head stays smaller than the main one, and his photo stays sharp. Else None = the size as before"""
+    _, r0, M, box, d0, z, hxr, hhr = use
+    if d0 > 700: return None
+    hd = person(M); hc = (hd['top'] + hd['hh'] / 2) / H if hd else 0.2
+    for d in SIZES:
+        if d < d0 + 60: break
+        if 0.40 * d > 0.90 * hhr * H or max(0.40 * d / hh, d / rp.width, d / rp.height) > 1.9: continue
+        r = place(M, d, side, max(0.12, hc - 0.10), min(0.40, hc + 0.14), 0.05)
+        if r and r[3] <= 0.08 and r[4] <= 0.002: return (use[0], r, M, box, d, z, hxr, hhr)
+    return None
+
 def build(job):
-    global D, DMIN, DMAX, SIZES, OVER
-    # a card can ask for its own circle size (620-900) and overlap; without them nothing changes
-    if isinstance(job.get('size'), int) and 620 <= job['size'] <= 900: DMIN = DMAX = job['size']; SIZES = (job['size'],)
-    if isinstance(job.get('over'), (int, float)) and 0 <= job['over'] <= 0.18: OVER = float(job['over'])
+    global D
     notes = []
     # the main photo first, then up to three other photos the card accepted: the first one that fits the circle layout is used (owner, 21 Dec 2026)
     opts = [dict(photo=job['photo'], crop=job['crop'], pw=job.get('pw'), side=job.get('side') or '')]
@@ -374,13 +383,16 @@ def build(job):
     D0 = L['best'][4]
     kk = (src['pw'] / ph.width) if src.get('pw') and abs(ph.width - src['pw']) > 2 else 1.0
     got = False
-    for rp, rm, q, cap in find_reaction(job, notes):
+    for rp, rm, q, cap, big_try in ((*c, g) for c in find_reaction(job, notes) for g in ((True, False) if job.get('kind') == 'news' else (False,))):
         # head and shoulders fill the circle as on the approved cards (head about 40% of the circle); spread arms may run out of it
         fb = q.get('head') or face_box(rp, q)
         hh, hx, top = (fb[3] * 1.45, fb[0] + fb[2] / 2, fb[1] - 0.30 * fb[3]) if fb else (q['hh'], q['hx'], q['top'])
         # the circle also follows the quality of this photo: the largest size at which his face is not enlarged more than 2.6 times
         fit = [d for d in sorted(L['by'], reverse=True) if max(0.40 * d / hh, d / rp.width, d / rp.height) <= 2.65]
         use = L['best'] if D0 in fit else L['by'][fit[0]] if fit else L['by'][min(L['by'])]
+        if big_try:
+            use = grown(use, src.get('side') or '', hh, rp)
+            if not use: continue      # no room or no need: the next round draws the size as before
         _, r0, M, box, D, z, hxr, hhr = use; cost, cx, cy, f, core = r0
         s = max(0.40 * D / hh, D / rp.width, D / rp.height)
         if s > 2.65: notes.append('reaction photo too small (x%.1f): %s' % (s, cap[:40])); continue   # a blown-up face is soft
@@ -404,7 +416,7 @@ def build(job):
         got = True; break
     if not got: return dict(ok=False, why='no clean reaction photo', notes=notes)
     crop_out = dict(x=int(round(box[0] * kk)), y=int(round(box[1] * kk)), w=int(round((box[2] - box[0]) * kk)), h=int(round((box[3] - box[1]) * kk)))
-    notes.append('main photo %d, layout: scorer x %.2f, head %.2f; frame x%.2f, circle %d, face x%.1f' % (pick, hxr, hhr, z, D, s))
+    notes.append('main photo %d, layout: scorer x %.2f, head %.2f; frame x%.2f, circle %d, face x%.1f%s' % (pick, hxr, hhr, z, D, s, ', grown' if big_try else ''))
     big = rp.resize((rw, rh), Image.LANCZOS)
     layer = Image.new('RGBA', (W, H), (0, 0, 0, 0)); photo = Image.new('RGBA', (W, H), (0, 0, 0, 0)); photo.paste(big, (ox, oy))
     sd = Image.new('L', (W, H), 0); ImageDraw.Draw(sd).ellipse((cx - D / 2 + 10, cy - D / 2 + 26, cx + D / 2 + 10, cy + D / 2 + 26), fill=140)
