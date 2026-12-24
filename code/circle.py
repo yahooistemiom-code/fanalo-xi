@@ -237,7 +237,11 @@ def front(card, M, cx, cy, D, notes):
         flat = (np.abs(sm - bgc).max(-1) < 24) & (sd < 7) & (sure == 0); lab = cv2.connectedComponents((flat | far).astype(np.uint8))[1]
         tri = np.full(m0.shape, 0.5); tri[sure > 0] = 1.0; tri[far | (flat & np.isin(lab, np.unique(lab[far])))] = 0.0
         if not (tri == 1).any() or not (tri == 0).any(): return M, None
-        rgb = rgb8.astype(np.float64) / 255; al = np.clip(estimate_alpha_cf(cv2.GaussianBlur(rgb, (0, 0), 0.8), tri), 0, 1)
+        rgb = rgb8.astype(np.float64) / 255; soft = cv2.GaussianBlur(rgb, (0, 0), 0.8); big = max(tri.shape)
+        if big > 1250:      # a crest asks for a much wider area than a circle: worked out at a smaller size, otherwise it takes minutes
+            k = 900 / big; sz = (int(tri.shape[1] * k), int(tri.shape[0] * k)); al = cv2.resize(estimate_alpha_cf(cv2.resize(soft, sz, interpolation=cv2.INTER_AREA), cv2.resize(tri, sz, interpolation=cv2.INTER_NEAREST)), tri.shape[::-1], interpolation=cv2.INTER_CUBIC); al[tri == 1] = 1; al[tri == 0] = 0
+        else: al = estimate_alpha_cf(soft, tri)
+        al = np.clip(al, 0, 1)
         al = np.clip((al - 0.06) / 0.88, 0, 1); fg = np.clip(estimate_foreground_ml(rgb, al), 0, 1)
         # scraps that hang on nobody are not hair
         n, lb = cv2.connectedComponents((al > 0.25).astype(np.uint8)); keep = np.unique(lb[(sure > 0)]); al[(lb > 0) & ~np.isin(lb, keep)] = 0
