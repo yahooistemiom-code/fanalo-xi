@@ -407,7 +407,14 @@ def build(job):
     D0 = L['best'][4]
     kk = (src['pw'] / ph.width) if src.get('pw') and abs(ph.width - src['pw']) > 2 else 1.0
     got = False
-    for rp, rm, q, cap, big_try in ((*c, g) for c in find_reaction(job, notes) for g in ((True, False) if job.get('kind') == 'news' else (False,))):
+    def rounds():
+        kept = []
+        for c in find_reaction(job, notes):
+            kept.append(c)
+            for g in ((True, False) if job.get('kind') == 'news' else (False,)): yield (*c, g, False)
+        if NEAR and job.get('words') is True:      # quote cards only, as on the owner's example of 24 Dec 2026: no photo lets his head come out cleanly = the whole head stands inside the ring
+            for c in kept: yield (*c, False, True)
+    for rp, rm, q, cap, big_try, within in rounds():
         # head and shoulders fill the circle as on the approved cards (head about 40% of the circle); spread arms may run out of it
         fb = q.get('head') or face_box(rp, q)
         hh, hx, top = (fb[3] * 1.45, fb[0] + fb[2] / 2, fb[1] - 0.30 * fb[3]) if fb else (q['hh'], q['hx'], q['top'])
@@ -418,7 +425,7 @@ def build(job):
             use = grown(use, src.get('side') or '', hh, rp)
             if not use: continue      # no room or no need: the next round draws the size as before
         _, r0, M, box, D, z, hxr, hhr = use; cost, cx, cy, f, core = r0
-        s = max(SHARE * D / hh, D / rp.width, D / rp.height)
+        s = max((0.42 if within else SHARE) * D / hh, D / rp.width, D / rp.height)
         if s > 2.65: notes.append('reaction photo too small (x%.1f): %s' % (s, cap[:40])); continue   # a blown-up face is soft
         rw, rh = int(rp.width * s), int(rp.height * s)
         mx = hx if fb else 0.5 * q['hx'] + 0.5 * (q['a'] + q['b']) / 2
@@ -426,10 +433,16 @@ def build(job):
         ox = min(int(cx - D / 2), max(int(cx + D / 2) - rw, ox))      # the photo always fills the circle
         # owner, 21 Dec 2026: his head always comes out over the ring, whole and clean. A photo that cannot do that is not used; the next one is tried
         oy = max(int(cy + D / 2) - rh, oy0)
+        if within: oy = max(int(cy + D / 2) - rh, min(int(cy - D / 2), int(cy - 0.37 * D - top * s)))
         hcx, hcy = ox + hx * s - cx, oy + (top + hh / 2) * s - cy
         if abs(hcx) > 0.25 * D or not (-0.62 * D < hcy < 0.12 * D): notes.append('his head is not in the circle: ' + cap[:40]); continue
         oc = others_in_circle(rm, q, cx, cy, ox, oy, s, D)
         if oc > 0.003: notes.append('another person in the circle (%.3f): %s' % (oc, cap[:40])); continue
+        if within:
+            up0, dn = oy + top * s - (cy - D / 2), oy + (top + hh) * s - cy
+            w = 'his hair would touch the ring' if up0 < 0.05 * D or dn > 0.30 * D or hh * s > 0.60 * D or abs(hcx) > 0.12 * D else framed(rp, (cx - D / 2 - ox) / s, (cy - D / 2 - oy) / s, D / s)
+            if w: notes.append('not inside the ring either, ' + w + ': ' + cap[:40]); continue
+            sil = Image.new('L', (W, H), 0); clean = rp.convert('RGBA'); notes.append('his head stands inside the ring'); got = True; break
         fm, clean = fine_head(rp, rm, hx, top, hh, notes); sil = silhouette(fm, q, rw, rh, ox, oy)
         w = pops(sil, cx, cy, D, ox + hx * s, oy + (top + hh / 2) * s, hh * s)
         bt = bitten(sil, silhouette(rm, q, rw, rh, ox, oy), cx, cy, D, hh * s)
