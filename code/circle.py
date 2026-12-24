@@ -9,6 +9,7 @@ UA = {'User-Agent': 'FanaloMatchDesk/1.0'}
 D, RING = 760, 13                      # circle diameter and white ring, card pixels
 DMIN, DMAX = 620, 820                  # the smallest and the largest circle
 SIZES = (820, 780, 740, 700, 660, 620)
+OVER = 0.10                            # how much of the circle the scorer covers, ideally
 MARK = (40, 30, 400, 300)              # Fanalo mark (card pixels): the circle never touches it
 BOX_TOP = 0.72 * H                     # top of the score box
 WORDS = r'reacts?|reacting|dejected|looks on|look on|disappoint\w*|frustrat\w*|despair\w*|after conceding|looks dejected|stands dejected|rues'
@@ -66,7 +67,7 @@ def place(M, D=D, side='', ylo=0.0, yhi=1.0):
             win = sm[y0:y0 + full.shape[0], x0:x0 + full.shape[1]]
             f = (win & full).sum() / full.sum(); c = (win & core).sum() / full.sum()
             if f > 0.18: continue                                     # mostly in the open: never squeezed between heads
-            cost = abs(f - 0.10) * 6 + c * 40 + cy / H * 2.0 + min(cx, W - cx) / W * 1.6 + (0.3 if cx < W / 2 else 0)   # high up, out in a corner (right preferred), like the reference cards
+            cost = abs(f - OVER) * 6 + c * 40 + cy / H * 2.0 + min(cx, W - cx) / W * 1.6 + (0.3 if cx < W / 2 else 0)   # high up, out in a corner (right preferred), like the reference cards
             if best is None or cost < best[0]: best = (cost, cx, cy, float(f), float(c))
     return best
 
@@ -353,7 +354,10 @@ def layout(src, notes):
     return dict(ph=ph, best=best, by=by), ''
 
 def build(job):
-    global D
+    global D, DMIN, DMAX, SIZES, OVER
+    # a card can ask for its own circle size (620-900) and overlap; without them nothing changes
+    if isinstance(job.get('size'), int) and 620 <= job['size'] <= 900: DMIN = DMAX = job['size']; SIZES = (job['size'],)
+    if isinstance(job.get('over'), (int, float)) and 0 <= job['over'] <= 0.18: OVER = float(job['over'])
     notes = []
     # the main photo first, then up to three other photos the card accepted: the first one that fits the circle layout is used (owner, 21 Dec 2026)
     opts = [dict(photo=job['photo'], crop=job['crop'], pw=job.get('pw'), side=job.get('side') or '')]
