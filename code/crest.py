@@ -48,10 +48,12 @@ def spot(m, cr_a, side, head, k, low=0.74):
     return best
 
 def layout(o, cr, notes, words=False):
-    ph = C.load(o['photo']); mk = C.cut(ph); hd = None
+    ph = C.load(o['photo']); h0 = ph.height; hd = None
+    if o.get('long'): ph = C.longer(ph)
+    mk = C.cut(ph)
     if isinstance(o.get('head'), list) and len(o['head']) == 4:
         try:
-            y0, x0, y1, x1 = [float(v) / 1000 for v in o['head']]; b = (x0 * ph.width, y0 * ph.height, x1 * ph.width, y1 * ph.height)
+            y0, x0, y1, x1 = [float(v) / 1000 for v in o['head']]; b = (x0 * ph.width, y0 * h0, x1 * ph.width, y1 * h0)
             if b[3] - b[1] > 40 and 0.4 < (b[2] - b[0]) / (b[3] - b[1]) < 1.8 and np.asarray(mk)[int(b[1]):int(b[3]), int(b[0]):int(b[2])].mean() > 90: hd = b
         except (TypeError, ValueError): pass
     if not hd:
@@ -79,13 +81,14 @@ def build(job):
     cr = (Image.open(job['crest']) if not str(job['crest']).startswith('http') else Image.open(io.BytesIO(C.get(job['crest'])))).convert('RGBA'); cr = cr.crop(cr.getchannel('A').point(lambda v: 255 if v > 12 else 0).getbbox())
     if np.asarray(cr.getchannel('A')).mean() > 250: return dict(ok=False, why='the crest has no transparent ground', notes=notes)
     opts = [job] + [a for a in (job.get('alts') or [])[:3] if isinstance(a, dict) and isinstance(a.get('crop'), dict)]
+    if job.get('words') is True: opts += [dict(o, long=True) for o in opts]     # first the photo as it is, then running out into the dark below the words
     for i, o in enumerate(opts):
         try: L, why = layout(o, cr, notes, job.get('words') is True)
         except Exception as e: L, why = None, 'error ' + str(e)[:80]
         if L: pick = i; break
         whys.append('photo %d: %s' % (i, why))
     if not L: return dict(ok=False, why='; '.join(whys)[:200], notes=notes)
-    ph = L['ph']; cost, side, b, k, r, head = L['best']; box = [int(round(v)) for v in b]
+    ph = L['ph']; long = opts[pick].get('long'); cost, side, b, k, r, head = L['best']; box = [int(round(v)) for v in b]
     card = ph.crop(tuple(box)).resize((W, H), Image.LANCZOS).convert('RGB'); M = C.cut(card)
     cw, ch = round(L['size'][0] * k), round(L['size'][1] * k); x, y = r[1], r[2]; art = cr.resize((cw, ch), Image.LANCZOS)
     A = Image.new('L', (W, H), 0); A.paste(art.getchannel('A'), (x, y))
@@ -102,4 +105,7 @@ def build(job):
     layer.putalpha(a); bb = a.point(lambda v: 255 if v > 2 else 0).getbbox(); out = layer.crop(bb); buf = io.BytesIO(); out.save(buf, 'PNG', optimize=True)
     o = opts[pick]; kk = o['pw'] / ph.width if o.get('pw') else 1.0; w = int((box[2] - box[0]) * kk); h = int(round(w * 1.25))
     notes.append('photo %d, crest %s, size %.2f, hidden %.2f, head %.2f ' % (pick, side, k, r[3], (head[3] - head[1]) / H))
+    if long:
+        pick -= len(opts) // 2
+        if box[3] > ph.height / 1.45 + 1: return dict(ok=True, full=True, pick=pick, x=0, y=0, w=W, h=H, png=C.finished(card, out, bb[:2]), crop={q: int(round(v)) for q, v in o['crop'].items()}, react='crest ' + side, hidden=round(r[3], 2), notes=notes)
     return dict(ok=True, pick=pick, x=bb[0], y=bb[1], w=bb[2] - bb[0], h=bb[3] - bb[1], png=base64.b64encode(buf.getvalue()).decode(), crop=dict(x=int(box[0] * kk), y=int(box[1] * kk), w=w, h=h), react='crest ' + side, hidden=round(r[3], 2), notes=notes)

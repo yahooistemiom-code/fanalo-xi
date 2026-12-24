@@ -14,6 +14,7 @@ MARK = (40, 30, 400, 300)              # Fanalo mark (card pixels): the circle n
 BOX_TOP = 0.72 * H                     # top of the score box
 WORDS = r'reacts?|reacting|dejected|looks on|look on|disappoint\w*|frustrat\w*|despair\w*|after conceding|looks dejected|stands dejected|rues'
 NEAR = False                            # a quote card (owner, 24 Dec 2026: Vinicius in front, Bernardo Silva speaks from the circle): the main man may stand closer and larger
+DARK = (10, 10, 20)
 _sess = None
 
 def get(url, timeout=25):
@@ -22,6 +23,16 @@ def get(url, timeout=25):
 def load(src):
     if os.path.exists(src): return Image.open(src).convert('RGB')
     return Image.open(io.BytesIO(get(src))).convert('RGB')
+
+def longer(ph):
+    """a close portrait leaves no room for the words: the photo runs out into the dark ground of the quote card below his chest (as on the approved cards), so the frame may be taller than the photo"""
+    h = ph.height; out = Image.new('RGB', (ph.width, int(h * 1.45)), DARK); out.paste(ph, (0, 0)); f = np.zeros((out.height, 1), np.float32); a, b = int(h * 0.80), h
+    f[b - 2:] = 1; f[a:b - 2, 0] = np.linspace(0, 1, b - 2 - a) ** 1.2; m = Image.fromarray((f * 255).astype(np.uint8)).resize(out.size)
+    return Image.composite(Image.new('RGB', out.size, DARK), out, m)
+
+def finished(card, layer, xy):
+    """the whole picture in one JPEG, for a frame that is taller than the photo (n8n can only crop the photo itself)"""
+    im = card.convert('RGB').copy(); im.paste(layer, xy, layer); b = io.BytesIO(); im.save(b, 'JPEG', quality=93); return base64.b64encode(b.getvalue()).decode()
 
 def cut(img):
     global _sess
@@ -122,7 +133,7 @@ def find_reaction(job, notes):
             im = load(url); mk = cut(im); hd = head_box(heads.get(url), im, mk); p = person(mk, hd[0] + hd[2] / 2 if hd else None)
             if p: p['head'] = hd
             if not p: notes.append('no person: ' + cap[:40]); continue
-            if (not hd and p['share'] < 0.62) or p['wfrac'] > (0.7 if SHARE > 0.35 else 0.85) or p['hh'] < im.height * 0.07 or p['top'] < 2:
+            if (not hd and p['share'] < 0.62) or p['wfrac'] > (0.95 if NEAR and hd else 0.7 if SHARE > 0.35 else 0.85) or p['hh'] < im.height * 0.07 or p['top'] < 2:
                 notes.append('not one clear person (share %.2f, width %.2f, head %d): %s' % (p['share'], p['wfrac'], p['hh'], cap[:40])); continue
             yield im, mk, p, cap
         except Exception as e: notes.append('reaction failed: ' + str(e)[:80])
@@ -295,6 +306,7 @@ def layout(src, notes):
     """the best frame of one main photo for the circle layout, or (None, why)"""
     if src.get('side') == 'skip': return None, 'no free corner behind his head'
     ph = load(src['photo']); c = dict(src['crop'])
+    if src.get('long'): ph = longer(ph)
     if src.get('pw') and abs(ph.width - src['pw']) > 2:
         k = ph.width / src['pw']; c = {a: v * k for a, v in c.items()}
     box = tuple(int(round(v)) for v in (c['x'], c['y'], c['x'] + c['w'], c['y'] + c['h']))
@@ -383,6 +395,7 @@ def build(job):
     opts = [dict(photo=job['photo'], crop=job['crop'], pw=job.get('pw'), side=job.get('side') or '')]
     opts += [dict(photo=a['photo'], crop=a['crop'], pw=a.get('pw'), side=a.get('side') or '') for a in (job.get('alts') or [])[:3]
              if isinstance(a, dict) and re.match(r'https://', str(a.get('photo') or '')) and isinstance(a.get('crop'), dict)]
+    if NEAR and job.get('words') is True: opts += [dict(o, long=True) for o in opts]
     L = None; pick = 0; whys = []
     for k, o in enumerate(opts):
         try: L, why = layout(o, notes)
@@ -452,7 +465,10 @@ def build(job):
     orig = Image.new('RGB', ground.size, (38, 40, 48)); po = photo.crop((bb[0] - 80, bb[1] - 80, bb[2] + 80, bb[3] + 80)); orig.paste(po.convert('RGB'), (0, 0), po.getchannel('A'))
     two = Image.new('RGB', (2 * ground.width + 40, ground.height), (255, 255, 255)); two.paste(orig, (0, 0)); two.paste(ground, (ground.width + 40, 0)); ground = two   # left the untouched photo, right the inset: a missing piece shows by comparing
     lb = io.BytesIO(); ground.save(lb, 'JPEG', quality=92)   # for the final look: the inset whole, on a plain dark ground
-    return dict(ok=True, look=base64.b64encode(lb.getvalue()).decode(), pick=pick, x=bb[0], y=bb[1], w=bb[2] - bb[0], h=bb[3] - bb[1], png=base64.b64encode(buf.getvalue()).decode(), crop=crop_out, react=cap, hidden=round(f, 2), notes=notes)
+    if src.get('long'): pick -= len(opts) // 2
+    whole = dict(full=True) if src.get('long') and box[3] > ph.height / 1.45 + 1 else {}
+    if whole: crop_out = {k: int(round(v)) for k, v in src['crop'].items()}; x0y0 = bb[:2]; bb = (0, 0, W, H); done = finished(ph.crop(box).resize((W, H), Image.LANCZOS), out, x0y0)
+    return dict(ok=True, **whole, look=base64.b64encode(lb.getvalue()).decode(), pick=pick, x=bb[0], y=bb[1], w=bb[2] - bb[0], h=bb[3] - bb[1], png=done if whole else base64.b64encode(buf.getvalue()).decode(), crop=crop_out, react=cap, hidden=round(f, 2), notes=notes)
 
 if __name__ == '__main__':
     # on GitHub the job comes from the dispatch event file (never from the environment, which is printed in the public log)
