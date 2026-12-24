@@ -13,6 +13,7 @@ SHARE = 0.40                          # head height as a share of the circle; a 
 MARK = (40, 30, 400, 300)              # Fanalo mark (card pixels): the circle never touches it
 BOX_TOP = 0.72 * H                     # top of the score box
 WORDS = r'reacts?|reacting|dejected|looks on|look on|disappoint\w*|frustrat\w*|despair\w*|after conceding|looks dejected|stands dejected|rues'
+NEAR = False                            # a quote card (owner, 24 Dec 2026: Vinicius in front, Bernardo Silva speaks from the circle): the main man may stand closer and larger
 _sess = None
 
 def get(url, timeout=25):
@@ -312,7 +313,7 @@ def layout(src, notes):
             if not any(o[1] == bx for o in outs): outs.append((z, bx))
     # 21 Dec 2026: frames a little tighter than the crop, tried only when none of the frames above fits (a head too low, a photo without spare width); 950 px keeps the card sharp
     near = []
-    for z in (0.94, 0.88):
+    for z in ((0.94, 0.88, 0.80, 0.72, 0.64) if NEAR else (0.94, 0.88)):
         w = c0['w'] * z; h = c0['h'] * z
         if w < 950: break
         for dy in (0.5, 1.0, 0.0):
@@ -320,6 +321,7 @@ def layout(src, notes):
                 x = c0['x'] + c0['w'] / 2 - w / 2 + sh * w; y = c0['y'] + (c0['h'] - h) * dy
                 if x < 0 or x + w > ph.width: continue
                 near.append((z, tuple(int(round(v)) for v in (x, y, x + w, y + h))))
+    if NEAR: outs, near = outs + near, []      # a quote card: the main man may be brought closer at once
     bl = (min(o[1][0] for o in outs), min(o[1][1] for o in outs), max(o[1][2] for o in outs), max(o[1][3] for o in outs))
     ML = cut(ph.crop(bl))                                           # one cut-out of the area all frames share serves them all
     # owner rule, 21 Dec 2026 (measured on the approved circle cards): the scorer's head sits near the middle (43-53% across), its height
@@ -329,14 +331,15 @@ def layout(src, notes):
     def miss(k, v):
         if k not in seen or v < seen[k][0]: seen[k] = (v, k)
     for z, b in outs + near:
-        if z < 1 and best: break
-        if z < 1 and not tight:      # the second round gets its own cut-out, so cards that fitted before stay exactly as they were
+        if z < 1 and best and not NEAR: break
+        if z < 1 and not tight and not NEAR:      # the second round gets its own cut-out, so cards that fitted before stay exactly as they were
             tight = True; bl = (min(o[1][0] for o in near), min(o[1][1] for o in near), max(o[1][2] for o in near), max(o[1][3] for o in near)); ML = cut(ph.crop(bl))
         Mz = ML.crop((b[0] - bl[0], b[1] - bl[1], b[2] - bl[0], b[3] - bl[1])).resize((W, H), Image.LANCZOS).filter(ImageFilter.GaussianBlur(1))
         hp = person(Mz)
         if not hp: continue
         hxr, hhr, tpr = hp['hx'] / W, hp['hh'] / H, hp['top'] / H
-        near_ok = SHARE < 0.35 and 0.24 <= hxr <= 0.62 and 0.11 <= hhr <= 0.80 and 0.0 <= tpr <= 0.22      # his own old picture (owner, 23 Dec 2026, Klopp): a close portrait is welcome too, he may stand a little to the left
+        near_ok = (SHARE < 0.35 or NEAR and 0.025 <= tpr and tpr + hhr <= 0.60) and 0.24 <= hxr <= 0.62 and 0.11 <= hhr <= 0.80 and 0.0 <= tpr <= 0.22      # his own old picture (owner, 23 Dec 2026, Klopp): a close portrait is welcome too, he may stand a little to the left
+        if NEAR and tpr < 0.025 and hp['top'] < 60: miss('his head would touch the top edge', 3); continue
         if not near_ok and (not (0.34 <= hxr <= 0.62) or not (0.11 <= hhr <= 0.22) or not (0.04 <= tpr <= 0.22)):
             miss('layout x %.2f head %.2f top %.2f z %.2f' % (hxr, hhr, tpr, z), abs(hxr - 0.48) + abs(hhr - 0.165)); continue
         # owner rule, 21 Dec 2026: the circle is not one fixed size. It follows the scorer: about 1.6 times his head, never under 620 (29% of the
@@ -346,11 +349,12 @@ def layout(src, notes):
         cutoff = max(float(ms[20:190, :10].mean()) if ga > 14 else 0.0, float(ms[20:190, -10:].mean()) if gb < 202 else 0.0)
         ideal = min(DMAX, max(DMIN, 1.62 * hhr * H)); hc = tpr + hhr / 2
         if near_ok: hc = min(hc, 0.24)
-        for d in SIZES:
+        if NEAR: ideal = 900
+        for d in ((940, 880) + SIZES if NEAR else SIZES):
             r0 = place(Mz, d, src.get('side') or '', max(0.12, hc - 0.10), min(0.40, hc + 0.14))
             if not r0: miss('no circle spot (x %.2f z %.2f)' % (hxr, z), 1); continue
             if r0[4] > 0.004 or r0[3] > 0.30: miss('scorer covers the circle', 2); continue
-            lay = cutoff * 9 + abs(hxr - (0.42 if near_ok and hhr > 0.22 else 0.48)) * 4 + abs(hhr - 0.165) * (3 if near_ok else 12) + abs(tpr - 0.11) * 3 + abs(z - 1) * 1.2 + abs(d - ideal) / ideal * 3 + r0[0]   # open the frame only as far as needed
+            lay = cutoff * 9 + abs(hxr - (0.42 if near_ok and hhr > 0.22 else 0.48)) * 4 + abs(hhr - (0.24 if NEAR else 0.165)) * (3 if near_ok else 12) + abs(tpr - 0.11) * 3 + abs(z - 1) * 1.2 + abs(d - ideal) / ideal * 3 + r0[0]   # open the frame only as far as needed
             if best is None or lay < best[0]: best = (lay, r0, Mz, b, d, z, hxr, hhr)
             if d not in by or lay < by[d][0]: by[d] = (lay, r0, Mz, b, d, z, hxr, hhr)   # the best frame for every circle size
     if not best: return None, (' | '.join(k for _, k in sorted(seen.values())[:3]) or why)
@@ -370,8 +374,9 @@ def grown(use, side, hh, rp):
     return None
 
 def build(job):
-    global D, SHARE
-    try: SHARE = min(0.40, max(0.22, float(job.get('share') or 0.40)))
+    global D, SHARE, NEAR
+    NEAR = job.get('near') is True
+    try: SHARE = min(0.52 if NEAR else 0.40, max(0.22, float(job.get('share') or (0.50 if NEAR else 0.40))))
     except (TypeError, ValueError): SHARE = 0.40
     notes = []
     # the main photo first, then up to three other photos the card accepted: the first one that fits the circle layout is used (owner, 21 Dec 2026)
@@ -453,7 +458,7 @@ if __name__ == '__main__':
     # on GitHub the job comes from the dispatch event file (never from the environment, which is printed in the public log)
     ev = os.environ.get('GITHUB_EVENT_PATH')
     job = json.loads(json.load(open(ev))['inputs']['job']) if ev and len(sys.argv) < 2 else json.load(open(sys.argv[1]))
-    try: res = __import__(job['kind']).build(job) if job.get('kind') in ('pair', 'trio') else build(job)   # pair.py: the two stacked photos of the duel card; trio.py: three photos, one above two
+    try: res = __import__(job['kind']).build(job) if job.get('kind') in ('pair', 'trio', 'crest') else build(job)   # pair.py: the two stacked photos of the duel card; trio.py: three photos, one above two; crest.py: the speaker and his club's crest
     except Exception as e: res = dict(ok=False, why='error: ' + str(e)[:200])
     print(json.dumps({k: v for k, v in res.items() if k not in ('png', 'react', 'jpg', 'look')}))
     if job.get('resume'):
