@@ -54,7 +54,10 @@ ARROW='<svg width="96" height="60" viewBox="0 0 96 60" fill="none" stroke="#fff"
 DASH='<div style="width:26px;height:9px;background:#fff;opacity:.6"></div>'
 BAR='<i style="width:2px;height:%dpx;background:rgba(255,255,255,.3)"></i>'
 # --- words of each card ---
-def t_final(a,b,sa,sb,la,lb): c=lambda x:'<div style="width:440px;display:flex;justify-content:center;align-items:center;gap:20px">%s</div>'%x;z=225 if max(len(str(sa)),len(str(sb)))<4 else 200;return label('Final',922)+row(980,c(logo(a,200)+N(sa,z,GOLD))+DASH+c(N(sb,z)+logo(b,200)),12)+row(1238,'<div style="width:490px;text-align:center">%s</div>%s<div style="width:490px;text-align:center">%s</div>'%(L(la,small(la,31,460,.14)),BAR%44,L(lb,small(lb,31,460,.14))))
+def t_final(a,b,sa,sb,la,lb):   # three wide figures (107-104) get a little less room than two
+    big=max(len(str(sa)),len(str(sb)))>2;w,g,l=(484,14,164) if big else (440,20,200);em=lambda v:sum(.36 if ch=='1' else .5 for ch in str(v));z=min(225,int((w-g-l-6)/max(em(sa),em(sb))))
+    c=lambda x:'<div style="width:%dpx;display:flex;justify-content:center;align-items:center;gap:%dpx">%s</div>'%(w,g,x)
+    return label('Final',922)+row(980,c(logo(a,l)+N(sa,z,GOLD))+DASH+c(N(sb,z)+logo(b,l)),12)+row(1238,'<div style="width:490px;text-align:center">%s</div>%s<div style="width:490px;text-align:center">%s</div>'%(L(la,small(la,31,460,.14)),BAR%44,L(lb,small(lb,31,460,.14))))
 def t_night(title,pts,two,foot): r=lambda v,l:'<div style="display:flex;align-items:flex-end;gap:16px">%s%s</div>'%(N(v,124),L(l,34));return label(title,915)+row(975,'<div style="display:flex;align-items:flex-end;gap:20px">%s<div style="padding-bottom:6px">%s</div></div>%s<div style="display:flex;flex-direction:column;gap:40px">%s</div>'%(N(pts,320,GOLD),L('Points',36,GOLD),BAR%240,''.join(r(v,l) for v,l in two)),46)+under(foot)
 def t_vs(title,a,b,foot,size=245): return label(title)+nums([a,b],size,1003)+(under(foot) if foot else '')
 def t_game(when,a,ra,b,rb,foot): return label(when,915,size=32)+'<div class="a" style="left:44px;right:44px;top:985px;display:flex">'+''.join('<div style="flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:20px;%s">%s%s</div>'%('box-shadow:-2px 0 0 rgba(255,255,255,.22)' if i else '',logo(t,170),N(r,92)) for i,(t,r) in enumerate(((a,ra),(b,rb))))+'</div>'+under(foot,50,31,GOLD)

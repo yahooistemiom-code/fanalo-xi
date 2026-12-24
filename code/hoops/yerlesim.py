@@ -28,10 +28,10 @@ def calm(rgb,m):   # the photo without him (nothing of him can bleed out as a ha
     w=(cv2.dilate(k,np.ones((13,13)))<20).astype('f4');o=np.zeros_like(a);left=np.ones(w.shape,'f4')
     for g in(5,14,40,110):
         W=cv2.GaussianBlur(w,(0,0),g);B=cv2.GaussianBlur(a*w[...,None],(0,0),g)/np.maximum(W,1e-4)[...,None];t=np.clip(W/.35,0,1)*left if g<110 else left;o+=B*t[...,None];left=left-t
-    o=cv2.GaussianBlur(o,(0,0),3);L=o.max(2);T=.34*(1-np.exp(-L/.34));o*=(T/np.maximum(L,1e-3))[...,None]   # soft ceiling for lamps and white shirts
+    o=cv2.GaussianBlur(o,(0,0),9);L=o.max(2);T=.34*(1-np.exp(-L/.34));o*=(T/np.maximum(L,1e-3))[...,None]   # soft ceiling for lamps and white shirts
     return (np.clip(o,0,1)*255).astype('u1')
 def prepare(url,name):
-    k=url.split('/')[-1][:-4];t=k+'-'+''.join(c for c in name if c.isascii() and c.isalpha());j=C+'/'+t+'.json'
+    k=url.split('/')[-1][:-4];t=k+'-'+''.join(c for c in name if c.isascii() and c.isalpha())+'-c';j=C+'/'+t+'.json'
     if os.path.exists(j): return json.load(open(j))
     def out(**d): json.dump(d,open(j,'w'));return d
     no=lambda why:out(key=t,ok=False,why=why)
@@ -45,7 +45,7 @@ def prepare(url,name):
     if s<.065*h or s<95: return no('player too small')
     if y<.12*s: return no('head cut by the photo')
     if cv2.Laplacian(cv2.resize(cv2.cvtColor(A[int(y):int(y+s),int(max(0,x)):int(x+fw)],cv2.COLOR_RGB2GRAY),(160,200)),cv2.CV_64F).var()<60: return no('face not sharp')
-    x0,x1,y0,y1=int(max(0,cx-5.2*s)),int(min(w,cx+5.2*s)),int(max(0,y-2.4*s)),int(min(h,y+9*s));A=A[y0:y1,x0:x1];cl,cr=x0==0,x1==w;x-=x0;cx-=x0;y-=y0;k_=min(1,290/s)
+    x0,x1,y0,y1=int(max(0,cx-4.3*s)),int(min(w,cx+4.3*s)),int(max(0,y-2.4*s)),int(min(h,y+6.2*s));A=A[y0:y1,x0:x1];cl,cr=x0==0,x1==w;x-=x0;cx-=x0;y-=y0;k_=min(1,340/s)
     if k_<1:   # as large as the card can show, not larger
         A=cv2.resize(A,None,fx=k_,fy=k_,interpolation=cv2.INTER_AREA);x,cx,y,fw,s=[v*k_ for v in(x,cx,y,fw,s)]
     h,w=A.shape[:2];Y=people(A[...,::-1]);fx,fy=cx,y+s/2
@@ -68,7 +68,7 @@ def prepare(url,name):
     m=np.where(cv2.dilate(body.astype('u1'),np.ones((7,7)))>0,m,0).astype('u1')
     if (m[int(y+.15*s):int(y+.85*s),int(x+.2*fw):int(x+.8*fw)]>200).mean()<.97: return no('hole in the face')
     col=np.where((m[:,int(x+.25*fw):int(x+.75*fw)]>128).any(1))[0];top=int(max(col[0],y-.6*s))
-    if col[0]<y-.8*s: return no('something above his head')
+    if (m[:int(max(0,y-.62*s)),int(max(0,x-.35*fw)):int(x+1.35*fw)]>128).sum()>.004*s*s: return no('a hand or something else above his head')
     if col[0]+y0*k_<3: return no('head cut by the photo')
     neck=m[int(min(h-1,y+1.5*s)):int(min(h,y+2.6*s))]>128
     if not neck.size or neck.any(0).sum()<1.5*fw: return no('no shoulders')
@@ -77,11 +77,11 @@ def prepare(url,name):
     Image.fromarray(np.dstack([(fg*255).clip(0,255).astype('u1'),(al*255).astype('u1')])).save(C+'/'+t+'.png',compress_level=1)
     Image.fromarray(calm(A,m)).save(C+'/'+t+'-bg.jpg',quality=92)
     Q=np.where((m>128).any(0))[0];bot=int(np.where((m>128).any(1))[0][-1])
-    return out(key=t,ok=True,w=w,h=h,cx=float(cx),top=top,hh=float(y+s-top),bot=bot,left=int(Q[0]),right=int(Q[-1]),cl=bool(cl and Q[0]<=3),cr=bool(cr and Q[-1]>=w-4),name=name)
-def fit(q,cx,top,hh,need,lo=.8,hi=1.45,side=1080):   # head centre x, head top y, head height -> (left, top, scale); the body must reach `need`, a cropped side stays outside the card
-    s=hh/q['hh'];r=(need-top)/(q['bot']-q['top'])
+    return out(key=t,ok=True,w=w,h=h,cx=float(cx),top=top,hh=float(y+s-top),face=float(s),bot=bot,left=int(Q[0]),right=int(Q[-1]),cl=bool(cl and Q[0]<=3),cr=bool(cr and Q[-1]>=w-4),name=name)
+def fit(q,cx,top,hh,need,hi=1.15,side=1080):   # head centre x, head top y, FACE height -> (left, top, scale); the body must reach `need`, a cropped side stays outside the card
+    s=hh/q['face'];r=(need-top)/(q['bot']-q['top'])
     if r>s: s=r
-    if s*q['hh']>hh*hi or s>1.75: return None
+    if s*q['face']>hh*hi or s>1.75: return None
     x,y=cx-q['cx']*s,top-q['top']*s
     if q['cl'] and x+q['left']*s>0: x=-q['left']*s
     if q['cr'] and x+q['right']*s<side: x=side-q['right']*s

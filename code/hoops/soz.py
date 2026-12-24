@@ -84,7 +84,7 @@ def final(key,w,l,sw,sl,pw,pl,T):   # w,l: team nicknames and abbreviations; pw,
     if tw: s=int(tw.get('playoffSeed') or 99);f='The %s are %s-%s%s.'%(wn,tw['wins'],tw['losses'],', %s in the %s'%(nth(s),tw['conf'][:-3]) if s<=8 else '')
     if tw and streak(tw)>=3 and 'STRAIGHT' not in h: f='%d straight wins. '%streak(tw)+f
     if tl and streak(tl)<=-4: f+=' The %s have lost %d in a row.'%(ln,-streak(tl))
-    s='%s %d, %s %d'%(wn,sw,ln,sl);P='%s: %d PTS\n%s: %d PTS'%(*pw,*pl)
+    s='%s %d, %s %d'%(wn,sw,ln,sl);P='\n'.join('%s: %d PTS'%q for q in(pw,pl) if not h.startswith(q[0]))   # never the same number twice
     return pickv(key+'v',[join('FINAL: '+s,h,P,f),join(h,s,P,f)])
 def form_of(G):   # what he is doing lately, in a few words
     s=sum(x['pts'] for x in G)/len(G);a=sum(x['pts'] for x in G[:5])/min(5,len(G));k=sum(map(td,G));r=run(G,lambda y:y['pts']>=30)

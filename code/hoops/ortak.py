@@ -27,22 +27,24 @@ def pick(name,*a,**k):
     return r
 def side(q,at):   # the mark goes where he is not
     x,y,s=at;return 'right' if x+q['left']*s<140 and x+q['right']*s<930 else 'left'
-ONE=((540,112,250),(540,120,215),(540,130,185))
+ONE=((540,120,272),(540,128,245),(540,136,222))   # his face is about a fifth of the card, as on the cards Derin approved
 def one(name,used=(),old=None): return pick(name,ONE,used,old)
 def shape(q,at):   # where he is on the card, quarter size
     import numpy as np,cv2
     from PIL import Image
     from yerlesim import C
     x,y,s=at;a=np.asarray(Image.open(C+'/'+q['key']+'.png'))[...,3];M=np.float32([[s/4,0,x/4],[0,s/4,y/4]]);return cv2.warpAffine(a,M,(270,225),flags=cv2.INTER_AREA)>100
-def apart(a,b):   # two men side by side: hardly an arm of one over the other
-    A,B=shape(*a[:2]),shape(*b[:2]);o=(A&B).sum();return o<=.045*min(A.sum(),B.sum()) and A[:,165:].sum()<.05*A.sum() and B[:,:105].sum()<.05*B.sum()
+def apart(a,b):   # two men side by side: shoulders may meet, but nothing lies over the other's head and neck
+    A,B=shape(*a[:2]),shape(*b[:2]);o=(A&B).sum()
+    def head(M,q,at): x,y,s=at;c,t,h=x+q['cx']*s,y+q['top']*s,q['hh']*s;return M[max(0,int((t-.1*h)/4)):int((t+1.3*h)/4),max(0,int((c-.62*h)/4)):int((c+.62*h)/4)].any()
+    return o<=.11*min(A.sum(),B.sum()) and not head(A,*b[:2]) and not head(B,*a[:2]) and A[:,180:].sum()<.06*A.sum() and B[:,:90].sum()<.06*B.sum()
 def two(a,b,used=(),old=(None,None)):
     A=[]
-    for r in picks(a,((280,170,200),(280,180,170)),used,old[0]):
+    for r in picks(a,((268,165,228),(275,172,208),(280,178,190)),used,old[0]):
         A.append(r)
         if len(A)==2: break
     if A:
-        for z in picks(b,((800,170,200),(800,180,170)),used,old[1]):
+        for z in picks(b,((812,165,228),(805,172,208),(800,178,190)),used,old[1]):
             for r in A:
                 if apart(r,z): return r,z
             print('   arms over each other')

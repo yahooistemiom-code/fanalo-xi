@@ -24,7 +24,7 @@ def news(n,used=(),limit=90,check=True):
         return None
     T=lambda:X.t_break(n['h1'].upper(),(n.get('h2') or '').upper(),n.get('foot'))
     if len(P)==2:
-        r=pick(P[0],((385,185,205),(385,195,175)),used);z=r and pick(P[1],(),used,test=X.ring_ok)
+        r=pick(P[0],((365,190,228),(372,195,205),(380,200,185)),used);z=r and pick(P[1],(),used,test=X.ring_ok)
         if z: return out('news:%s'%n['id'],P,[r[2],z[1]],X.card(r[0],r[1],X.RED,T(),mid=X.ring(z[0],bg='radial-gradient(circle at 50% 35%,#4a4f5c,#14161c)'),t=.75),n['caption'],P)
     r=one(P[0],used)
     return r and out('news:%s'%n['id'],P,[r[2]],X.card(r[0],r[1],X.RED,T(),t=.75,side=side(*r[:2])),n['caption'],P[:1])
