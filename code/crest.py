@@ -33,19 +33,19 @@ def frames(ph, c, hd, M, words=False):
 def spot(m, cr_a, side, head, k, low=0.74):
     """the best place for a crest of this size: beside his head, hardly behind him, never on his face. m: his cut-out, everything in 1/12 card pixels"""
     q = 12; w, h = k[0] / q, k[1] / q; a = np.asarray(cr_a.resize((max(8, round(w)), max(8, round(h))))) > 100; n = a.sum(); sh, sw = m.shape; best = None
-    hcy = (head[1] + head[3]) / 2 / q; edge = 95 / q
-    for y in range(int(edge), int(low * sh - a.shape[0]), 3):
-        for x in range(int(edge), int(sw - edge - a.shape[1]), 3):
-            cx, cy = x + a.shape[1] / 2, y + a.shape[0] / 2
-            if (side == 'left') != (cx < sw / 2): continue
-            if x < C.MARK[2] / q and y < (C.MARK[3] + 30) / q: continue
-            f = float((m[y:y + a.shape[0], x:x + a.shape[1]] & a).sum() / n)
-            if f > 0.26: continue                         # owner, 24 Dec 2026: a crest that does not fit goes BEHIND him, it is not made small
-            gap = (head[0] / q - x - a.shape[1]) if side == 'left' else (x - head[2] / q)
-            free = x if side == 'left' else sw - x - a.shape[1]
-            cost = max(0, f - 0.10) * 6 + f * 1.5 + abs(cy - hcy - 0.03 * sh) / sh * 3 + max(0, abs(gap - free) / sw - 0.04) * 0.8
-            if best is None or cost < best[0]: best = (cost, x * q, y * q, f)
-    return best
+    import cv2
+    hcy = (head[1] + head[3]) / 2 / q; edge = 95 / q; ah, aw = a.shape
+    ys = np.arange(int(edge), int(low * sh - ah), 3); xs = np.arange(int(edge), int(sw - edge - aw), 3)
+    if not len(ys) or not len(xs): return None
+    F = cv2.matchTemplate(m.astype(np.float32), a.astype(np.float32), cv2.TM_CCORR) / n      # how much of the crest he covers, for every place at once
+    ok = (ys + ah <= sh) ; ys = ys[ok]; ok = xs + aw <= sw; xs = xs[ok]
+    if not len(ys) or not len(xs): return None
+    f = F[np.ix_(ys, xs)]; y, x = ys[:, None], xs[None, :]; cx, cy = x + aw / 2, y + ah / 2
+    bad = (f > 0.26) | ((side == 'left') != (cx < sw / 2)) | ((x < C.MARK[2] / q) & (y < (C.MARK[3] + 30) / q))      # owner, 24 Dec 2026: a crest that does not fit goes BEHIND him, it is not made small
+    gap = (head[0] / q - x - aw) if side == 'left' else (x - head[2] / q); free = x if side == 'left' else sw - x - aw
+    cost = np.maximum(0, f - 0.10) * 6 + f * 1.5 + np.abs(cy - hcy - 0.03 * sh) / sh * 3 + np.maximum(0, np.abs(gap - free) / sw - 0.04) * 0.8
+    cost = np.where(bad, 99.0, cost); i = np.unravel_index(int(cost.argmin()), cost.shape)
+    return None if cost[i] >= 99 else (float(cost[i]), int(xs[i[1]] * q), int(ys[i[0]] * q), float(f[i]))
 
 def layout(o, cr, notes, words=False):
     ph = C.load(o['photo']); h0 = ph.height; hd = None
