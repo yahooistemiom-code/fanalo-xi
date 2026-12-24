@@ -58,7 +58,10 @@ def mile(day,avoid=(),rest=(),used=(),only=None):   # someone passed a round car
         for p in G['P']:
             n=p['name']
             if n not in old or not p['pts']: continue
-            H=Z.with_game(played(n),p,G['date'],p['team']==A_(G['w']));b,cur=career(pid(n));s=sum(x['pts'] for x in H);now=b+s
+            H=Z.with_game(played(n),p,G['date'],p['team']==A_(G['w']))
+            try: b,cur=career(pid(n))
+            except Exception as e: print('career:',n,e);continue
+            s=sum(x['pts'] for x in H);now=b+s
             step=1000 if now>=20000 else 5000;m=now//step*step
             if m<10000 or now-p['pts']>=m: continue
             if cur not in(s,s-p['pts']): print('career numbers differ:',n,cur,s);continue   # ESPN's own season total must agree, with or without this game

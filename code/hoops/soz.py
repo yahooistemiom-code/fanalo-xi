@@ -79,7 +79,7 @@ def final(key,w,l,sw,sl,pw,pl,T):   # w,l: team nicknames and abbreviations; pw,
     elif tw and tl and win(tl)-win(tw)>=.2: h='The %s just STUNNED the %s 😳'%(wn,ln)
     elif m>=20: h='The %s beat the %s by %d 🤯'%(wn,ln,m)
     elif streak(tw)>=4: h='That is %d STRAIGHT wins for the %s 🔥'%(streak(tw),wn)
-    else: h=pickv(key,['The %s take down the %s 🔥'%(wn,ln),'BIG win for the %s 👏'%wn,'The %s get it done against the %s 💪'%(wn,ln)])
+    else: h='%s put up %d and the %s beat the %s 🔥'%(pw[0],pw[1],wn,ln) if pw[1]>=25 else 'The %s take down the %s 💪'%(wn,ln)
     f=''
     if tw: s=int(tw.get('playoffSeed') or 99);f='The %s are %s-%s%s.'%(wn,tw['wins'],tw['losses'],', %s in the %s'%(nth(s),tw['conf'][:-3]) if s<=8 else '')
     if tw and streak(tw)>=3 and 'STRAIGHT' not in h: f='%d straight wins. '%streak(tw)+f

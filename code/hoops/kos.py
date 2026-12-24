@@ -80,16 +80,22 @@ def sheet(jobs):   # test only, nothing is posted: the cards of several jobs sid
     from PIL import Image
     import time,ortak
     from arsiv import harvest
-    harvest();I=[];T=[];ortak.END[0]=time.time()+660
+    import contextlib
+    harvest();I=[];T=[];B=io.StringIO();ortak.END[0]=time.time()+660
     for j in jobs:
         t=time.time();WHY.clear();n=0
-        for r,im in cards(j):
+        def quiet(g):
+            while 1:
+                with contextlib.redirect_stdout(B): x=next(g,None)
+                if x is None: return
+                yield x
+        for r,im in quiet(cards(j)):
             I.append(im.resize((648,810),Image.LANCZOS));T.append('%s %ds\n%s'%(r['key'],time.time()-t,r['text']));n+=1
             if n>=j.get('n',1): break
         if not n: T.append('NOTHING %s: %s'%(j,'; '.join(WHY)))
     c=min(4,max(1,len(I)));S=Image.new('RGB',(648*c,810*max(1,-(-len(I)//c))))
     for i,im in enumerate(I): S.paste(im,(648*(i%c),810*(i//c)))
-    return dict(ok=True,key='sheet',players=[],photos=[],text='\n\n'.join(T),jpg=jpg(S))
+    return dict(ok=True,key='sheet',players=[],photos=[],text='\n\n'.join(T),log=B.getvalue()[-6000:],jpg=jpg(S))
 def run(job):
     models();roster()
     if job.get('sheet'): return sheet(job['sheet'])

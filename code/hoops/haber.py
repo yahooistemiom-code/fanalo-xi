@@ -18,8 +18,9 @@ def news(n,used=(),limit=90,check=True):
     if P[0] not in BIG and not(r and r['ppg']>=(12 if tr else 17)): raise Exception('%s is not known widely enough'%P[0])
     if tr and team(P[0]) not in(tr['from'],tr['to']): raise Exception('the roster does not fit the trade: %s'%team(P[0]))
     if tr:
-        r=one(P[0],used,True)
-        if r: return out('news:%s'%n['id'],P[:1],[r[2]],X.card(r[0],r[1],X.TEAM[tr['to']],X.t_trade(P[0].upper(),tr['from'],tr['to'],n.get('foot'),X.TEAM[tr['to']][0]),side=side(*r[:2])),n['caption'],P[:1])
+        r=one(P[0],used,True);y=true(P[0])
+        foot='%.1f points a game this season'%y['ppg'] if y else ''
+        if r: return out('news:%s'%n['id'],P[:1],[r[2]],X.card(r[0],r[1],X.TEAM[tr['to']],X.t_trade(P[0].upper(),tr['from'],tr['to'],foot,X.TEAM[tr['to']][0]),side=side(*r[:2])),n['caption']+('\n\nHe is averaging %.1f points this season.'%y['ppg'] if y else ''),P[:1])
         return None
     T=lambda:X.t_break(n['h1'].upper(),(n.get('h2') or '').upper(),n.get('foot'))
     if len(P)==2:

@@ -35,7 +35,7 @@ try {
 if (now >= (st.next || 0)) try {
   const E = (await get('https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=' + DAY.replace(/-/g, ''))).events || [];
   const pct = t => { const [w, l] = (((t.records || [])[0] || {}).summary || '0-0').split('-').map(Number); return w / Math.max(1, w + l); };
-  const worth = e => { const p = e.competitions[0].competitors.map(pct); return p[0] + p[1] + Math.min(...p); };
+  const worth = e => { const p = e.competitions[0].competitors.map(pct); const fans = { LAL: .35, GS: .35, NY: .2, BOS: .2, SA: .2, DAL: .2, PHI: .2, OKC: .1, DEN: .1, HOU: .1 }; return p[0] + p[1] + Math.min(...p) + e.competitions[0].competitors.reduce((s, t) => s + (fans[(t.team || {}).abbreviation] || 0), 0); };
   const top = e => Math.max(0, ...e.competitions[0].competitors.flatMap(t => (t.leaders || []).filter(l => l.name === 'points').map(l => Number(((l.leaders || [])[0] || {}).value) || 0)));
   if (!st.big && E.length) st.big = [...E].sort((a, b) => worth(b) - worth(a))[0].id;
   for (const e of E) {
