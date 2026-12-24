@@ -301,7 +301,8 @@ def layout(src, notes):
     # a scorer who fills the frame leaves no room: slide the frame so he stands off-centre (the circle takes the free side), then open it a little
     for z in (1.0, 1.15, 1.32, 1.5, 1.7):
         w = c0['w'] * z; h = c0['h'] * z
-        if w > ph.width or h > ph.height: break
+        if w > ph.width * 1.004 or h > ph.height * 1.004: break
+        w = min(w, ph.width); h = min(h, ph.height)      # n8n rounds the photo's size: a full-height crop can be half a pixel too tall
         y = min(max(0, c0['y'] - (h - c0['h']) * 0.10), ph.height - h)
         for sh in (0, 0.16, -0.16, 0.26, -0.26):
             x = c0['x'] + c0['w'] / 2 - w / 2 + sh * w
