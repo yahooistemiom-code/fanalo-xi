@@ -99,6 +99,9 @@ def build(job):
     top = Image.new('RGBA', (W, H), (0, 0, 0, 0)); top.paste(art, (x, y)); layer = Image.alpha_composite(layer, top)
     # he stays in front of it, hair and all
     D = int((cw ** 2 + ch ** 2) ** 0.5) + 60; MF, CF = C.front(card, M, x + cw / 2, y + ch / 2, D, notes)
+    import cv2      # only he himself and the hair right beside him may cover the crest: a sign or lettering behind him never does (it made the crest look see-through)
+    solid = (np.asarray(M) > 200).astype(np.uint8); far = cv2.distanceTransform(1 - solid, cv2.DIST_L2, 5)
+    MF = Image.fromarray((np.asarray(MF).astype(np.float32) * np.clip((75 - far) / 40, 0, 1)).astype(np.uint8))
     if CF is None: a = ImageChops.multiply(layer.getchannel('A'), ImageChops.invert(MF))
     else:
         a = ImageChops.multiply(layer.getchannel('A'), MF.point(lambda v: 255 if v < 225 else int(255 * (255 - v) / 30))); layer = Image.composite(CF.convert('RGBA'), layer, MF)
