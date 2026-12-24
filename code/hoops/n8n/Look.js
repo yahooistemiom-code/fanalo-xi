@@ -1,0 +1,58 @@
+// The watch: one look every 5 minutes, all day. It decides WHEN something may be posted; Hoops Desk makes and checks the card.
+// Nothing old can leave from here: news counts from the minute ESPN FIRST put it out, a game card only from a game that has just ended.
+const now = Date.now(), ny = DateTime.now().setZone('America/New_York'), DAY = ny.minus({ hours: 6 }).toISODate(), run = String($execution.id);
+const row = $input.all().map(x => x.json).find(r => r.k === 'state');
+const quiet = (why, stop) => [{ json: { why, run, jobs: [], stop, k: 'hold', players: '[]', at: now, story: why } }];
+// Without its memory the watch does nothing: better silent than twice.
+if (!row) return quiet('no memory', false);
+let st = {}; try { st = JSON.parse(row.story || '{}'); } catch (e) {}
+// Only one watch at a time. A new one takes over when the old one fell asleep, and every morning at six.
+if (st.run && st.run !== run && now - Number(row.at) < 14 * 6e4 && !($runIndex === 0 && ny.hour === 6)) return quiet('another watch is awake', true);
+st.run = run;
+if (st.day !== DAY) st = { run, day: DAY, seen: st.seen || null, done: [], big: '', star: false, slot: false, news: 0, fresh: 0, next: 0 };
+const H = { 'User-Agent': 'FanaloMatchDesk/1.0' }, get = url => this.helpers.httpRequest({ url, json: true, timeout: 15000, headers: H }), jobs = [], log = [];
+// 1. News. Seen once = never again.
+try {
+  const A = (await get('https://site.api.espn.com/apis/site/v2/sports/basketball/nba/news?limit=30')).articles || [], seen = new Set(st.seen || []);
+  const event = /\b(trad(e|es|ed|ing)|acquir\w+|deal|injur\w*|out (for|indefinitely|at least|vs|against|with)|ruled out|will miss|to miss|misses|torn?|tears?|tore|ruptur\w+|fractur\w+|broken|surgery|sprain\w*|strain\w*|sidelined|suspen\w+|ban(ned)?|eject\w*|waiv\w+|sign(s|ed|ing)?|agree\w*|extension|buyout|retir\w+|return(s|ing)?|record|history)\b/i;
+  const soft = /\b(could|might|may|rumou?rs?|interest(ed)?|talks|consider\w*|exploring|eyeing|target\w*|mock|rank\w*|grades?|predict\w*|fantasy|betting|odds|picks|preview|how to watch|schedule|podcast|why|what|how|best|top \d+|takeaways|debate|jersey|shoes?|sneakers?|says?|WNBA|college|lawsuit|police|arrest\w*|charged|dies|dead|death)\b/i;
+  for (const a of A) {
+    const id = String(a.id || ''); if (!id || seen.has(id)) continue;
+    if (!['HeadlineNews', 'Story'].includes(a.type)) { seen.add(id); continue; }
+    if (now - Date.parse(a.published) > 60 * 6e4 || !event.test(a.headline) || soft.test(a.headline)) { seen.add(id); continue; }
+    const h = ((await get('https://content.core.api.espn.com/v1/sports/news/' + id)).headlines || [])[0]; seen.add(id);
+    if (!h || !h.originallyPosted) continue;
+    const age = (now - Date.parse(h.originallyPosted)) / 6e4;
+    log.push(id + ' ' + Math.round(age) + ' min');
+    if (age > 45 || age < -5) continue;
+    const text = String(h.story || '').replace(/<[^>]+>/g, ' ').replace(/&#?\w+;/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 3500), players = (a.categories || []).filter(c => c.type === 'athlete').map(c => c.description).filter(Boolean).slice(0, 10);
+    if (text.length < 120 || !players.length || st.news >= 2) continue;
+    st.news++; jobs.push({ slot: 'news', article: { id, title: h.headline || a.headline, about: h.description || '', text, players, first: Date.parse(h.originallyPosted) } });
+  }
+  st.seen = [...seen].slice(-250);
+} catch (e) { log.push('news: ' + e.message); }
+// 2. Games: the big one at its final whistle, a 40-point night at once, otherwise the best man when the last game is over.
+if (now >= (st.next || 0)) try {
+  const E = (await get('https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=' + DAY.replace(/-/g, ''))).events || [];
+  const pct = t => { const [w, l] = (((t.records || [])[0] || {}).summary || '0-0').split('-').map(Number); return w / Math.max(1, w + l); };
+  const worth = e => { const p = e.competitions[0].competitors.map(pct); return p[0] + p[1] + Math.min(...p); };
+  const top = e => Math.max(0, ...e.competitions[0].competitors.flatMap(t => (t.leaders || []).filter(l => l.name === 'points').map(l => Number(((l.leaders || [])[0] || {}).value) || 0)));
+  if (!st.big && E.length) st.big = [...E].sort((a, b) => worth(b) - worth(a))[0].id;
+  for (const e of E) {
+    const t = e.status.type; if (st.done.includes(e.id) || t.state !== 'post') continue;
+    st.done.push(e.id);
+    // called off, or over long before this watch could see it
+    if (!t.completed || now - Date.parse(e.date) > 4 * 36e5) continue;
+    st.fresh++;
+    if (e.id === st.big) { jobs.push({ slot: 'game', try: ['final'], game: e.id, day: DAY }); if (top(e) >= 40) st.star = true; }
+    else if (top(e) >= 40 && !st.star) { st.star = true; jobs.push({ slot: 'game', try: ['mile', 'night'], game: e.id, day: DAY }); }
+  }
+  const left = E.filter(e => !st.done.includes(e.id));
+  if (E.length && !left.length && !st.star && st.fresh > 1) { st.star = true; jobs.push({ slot: 'game', try: ['mile', 'night'], game: '', day: DAY, skip: st.big }); }
+  st.next = left.length ? Math.max(now, Math.min(...left.map(e => Date.parse(e.date))) + 110 * 6e4) : now + 36e5;
+  if (!E.length) st.next = now + 2 * 36e5;
+} catch (e) { log.push('games: ' + e.message); }
+// 3. One planned card in the afternoon, New York time.
+const t = ny.hour + ny.minute / 60;
+if (!st.slot && t >= 15.5 && t < 19) { st.slot = true; jobs.push({ slot: 'plan' }); }
+return [{ json: { run, log, jobs, stop: false, k: 'state', players: '[]', at: now, story: JSON.stringify(st) } }];

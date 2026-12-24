@@ -8,7 +8,7 @@ permissions:
 jobs:
   hoops:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 14
     env:
       HOOPS_DATA: ${{ github.workspace }}/hd
     steps:
@@ -21,18 +21,18 @@ jobs:
           path: |
             ~/.cache/pip
             ~/.u2net
-          key: hoops-tools-v1
+          key: hoops-tools-v2
       - uses: actions/cache@v4
         with:
           path: |
             hd/yuz-model
             hd/portre.npz
-            hd/yuzler.json
+            hd/yuz2.json
             hd/arsiv.json
             hd/kadro.json
-          key: hoops-lib-${{ github.run_id }}
-          restore-keys: hoops-lib-
-      - run: pip install -q "rembg[cpu]" pillow numpy "opencv-python-headless<5"
+          key: hoops-lib2-${{ github.run_id }}
+          restore-keys: hoops-lib2-
+      - run: pip install -q onnxruntime pymatting pillow numpy "opencv-python-headless<5"
       - name: draw
         env:
           JOB: ${{ inputs.job }}

@@ -2,7 +2,7 @@
 import re,json,os,sys
 from concurrent.futures import ThreadPoolExecutor as T
 from veri import *
-D=os.environ.get('HOOPS_DATA') or os.path.dirname(os.path.abspath(__file__));F=D+'/arsiv.json'
+D=os.environ['HOOPS_DATA'];F=D+'/arsiv.json'
 N=S+'v2/sports/basketball/nba/news?limit=50'
 def harvest():
     L=json.load(open(F)) if os.path.exists(F) else {}

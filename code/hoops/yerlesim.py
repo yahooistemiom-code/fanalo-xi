@@ -1,56 +1,88 @@
-# One player photo -> his cut-out + where his head is. The face check says which man is him; refuses photos that would look bad.
-import sys,os,io,json,urllib.request
+# One player photo -> his clean cut-out, a calm background without him, and where his head is. Refuses every photo that would look bad.
+import os,io,json,glob
 import numpy as np,cv2
 from PIL import Image
-H=os.path.dirname(os.path.abspath(__file__));C=(os.environ.get('HOOPS_DATA') or H)+'/cache';os.makedirs(C,exist_ok=True)
-sys.path.insert(0,H+'/..')
-from circle import cut
-from yuz import faces,is_him
-def smooth(a): x=np.clip((a.astype('f4')-70)/150,0,1);return (x*x*(3-2*x)*255).astype('u1')
+from veri import get
+from yuz import faces,is_him,who
+D=os.environ['HOOPS_DATA'];C=D+'/cache';os.makedirs(C,exist_ok=True)
+_S={}
+def matte(rgb):   # BiRefNet lite, straight through onnxruntime (rembg keeps several GB between two photos)
+    import onnxruntime as o
+    if 'cut' not in _S:
+        q=o.SessionOptions();q.enable_cpu_mem_arena=False;q.enable_mem_pattern=False;_S['cut']=o.InferenceSession(os.path.expanduser('~/.u2net/birefnet-general-lite.onnx'),q,providers=['CPUExecutionProvider'])
+    s=_S['cut'];h,w=rgb.shape[:2];a=cv2.resize(rgb,(1024,1024),interpolation=cv2.INTER_AREA if max(h,w)>1024 else cv2.INTER_CUBIC).astype('f4')/255
+    a=((a-[.485,.456,.406])/[.229,.224,.225]).astype('f4').transpose(2,0,1)[None];m=s.run(None,{s.get_inputs()[0].name:a})[0][0,0];m=1/(1+np.exp(-m))
+    return (cv2.resize(m,(w,h),interpolation=cv2.INTER_CUBIC).clip(0,1)*255).astype('u1')
+def people(bgr,sure=.4):   # YOLOX: every person in the picture -> [(x0,y0,x1,y1,score)]
+    import onnxruntime as o
+    s=_S.get('yolo') or o.InferenceSession(D+'/yuz-model/yolox.onnx',providers=['CPUExecutionProvider']);_S['yolo']=s
+    h,w=bgr.shape[:2];r=min(640/h,640/w);a=cv2.resize(bgr,(int(w*r),int(h*r)));p=np.full((640,640,3),114,'u1');p[:a.shape[0],:a.shape[1]]=a
+    q=s.run(None,{s.get_inputs()[0].name:p.transpose(2,0,1)[None].astype('f4')})[0][0];G=[];Z=[]
+    for t in(8,16,32): n=640//t;y,x=np.mgrid[:n,:n];G.append(np.stack([x,y],2).reshape(-1,2));Z.append(np.full((n*n,1),t))
+    G,Z=np.concatenate(G),np.concatenate(Z);c=(q[:,:2]+G)*Z;d=np.exp(q[:,2:4])*Z;k=q[:,4]*q[:,5];m=k>sure;c,d,k=c[m],d[m],k[m]
+    B=np.concatenate([c-d/2,d],1)/r;i=cv2.dnn.NMSBoxes(B.tolist(),k.tolist(),sure,.55) if len(B) else []
+    return [(B[j][0],B[j][1],B[j][0]+B[j][2],B[j][1]+B[j][3],float(k[j])) for j in np.array(i).flatten()]
+def calm(rgb,m):   # the photo without him (nothing of him can bleed out as a halo), soft, and no bright spots
+    s=600/max(rgb.shape[:2]);a=cv2.resize(rgb,None,fx=s,fy=s,interpolation=cv2.INTER_AREA).astype('f4')/255;k=cv2.resize(m,(a.shape[1],a.shape[0]),interpolation=cv2.INTER_AREA)
+    w=(cv2.dilate(k,np.ones((13,13)))<20).astype('f4');o=np.zeros_like(a);left=np.ones(w.shape,'f4')
+    for g in(5,14,40,110):
+        W=cv2.GaussianBlur(w,(0,0),g);B=cv2.GaussianBlur(a*w[...,None],(0,0),g)/np.maximum(W,1e-4)[...,None];t=np.clip(W/.35,0,1)*left if g<110 else left;o+=B*t[...,None];left=left-t
+    o=cv2.GaussianBlur(o,(0,0),3);L=o.max(2);T=.34*(1-np.exp(-L/.34));o*=(T/np.maximum(L,1e-3))[...,None]   # soft ceiling for lamps and white shirts
+    return (np.clip(o,0,1)*255).astype('u1')
 def prepare(url,name):
     k=url.split('/')[-1][:-4];t=k+'-'+''.join(c for c in name if c.isascii() and c.isalpha());j=C+'/'+t+'.json'
     if os.path.exists(j): return json.load(open(j))
     def out(**d): json.dump(d,open(j,'w'));return d
-    jp=C+'/'+k+'.jpg'
-    raw=open(jp,'rb').read() if os.path.exists(jp) else urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'FanaloMatchDesk/1.0'}),timeout=60).read()
+    no=lambda why:out(key=t,ok=False,why=why)
+    jp=C+'/'+k+'.jpg';raw=open(jp,'rb').read() if os.path.exists(jp) else get(url,60)
     im=Image.open(io.BytesIO(raw)).convert('RGB')
-    if min(im.size)<1000: return out(key=t,ok=False,why='small photo %dx%d'%im.size)
-    if not os.path.exists(jp): im.thumbnail((2400,2400),Image.LANCZOS);im.save(jp,quality=92)
-    F=faces(np.asarray(im)[...,::-1].copy());me=[f for f in F if is_him(f[2],name)]
-    if len(me)!=1: return out(key=t,ok=False,why='face check: not surely him')
+    if min(im.size)<1000: return no('small photo %dx%d'%im.size)
+    if not os.path.exists(jp): im.thumbnail((2400,2400),Image.LANCZOS);im.save(jp,quality=93)
+    A=np.asarray(im);F=faces(A[...,::-1].copy());me=[f for f in F if is_him(f[2],name)]
+    if len(me)!=1: return no('face check: not surely him')
     x,y,fw,s=me[0][0];cx=x+fw/2;w,h=im.size
-    if s<.07*h: return out(key=t,ok=False,why='player too small')
-    mp=C+'/'+k+'-m.png'
-    if not os.path.exists(mp): cut(im).save(mp)
-    m=np.asarray(Image.open(mp));n,lab,st,_=cv2.connectedComponentsWithStats((m>110).astype('u1'))
-    a=np.bincount(lab[int(y+.3*s):int(y+.8*s),int(x+.2*fw):int(x+.8*fw)].ravel()).argmax()
-    if a==0: return out(key=t,ok=False,why='cut-out lost him')
-    for b,_,_ in F:
-        X,Y=int(b[0]+b[2]/2),int(b[1]+b[3]/2)
-        if abs(X-cx)>.6*fw and b[3]>.4*s and lab[min(h-1,Y),min(w-1,X)]==a: return out(key=t,ok=False,why='a rival attached')
-    body=lab==a;tall=(body&(m>128)).sum(0);far=[c for c in range(0,w,6) if abs(c-cx)>2.6*s and tall[c]>2.6*s]
-    if len(far)*6>.8*s: return out(key=t,ok=False,why='a rival attached')
-    m=np.where(cv2.dilate(body.astype('u1'),np.ones((9,9)))>0,m,0).astype('u1')
-    face=m[int(y+.15*s):int(y+.85*s),int(x+.2*fw):int(x+.8*fw)]
-    if (face>200).mean()<.97: return out(key=t,ok=False,why='hole in the face')
-    col=np.where((m[:,int(x+.25*fw):int(x+.75*fw)]>128).any(1))[0];top=int(max(col[0],y-.6*s));hh=y+s-top
-    if col[0]<y-.75*s: return out(key=t,ok=False,why='something above his head')
-    A=np.where((m>128).any(0))[0];Image.fromarray(np.dstack([np.asarray(im),smooth(m)])).save(C+'/'+t+'.png')
-    if not os.path.exists(C+'/'+t+'.jpg'): os.symlink(jp,C+'/'+t+'.jpg')
-    return out(key=t,ok=True,w=w,h=h,cx=float(cx),top=top,hh=float(hh),bot=int(np.where((m>128).any(1))[0][-1]),left=int(A[0]),right=int(A[-1]))
-def pair(url,names):
-    A=[prepare(url,n) for n in names]   # each alone first: same tests, but standing apart
-    if not all(a['ok'] for a in A): return dict(ok=False,why=' / '.join(a.get('why','ok') for a in A))
-    k='-'.join(a['key'] for a in A);I=[np.asarray(Image.open(C+'/'+a['key']+'.png')) for a in A];o=I[0].copy();o[...,3]=np.maximum(I[0][...,3],I[1][...,3])
-    Image.fromarray(o).save(C+'/'+k+'.png');j=C+'/'+k+'.jpg'
-    if not os.path.exists(j): os.symlink(C+'/'+url.split('/')[-1],j)
-    a,b=A;return dict(a,key=k,cx=(a['cx']+b['cx'])/2,top=min(a['top'],b['top']),hh=(a['hh']+b['hh'])/2,bot=max(a['bot'],b['bot']),left=min(a['left'],b['left']),right=max(a['right'],b['right']),gap=abs(a['cx']-b['cx']))
-def fit(q,cx,top,hh,need):   # head centre x, head top y, head height; the body must reach `need`, a cropped side must stay outside the card
-    s=hh/q['hh'];low=top+(q['bot']-q['top'])*s
-    if low<need: s=(need-top)/(q['bot']-q['top'])
-    if s*q['hh']>hh*1.4 or s>1.7: return None
+    if s<.065*h or s<95: return no('player too small')
+    if y<.12*s: return no('head cut by the photo')
+    if cv2.Laplacian(cv2.resize(cv2.cvtColor(A[int(y):int(y+s),int(max(0,x)):int(x+fw)],cv2.COLOR_RGB2GRAY),(160,200)),cv2.CV_64F).var()<60: return no('face not sharp')
+    x0,x1,y0,y1=int(max(0,cx-5.2*s)),int(min(w,cx+5.2*s)),int(max(0,y-2.4*s)),int(min(h,y+9*s));A=A[y0:y1,x0:x1];cl,cr=x0==0,x1==w;x-=x0;cx-=x0;y-=y0;k_=min(1,290/s)
+    if k_<1:   # as large as the card can show, not larger
+        A=cv2.resize(A,None,fx=k_,fy=k_,interpolation=cv2.INTER_AREA);x,cx,y,fw,s=[v*k_ for v in(x,cx,y,fw,s)]
+    h,w=A.shape[:2];Y=people(A[...,::-1]);fx,fy=cx,y+s/2
+    main=sorted([b for b in Y if b[0]<fx<b[2] and b[1]-.3*s<fy<b[1]+.42*(b[3]-b[1])+.3*s],key=lambda b:abs((b[0]+b[2])/2-fx)+abs(b[1]-y+.4*s))
+    if not main: return no('no clear body')
+    m=matte(A)
+    n,lab,st,_=cv2.connectedComponentsWithStats((m>90).astype('u1'));a=np.bincount(lab[int(y+.3*s):int(y+.8*s),int(x+.2*fw):int(x+.8*fw)].ravel()).argmax()
+    if a==0: return no('cut-out lost him')
+    body=lab==a
+    for b,sc,_ in F:
+        X,V=int((b[0]-x0+b[2]/2)*k_),int((b[1]-y0+b[3]/2)*k_)
+        if abs(X-cx)>.6*fw and b[3]*k_>.3*s and 0<=X<w and 0<=V<h and body[V,X]: return no('a rival attached')
+    for b in Y:   # another person (even half hidden) must not be inside the cut-out
+        if b is main[0]: continue
+        X0,Y0,X1,Y1=[int(v) for v in(max(0,b[0]),max(0,b[1]),min(w,b[2]),min(h,b[3]))]
+        if (X1-X0)*(Y1-Y0)<1.2*s*s: continue
+        ix=max(0,min(X1,main[0][2])-max(X0,main[0][0]))*max(0,min(Y1,main[0][3])-max(Y0,main[0][1]))/max(1,(X1-X0)*(Y1-Y0));q=body[Y0:Y1,X0:X1].copy()
+        if ix<.97: q[:,max(0,int(main[0][0])-X0):max(0,int(main[0][2])-X0)]=False
+        if q.sum()>1.0*s*s: return no('another person attached')
+    m=np.where(cv2.dilate(body.astype('u1'),np.ones((7,7)))>0,m,0).astype('u1')
+    if (m[int(y+.15*s):int(y+.85*s),int(x+.2*fw):int(x+.8*fw)]>200).mean()<.97: return no('hole in the face')
+    col=np.where((m[:,int(x+.25*fw):int(x+.75*fw)]>128).any(1))[0];top=int(max(col[0],y-.6*s))
+    if col[0]<y-.8*s: return no('something above his head')
+    if col[0]+y0*k_<3: return no('head cut by the photo')
+    neck=m[int(min(h-1,y+1.5*s)):int(min(h,y+2.6*s))]>128
+    if not neck.size or neck.any(0).sum()<1.5*fw: return no('no shoulders')
+    from pymatting import estimate_foreground_ml
+    al=m.astype('f8')/255;al=np.clip((al-.06)/.9,0,1);fg=estimate_foreground_ml(A/255.,al)
+    Image.fromarray(np.dstack([(fg*255).clip(0,255).astype('u1'),(al*255).astype('u1')])).save(C+'/'+t+'.png',compress_level=1)
+    Image.fromarray(calm(A,m)).save(C+'/'+t+'-bg.jpg',quality=92)
+    Q=np.where((m>128).any(0))[0];bot=int(np.where((m>128).any(1))[0][-1])
+    return out(key=t,ok=True,w=w,h=h,cx=float(cx),top=top,hh=float(y+s-top),bot=bot,left=int(Q[0]),right=int(Q[-1]),cl=bool(cl and Q[0]<=3),cr=bool(cr and Q[-1]>=w-4),name=name)
+def fit(q,cx,top,hh,need,lo=.8,hi=1.45,side=1080):   # head centre x, head top y, head height -> (left, top, scale); the body must reach `need`, a cropped side stays outside the card
+    s=hh/q['hh'];r=(need-top)/(q['bot']-q['top'])
+    if r>s: s=r
+    if s*q['hh']>hh*hi or s>1.75: return None
     x,y=cx-q['cx']*s,top-q['top']*s
-    if q['left']<=3 and x>0: x=0
-    if q['right']>=q['w']-4 and x+q['w']*s<1080: x=1080-q['w']*s
-    if abs(x+q['cx']*s-cx)>150: return None
-    return round(x),round(y),round(q['w']*s)
+    if q['cl'] and x+q['left']*s>0: x=-q['left']*s
+    if q['cr'] and x+q['right']*s<side: x=side-q['right']*s
+    if abs(x+q['cx']*s-cx)>130: return None
+    return x,y,s

@@ -34,13 +34,3 @@ def who(v,top=3):
 
 SURE,GAP=.50,.10
 def is_him(v,name): w=who(v,2);return w[0][0]==name and w[0][1]>=SURE and w[0][1]-w[1][1]>=GAP
-_S=D+'/yuzler.json'
-def seen(key,url):   # names surely in this photo, from the small web version; remembered
-    J=json.load(open(_S)) if os.path.exists(_S) else {}
-    if key not in J:
-        try:
-            b=urllib.request.urlopen(urllib.request.Request(url.replace('.jpg','_1296x729_16-9.jpg'),headers={'User-Agent':'FanaloMatchDesk/1.0'}),timeout=20).read()
-            F=faces(cv2.imdecode(np.frombuffer(b,'u1'),1));J[key]=[w[0][0] for w in (who(f[2],2) for f in F[:8]) if w[0][1]>=SURE-.06 and w[0][1]-w[1][1]>=GAP-.04]
-        except Exception: return None
-        json.dump(J,open(_S,'w'))
-    return J[key]

@@ -1,28 +1,68 @@
-# Free photos of one player, newest first: ESPN press photos from his own news. No AI: the words must name HIM and nobody else.
-import re,sys,json,os
-D=os.environ.get('HOOPS_DATA') or os.path.dirname(os.path.abspath(__file__))
-from veri import g,W
-SEASON='20261018'
-strip=lambda s:s.replace('č','c').replace('ć','c').replace('ñ','n').replace('é','e')
-OLD=re.compile(r'\b(revisiting|history|years (?:of|ago)|career|former|all-time|legacy|compares?|throwback|remember|father|shoes?|signature|Nike)\b',re.I)
-BAD=re.compile(r'\b(reacts? to (?:a )?(?:injur|loss)|injur|surger|jersey swap|logo|graphic|illustration|podcast|rankings?|grades?|mugshot|court(?:house|room)|arrest|suit)\b',re.I)
-ROST=[(n,t) for _,n,t,_ in json.load(open(D+'/kadro.json'))]
-COMMON='will green white black brown young love day king long rose bell fox wells ball best smart hart strong battle'.split()
-def others(text,name):   # every other NBA player the words mention
-    low=strip(text);me=strip(name).split(' ',1)[-1].replace(' Jr.','');o=set()
-    for n,_ in ROST:
-        n=strip(n)
-        if n==strip(name): continue
-        l=n.split(' ',1)[-1].replace(' Jr.','').replace(' III','').replace(' II','')
-        if n in low or (l!=me and l.lower() not in COMMON and len(l)>3 and re.search(r'\b'+re.escape(l)+r'\b',low)): o.add(n)
+# Free ESPN press photos of one player. WHO is in the photo is decided by the face check, never by the words around it.
+import re,json,os,urllib.parse
+from concurrent.futures import ThreadPoolExecutor as T
+import numpy as np,cv2
+from veri import g,get,log,once,W
+from yuz import faces,who,SURE,GAP
+D=os.environ['HOOPS_DATA'];F=D+'/arsiv.json';SEEN=D+'/yuz2.json'
+BAD=re.compile(r'\b(jersey swap|logo|graphic|illustration|podcast|mugshot|court(?:house|room)|arrest|suit|draft|media day|all-star|team usa|olympic|world cup|courtside|bench|street clothes|press conference|shoes?|sneaker|commercial|camp|school|college|duke|summer league|workout|getting to know|father|son|history|former)\b',re.I)
+def roster(): return once('roster',lambda:json.load(open(D+'/kadro.json')))
+def pid(name): return next((str(r[0]) for r in roster() if r[1]==name),None)
+def team(name): return next((r[2] for r in roster() if r[1]==name),None)
+def played(name):   # this season's games, newest first
+    return once('log'+name,lambda:log(pid(name)))
+def since(name,old=False):   # first day his photos show the shirt he wears now; None = he has not played in it yet. old: the shirt of his last game (a trade card)
+    G=played(name);t=G[0]['team'] if old and G else team(name)
+    if not G or G[0]['team']!=t: return None
+    for x in G:
+        if x['team']!=t: break
+        d=x['date'][:10].replace('-','')
+    if len({x['team'] for x in G})>1: return d
+    L=once('old'+name,lambda:{(e.get('team')or{}).get('abbreviation') for e in g(W+'athletes/%s/gamelog?season=2026'%pid(name)).get('events',{}).values()}-{'WORLD','STARS','STRIPES','USA','EAST','WEST',None})
+    return '20251015' if L=={t} else d
+def off(day): return '20260213'<=day<='20260217' or '20260620'<=day<='20261002'   # All-Star days and the summer: other shirts, suits
+def search(name):   # ESPN's own search: press photos from every story about him
+    o={}
+    def walk(x):
+        if isinstance(x,dict):
+            u=x.get('url') or x.get('href') or '';m=isinstance(u,str) and re.search(r'/photo/(\d{4})/(\d{4})/(r\d+(?:_\d+)?)[_.]',u)
+            if m: o.setdefault(m[3],dict(url='https://a.espncdn.com/photo/%s/%s/%s.jpg'%m.groups(),day=m[1]+m[2],cap=str(x.get('caption') or x.get('alt') or x.get('name') or ''),heads=[],many=0))
+            for v in x.values(): walk(v)
+        elif isinstance(x,list):
+            for v in x: walk(v)
+    for q in(name,name+' game'):
+        try: walk(g('https://site.web.api.espn.com/apis/search/v2?type=article&limit=50&query='+urllib.parse.quote(q)))
+        except Exception as e: print('search',e)
     return o
-def photos(name,since=SEASON,L=None):
-    """library photos whose words mention him at all, best words first. WHO is in the photo is decided by the face check (yuz.py), never by the words."""
-    L=L or json.load(open(D+'/arsiv.json'));full=strip(name);last=full.split(' ',1)[-1].replace(' Jr.','');o=[]
-    for k,v in L.items():
-        h=' '.join(strip(x) for x in v['heads']);cap=strip(v['cap']);w=cap+' '+h
-        if v['day']<max(since,SEASON) or (OLD.search(h) and not re.search(re.escape(full)+r'\b.{0,8} of the ',cap)) or BAD.search(cap) or not re.search(r'\b'+re.escape(last)+r'\b',w): continue
-        o.append(dict(key=k,url=v['url'],day=v['day'],score=(2 if full in cap else 0)+(1 if last in h else 0),cap=v['cap'][:110],head=h[:90]))
-    return sorted(o,key=lambda x:(-x['score'],-int(x['day'])))
-if __name__=='__main__':
-    for n in sys.argv[1:]: P=photos(n);print('##',n,len(P));[print('  ',p['score'],p['day'],p['key'],'|',p['cap'][:70],'|',p['head'][:60]) for p in P[:7]]
+def look(items):   # {key:{name:[share of the photo his face takes, other big faces]}} from the small web version; remembered
+    J=json.load(open(SEEN)) if os.path.exists(SEEN) else {};N=[(k,v) for k,v in items if k not in J]
+    def dl(kv):
+        for s in('_1296x729_16-9.jpg','.jpg'):
+            try: return kv[0],get(kv[1]['url'].replace('.jpg',s),25,2)
+            except Exception: pass
+        return kv[0],None
+    with T(8) as p: B=list(p.map(dl,N))
+    for k,b in B:
+        if b is None: continue
+        im=cv2.imdecode(np.frombuffer(b,'u1'),1)
+        if im is None: continue
+        X=faces(im,1300);h=im.shape[0];J[k]={}
+        for f in X[:8]:
+            w=who(f[2],2)
+            if w[0][1]>=SURE-.05 and w[0][1]-w[1][1]>=GAP-.03: J[k][w[0][0]]=[round(f[0][3]/h,3),sum(1 for q in X if q is not f and q[0][3]>.6*f[0][3])]
+    if N: json.dump(J,open(SEEN,'w'))
+    return J
+def photos(name,old_shirt=False,used=(),enough=14):
+    """his photos, best first"""
+    d=since(name,old_shirt)
+    if not d: return []
+    def f():
+        L=json.load(open(F)) if os.path.exists(F) else {};S=search(name)
+        for k,v in S.items(): L.setdefault(k,v)
+        last=name.split(' ',1)[-1].replace(' Jr.','');I=[(k,v) for k,v in L.items() if v['day']>='20251015' and (k in S or last in v['cap']+' '.join(v['heads']))];json.dump(L,open(F,'w'),indent=0);return sorted(I,key=lambda x:-int(x[1]['day']))[:90],None
+    I=[(k,v) for k,v in once('photos'+name,f)[0] if v['day']>=d and not off(v['day']) and not BAD.search(v['cap'])];J=look(I);o=[]
+    for k,v in I:
+        r=J.get(k,{}).get(name)
+        if not r or r[0]<.07 or k in used: continue
+        o.append((min(r[0],.26)-.05*r[1]+(.07 if v['day']>='20261015' else 0)+(.03 if v['day']>='20261201' else 0),k,v))
+    return [dict(v,key=k) for s,k,v in sorted(o,key=lambda x:-x[0])[:enough]]
