@@ -23,7 +23,7 @@ def team_man(a,rest,used):   # one man against a whole team
         p=one(n,used)
         if not p: continue
         I=teams()[t];w={'blk':'blocks','stl':'steals','th':'made threes'}[s];m=int(r[s])
-        h=X.card(p[0],p[1],X.TEAM[r['team']],X.t_vs(lab.capitalize()+' this season',(m,last(n),X.GOLD),(v,'All of the '+I['nick'],X.W),'%d games each'%r['gp'] if T[t]['gp']==r['gp'] else ''),side=side(*p[:2]))
+        h=X.card(p[0],p[1],X.TEAM[r['team']],X.t_vs(lab.capitalize()+' this season',(m,last(n),X.W),(v,'Entire %s team'%I['nick'],'#b794ff'),''),side=side(*p[:2]))
         first='%s has %s %s than the ENTIRE %s roster this season 🤯'%(n,'more',w,I['full']) if m>v else '%s is only %d behind the ENTIRE %s roster in %s this season 🤯'%(n,v-m,I['full'],w) if m<v else '%s has as many %s as the ENTIRE %s roster this season 🤯'%(n,w,I['full'])
         more=[teams()[x]['nick'] for q,x in L[1:] if q<m]
         yield out(k,[n],[p[2]],h,Z.join(first,'%d for him. %d for all of them.'%(m,v),'He also has more than the %s.'%(' and the '.join(more[:2])) if more else ''),[n])
