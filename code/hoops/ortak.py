@@ -5,7 +5,8 @@ from foto import photos,played,team,pid
 from yerlesim import prepare,fit
 import tasar as X
 END=[time.time()+480]   # no new photo after this moment
-last=lambda n:re.sub(r' (Jr|Sr|II|III|IV)\.?$','',n).split(' ',1)[-1]
+FIRST={'LeBron James':'LeBron','Giannis Antetokounmpo':'Giannis'}   # known by the first name
+last=lambda n:FIRST.get(n) or re.sub(r' (Jr|Sr|II|III|IV)\.?$','',n).split(' ',1)[-1]
 NEED=945
 def picks(name,geos,used=(),old=None,tries=6,test=None):   # -> (prepared photo, place on the card, photo key), best first
     for p in photos(name,old,used)[:tries]:

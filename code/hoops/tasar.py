@@ -23,10 +23,10 @@ def label(t,y=925,c='rgba(255,255,255,.92)',size=30): return '<div class="a" sty
 def under(t,b=52,s=29,c='rgba(255,255,255,.84)'): return '<div class="a lab" style="left:0;right:0;bottom:%dpx;text-align:center;font-size:%dpx;letter-spacing:.09em;color:%s">%s</div>'%(b,small(t,s,960,.09),c,e(t))
 def nums(X,size,y=1000,g=26,lab=29):
     w=992/len(X);size=min([size]+[int((w-40)/(max(1,len(str(v))-.55*str(v).count('.')-.55*str(v).count('-'))*.50)) for v,_,_ in X]);lab=min([lab]+[small(l,lab,w-24,.14) for _,l,_ in X])
-    return '<div class="a" style="left:44px;right:44px;top:%dpx;display:flex">'%y+''.join('<div style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;%s">%s%s</div>'%('box-shadow:-2px 0 0 rgba(255,255,255,.22);' if i else '',N(v,size,c),L(l,lab,W,'margin-top:%dpx'%g)) for i,(v,l,c) in enumerate(X))+'</div>'
+    return '<div class="a" style="left:44px;right:44px;top:%dpx;display:flex">'%y+''.join('<div style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;%s">%s%s</div>'%('box-shadow:-2px 0 0 rgba(255,255,255,.22);' if i else '',N(v,size,c),L(l,lab,c,'margin-top:%dpx'%g)) for i,(v,l,c) in enumerate(X))+'</div>'
 def lines(X,y=1000,w=960,gap=20): return '<div class="a" style="left:0;right:0;top:%dpx;display:flex;flex-direction:column;align-items:center;gap:%dpx">'%(y,gap)+''.join(fit(t,w,m,c) for t,m,c in X)+'</div>'
 def logo(t,s=205,o=1):   # same visual weight for every crest: wide ones may grow a little
-    return '<img src="logo/%s.png" style="width:%dpx;height:%dpx;object-fit:contain;filter:drop-shadow(0 4px 14px rgba(0,0,0,.45));opacity:%s">'%(t,s,s,o)
+    return '<img src="logo/%s.png" style="width:%dpx;height:%dpx;object-fit:contain;filter:%sdrop-shadow(0 4px 14px rgba(0,0,0,.45));opacity:%s">'%(t,s,s,'drop-shadow(0 0 2px rgba(255,255,255,.8)) ' if s>=150 else '',o)
 def tag(t,c='#c30a22',y=842,s=112): return '<div class="a" style="left:0;right:0;top:%dpx;display:flex;justify-content:center;align-items:center"><i class="a" style="left:0;right:0;height:5px;background:linear-gradient(90deg,transparent,#fff 20%%,#fff 80%%,transparent)"></i><div class="num" style="position:relative;background:#fff;color:%s;font-size:%dpx;padding:.12em .28em .1em;letter-spacing:.01em">%s</div></div>'%(y,c,s,e(t))
 def court(o=.9): return '<svg class="a" style="left:0;top:0" width="1080" height="1350"><defs><linearGradient id="q" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="%s"/><stop offset="1" stop-color="#fff" stop-opacity=".12"/></linearGradient></defs><circle cx="540" cy="1375" r="640" fill="none" stroke="url(#q)" stroke-width="5"/></svg>'%o
 FLOOR='<svg class="a" style="left:0;top:0" width="1080" height="1350" fill="none" stroke="#fff" stroke-opacity=".055" stroke-width="4"><circle cx="540" cy="1375" r="640"/><path d="M330 1350V1040H750V1350"/><circle cx="540" cy="1040" r="150"/></svg>'
@@ -60,11 +60,14 @@ def t_final(a,b,sa,sb,la,lb):   # three wide figures (107-104) get a little less
     return label('Final',922)+row(980,c(logo(a,l)+N(sa,z,GOLD))+DASH+c(N(sb,z)+logo(b,l)),12)+row(1238,'<div style="width:490px;text-align:center">%s</div>%s<div style="width:490px;text-align:center">%s</div>'%(L(la,small(la,31,460,.14)),BAR%44,L(lb,small(lb,31,460,.14))))
 def t_night(title,pts,two,foot): r=lambda v,l:'<div style="display:flex;align-items:flex-end;gap:16px">%s%s</div>'%(N(v,124),L(l,34));return label(title,915)+row(975,'<div style="display:flex;align-items:flex-end;gap:20px">%s<div style="padding-bottom:6px">%s</div></div>%s<div style="display:flex;flex-direction:column;gap:40px">%s</div>'%(N(pts,320,GOLD),L('Points',36,GOLD),BAR%240,''.join(r(v,l) for v,l in two)),46)+under(foot)
 def t_vs(title,a,b,foot,size=245): return label(title)+nums([a,b],size,1003)+(under(foot) if foot else '')
-def t_game(when,a,ra,b,rb,foot): return label(when,915,size=32)+'<div class="a" style="left:44px;right:44px;top:985px;display:flex">'+''.join('<div style="flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:20px;%s">%s%s</div>'%('box-shadow:-2px 0 0 rgba(255,255,255,.22)' if i else '',logo(t,170),N(r,92)) for i,(t,r) in enumerate(((a,ra),(b,rb))))+'</div>'+under(foot,50,31,GOLD)
+def t_game(when,a,ra,b,rb,foot):   # a,b: team nicknames, both in the same letter size
+    z=min(160,int(440/max(1,max(len(a),len(b)))/.50));z=min(z,160)
+    return label(when,915)+nums([(a,ra,W),(b,rb,W)],z,1000+(160-z)//3,30,48)+under(foot,52,31,GOLD)
 def t_three(title,X,foot): return label(title)+nums(X,195,1015)+under(foot)
 def t_big(title,v,foot): return label(title,908)+lines([(v,300,GOLD)],985)+under(foot,54,31)
 def t_ring(a,b,foot): return lines([(a,150,W),(b,150,GOLD)],985)+under(foot,56)
 def t_break(h1,h2,foot,word='BREAKING'): return tag(word)+lines([(h1,175,W)]+([(h2,116,GOLD)] if h2 else []),1002 if h2 else 1040,960,26)+(under(foot) if foot else '')
-def t_trade(name,a,b,foot,c): return tag('TRADE',c)+lines([(name,165,W)],1000)+row(1150,logo(a,128,.95)+ARROW+logo(b,128),34)+(under(foot,38,27) if foot else '')
+def t_trade(name,a,b,foot,c):   # a,b: team nicknames
+    z=min(92,int(800/max(1,len(a)+len(b))/.50));return tag('TRADE',c)+lines([(name,185,W)],1000,960)+row(1163,N(a,z,SOFT)+ARROW+N(b,z,GOLD),30)+(under(foot,52,28) if foot else '')
 def t_streak(team,k,opps): 
     n=len(opps);s=min(96,int((980-12*(n-1))/n));return label(team,895)+row(948,N(k,240,GOLD)+'<div style="display:flex;flex-direction:column;gap:20px">%s%s</div>'%(N('STRAIGHT',100),N('WINS',100)),34)+row(1172,''.join(logo(t,s) for t in opps),12)+under('Beaten in this run',46,24,'rgba(255,255,255,.7)')

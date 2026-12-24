@@ -1,6 +1,6 @@
 # Breaking news: a story ESPN has only just put out. Its age and its words are read again here, right before the drawing.
 import re,datetime,unicodedata,html
-from veri import g
+from veri import g,teams
 from ortak import *
 BIG={'Stephen Curry','LeBron James','Kevin Durant','Kawhi Leonard','Damian Lillard','Jimmy Butler III','Ja Morant','Jaylen Brown','Kyrie Irving','Anthony Davis','Joel Embiid','Paul George','James Harden','Russell Westbrook','Klay Thompson','Draymond Green','Zion Williamson','Trae Young','Tyrese Haliburton','Jayson Tatum','Giannis Antetokounmpo','Luka Doncic','Nikola Jokic','Victor Wembanyama','Shai Gilgeous-Alexander','Devin Booker','Donovan Mitchell','Anthony Edwards','Jalen Brunson','Cooper Flagg'}
 API='https://content.core.api.espn.com/v1/sports/news/'
@@ -20,7 +20,7 @@ def news(n,used=(),limit=90,check=True):
     if tr:
         r=one(P[0],used,tr['from']);y=true(P[0])
         foot='%.1f points a game this season'%y['ppg'] if y else ''
-        if r: return out('news:%s'%n['id'],P[:1],[r[2]],X.card(r[0],r[1],X.TEAM[tr['to']],X.t_trade(P[0].upper(),tr['from'],tr['to'],foot,X.TEAM[tr['to']][0]),side=side(*r[:2])),n['caption']+('\n\nHe is averaging %.1f points this season.'%y['ppg'] if y else ''),P[:1])
+        if r: return out('news:%s'%n['id'],P[:1],[r[2]],X.card(r[0],r[1],X.TEAM[tr['to']],X.t_trade(P[0].upper(),teams()[tr['from']]['nick'].upper(),teams()[tr['to']]['nick'].upper(),foot,X.TEAM[tr['to']][0]),side=side(*r[:2])),n['caption']+('\n\nHe is averaging %.1f points this season.'%y['ppg'] if y else ''),P[:1])
         return None
     T=lambda:X.t_break(n['h1'].upper(),(n.get('h2') or '').upper(),n.get('foot'))
     if len(P)==2:

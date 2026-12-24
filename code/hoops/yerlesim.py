@@ -30,8 +30,18 @@ def calm(rgb,m):   # the photo without him (nothing of him can bleed out as a ha
         W=cv2.GaussianBlur(w,(0,0),g);B=cv2.GaussianBlur(a*w[...,None],(0,0),g)/np.maximum(W,1e-4)[...,None];t=np.clip(W/.35,0,1)*left if g<110 else left;o+=B*t[...,None];left=left-t
     o=cv2.GaussianBlur(o,(0,0),9);L=o.max(2);T=.34*(1-np.exp(-L/.34));o*=(T/np.maximum(L,1e-3))[...,None]   # soft ceiling for lamps and white shirts
     return (np.clip(o,0,1)*255).astype('u1')
+def kit(A,m,x,y,fw,s,cx):   # how much his shoulders differ in colour from his chest: a game jersey is bare or shows another shirt there, a hoodie or a warm-up shirt is one colour all over
+    L=cv2.cvtColor(A,cv2.COLOR_RGB2LAB).astype('f4');o=[]
+    for t in(1.75,1.9,2.05):
+        r=int(y+t*s)
+        if r>=A.shape[0]-3: continue
+        X=np.where((m[max(0,r-2):r+3]>128).all(0))[0];X=X[(X>cx-2.2*fw)&(X<cx+2.2*fw)]
+        if len(X)<fw: continue
+        a,w=X[0],X[-1]-X[0];g=lambda u,v:np.median(L[r-int(.05*s):r+int(.05*s)+1,int(a+u*w):int(a+v*w)].reshape(-1,3),0);c=g(.42,.58)
+        o.append([float(np.hypot(.5*(g(u,v)-c)[0],np.hypot(*(g(u,v)-c)[1:]))) for u,v in((.06,.16),(.84,.94))])
+    return [round(float(np.median(np.max(o,1))),1),round(float(np.median(np.min(o,1))),1)] if o else [0,0]
 def prepare(url,name):
-    k=url.split('/')[-1][:-4];t=k+'-'+''.join(c for c in name if c.isascii() and c.isalpha())+'-c';j=C+'/'+t+'.json'
+    k=url.split('/')[-1][:-4];t=k+'-'+''.join(c for c in name if c.isascii() and c.isalpha())+'-d';j=C+'/'+t+'.json'
     if os.path.exists(j): return json.load(open(j))
     def out(**d): json.dump(d,open(j,'w'));return d
     no=lambda why:out(key=t,ok=False,why=why)
@@ -77,7 +87,7 @@ def prepare(url,name):
     Image.fromarray(np.dstack([(fg*255).clip(0,255).astype('u1'),(al*255).astype('u1')])).save(C+'/'+t+'.png',compress_level=1)
     Image.fromarray(calm(A,m)).save(C+'/'+t+'-bg.jpg',quality=92)
     Q=np.where((m>128).any(0))[0];bot=int(np.where((m>128).any(1))[0][-1])
-    return out(key=t,ok=True,w=w,h=h,cx=float(cx),top=top,hh=float(y+s-top),face=float(s),bot=bot,left=int(Q[0]),right=int(Q[-1]),cl=bool(cl and Q[0]<=3),cr=bool(cr and Q[-1]>=w-4),name=name)
+    return out(key=t,ok=True,w=w,h=h,cx=float(cx),kit=kit(A,m,x,y,fw,s,cx),x=float(x),y=float(y),fw=float(fw),top=top,hh=float(y+s-top),face=float(s),bot=bot,left=int(Q[0]),right=int(Q[-1]),cl=bool(cl and Q[0]<=3),cr=bool(cr and Q[-1]>=w-4),name=name)
 def fit(q,cx,top,hh,need,hi=1.15,side=1080):   # head centre x, head top y, FACE height -> (left, top, scale); the body must reach `need`, a cropped side stays outside the card
     s=hh/q['face'];r=(need-top)/(q['bot']-q['top'])
     if r>s: s=r

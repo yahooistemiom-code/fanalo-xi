@@ -101,9 +101,26 @@ def sheet(jobs):   # test only, nothing is posted: the cards of several jobs sid
     c=min(4,max(1,len(I)));S=Image.new('RGB',(648*c,810*max(1,-(-len(I)//c))))
     for i,im in enumerate(I): S.paste(im,(648*(i%c),810*(i//c)))
     return dict(ok=True,key='sheet',players=[],photos=[],text='\n\n'.join(T),log=B.getvalue()[-6000:],jpg=jpg(S))
+def cuts(names):   # test only: the cut-outs of several players with their jersey number (kit), one picture
+    from PIL import Image,ImageDraw
+    import time
+    from foto import photos
+    from yerlesim import prepare,C
+    I=[];T=[];end=time.time()+600
+    for n in names:
+        for p in photos(n)[:6]:
+            if time.time()>end: break
+            try: q=prepare(p['url'],n)
+            except Exception as e: T.append('%s %s %s'%(n,p['key'],str(e)[:40]));continue
+            if not q['ok']: T.append('%s %s %s'%(n,p['key'],q['why']));continue
+            a=Image.open(C+'/'+q['key']+'.png');b=Image.new('RGB',a.size,(90,90,90));b.paste(a,mask=a.split()[3]);s=q['face'];b=b.crop((int(q['cx']-1.9*s),int(q['y']-.6*s),int(q['cx']+1.9*s),int(q['y']+3.2*s))).resize((220,220));ImageDraw.Draw(b).text((5,5),'%s %s'%(q['kit'],p['key']),fill=(255,255,0));I.append((q['kit'][0],b));T.append('%s %s %s'%(n,p['key'],q['kit']))
+    I=[b for _,b in sorted(I,key=lambda x:x[0])];S=Image.new('RGB',(220*10,220*max(1,-(-len(I)//10))))
+    for i,b in enumerate(I): S.paste(b,(220*(i%10),220*(i//10)))
+    return dict(ok=True,key='cuts',players=[],photos=[],text='\n'.join(T),jpg=jpg(S))
 def run(job):
     models();roster()
     if job.get('sheet'): return sheet(job['sheet'])
+    if job.get('cuts'): return cuts(job['cuts'])
     if job['try']!=['news']:
         from arsiv import harvest
         try: harvest()

@@ -54,7 +54,7 @@ def three(a,rest,used):   # a line nobody else in the league has
         p=one(n,used)
         if not p: continue
         y=int((now().astimezone(NY).date()-birth(pid(n))).days//365.2425)
-        h=X.card(p[0],p[1],X.TEAM[r['team']],X.t_three('%s, %d years old'%(n,y) if y<=22 or y>=35 else n,[('%.1f'%r['ppg'],'Points',X.GOLD),('%.1f'%r['rpg'],'Rebounds',X.W),('%.1f'%r['apg'],'Assists',X.W)],'Per game this season'),side=side(*p[:2]))
+        h=X.card(p[0],p[1],X.TEAM[r['team']],X.t_three('%s, %d years old'%(n,y) if y<=22 or y>=35 else n,[('%.1f'%r['ppg'],'Points',X.W),('%.1f'%r['rpg'],'Rebounds',X.W),('%.1f'%r['apg'],'Assists',X.W)],'Per game this season'),side=side(*p[:2]))
         w=Z.table().get(r['team']) or {}
         yield out(k,[n],[p[2]],h,Z.join('%s is the ONLY player in the NBA averaging %d+ points, %d+ rebounds and %d+ assists 🤯'%(n,*F),'He is %d years old.'%y if y<=22 or y>=35 else 'The %s are %s-%s.'%(teams()[r['team']]['nick'],w['wins'],w['losses']) if w and int(w['wins'])>int(w['losses']) else ''),[n])
 def hot(a,rest,used):   # five games on fire
@@ -69,7 +69,7 @@ def hot(a,rest,used):   # five games on fire
         p=one(n,used)
         if not p: continue
         G=r['G'];v=avg(G[:5]);t=teams()[r['team']];w=v['w'];top=max(x['pts'] for x in G[:5])
-        h=X.card(p[0],p[1],X.TEAM[r['team']],X.t_three(n+', last 5 games',[('%.1f'%v['pts'],'Points',X.GOLD),('%.1f'%v['reb'],'Rebounds',X.W),('%.1f'%v['ast'],'Assists',X.W)],'Season average: %.1f points'%r['ppg']),side=side(*p[:2]))
+        h=X.card(p[0],p[1],X.TEAM[r['team']],X.t_three(n+', last 5 games',[('%.1f'%v['pts'],'Points',X.W),('%.1f'%v['reb'],'Rebounds',X.W),('%.1f'%v['ast'],'Assists',X.W)],'Season average: %.1f points'%r['ppg']),side=side(*p[:2]))
         yield out('hot:'+n,[n],[p[2]],h,Z.join('%s is averaging %.1f POINTS over his last 5 games 🔥'%(n,v['pts']),'His best night in that run: %d.'%top,'The %s went %d-%d.'%(t['nick'],w,5-w) if w>=3 else ''),[n])
 def born(a,rest,used):   # the ring: how long the old star had been here when the young one was born
     S=[r for r in season() if r['gp']>=8];O=[r for r in S if r['age'] and r['age']>=36 and r['debut'] and r['debut']<=2009 and r['ppg']>=12];C=[]
