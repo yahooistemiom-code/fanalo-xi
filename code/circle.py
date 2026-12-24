@@ -9,6 +9,7 @@ UA = {'User-Agent': 'FanaloMatchDesk/1.0'}
 D, RING = 760, 13                      # circle diameter and white ring, card pixels
 DMIN, DMAX = 620, 820                  # the smallest and the largest circle
 SIZES = (820, 780, 740, 700, 660, 620)
+SHARE = 0.40                          # head height as a share of the circle; a job may ask for less, then more of his body is seen (owner, 23 Dec 2026: Klopp's old picture)
 MARK = (40, 30, 400, 300)              # Fanalo mark (card pixels): the circle never touches it
 BOX_TOP = 0.72 * H                     # top of the score box
 WORDS = r'reacts?|reacting|dejected|looks on|look on|disappoint\w*|frustrat\w*|despair\w*|after conceding|looks dejected|stands dejected|rues'
@@ -120,7 +121,7 @@ def find_reaction(job, notes):
             im = load(url); mk = cut(im); hd = head_box(heads.get(url), im, mk); p = person(mk, hd[0] + hd[2] / 2 if hd else None)
             if p: p['head'] = hd
             if not p: notes.append('no person: ' + cap[:40]); continue
-            if (not hd and p['share'] < 0.62) or p['wfrac'] > 0.7 or p['hh'] < im.height * 0.07 or p['top'] < 2:
+            if (not hd and p['share'] < 0.62) or p['wfrac'] > (0.7 if SHARE > 0.35 else 0.85) or p['hh'] < im.height * 0.07 or p['top'] < 2:
                 notes.append('not one clear person (share %.2f, width %.2f, head %d): %s' % (p['share'], p['wfrac'], p['hh'], cap[:40])); continue
             yield im, mk, p, cap
         except Exception as e: notes.append('reaction failed: ' + str(e)[:80])
@@ -335,7 +336,8 @@ def layout(src, notes):
         hp = person(Mz)
         if not hp: continue
         hxr, hhr, tpr = hp['hx'] / W, hp['hh'] / H, hp['top'] / H
-        if not (0.34 <= hxr <= 0.62) or not (0.11 <= hhr <= 0.22) or not (0.04 <= tpr <= 0.22):
+        near_ok = SHARE < 0.35 and 0.24 <= hxr <= 0.62 and 0.11 <= hhr <= 0.80 and 0.0 <= tpr <= 0.22      # his own old picture (owner, 23 Dec 2026, Klopp): a close portrait is welcome too, he may stand a little to the left
+        if not near_ok and (not (0.34 <= hxr <= 0.62) or not (0.11 <= hhr <= 0.22) or not (0.04 <= tpr <= 0.22)):
             miss('layout x %.2f head %.2f top %.2f z %.2f' % (hxr, hhr, tpr, z), abs(hxr - 0.48) + abs(hhr - 0.165)); continue
         # owner rule, 21 Dec 2026: the circle is not one fixed size. It follows the scorer: about 1.6 times his head, never under 620 (29% of the
         # card width) and never over 820 (38%); its middle stays near the height of his head, on the free side.
@@ -343,11 +345,12 @@ def layout(src, notes):
         ms = np.asarray(Mz.resize((216, 270))) > 120; ga, gb = hp['a'] / W * 216, hp['b'] / W * 216
         cutoff = max(float(ms[20:190, :10].mean()) if ga > 14 else 0.0, float(ms[20:190, -10:].mean()) if gb < 202 else 0.0)
         ideal = min(DMAX, max(DMIN, 1.62 * hhr * H)); hc = tpr + hhr / 2
+        if near_ok: hc = min(hc, 0.24)
         for d in SIZES:
             r0 = place(Mz, d, src.get('side') or '', max(0.12, hc - 0.10), min(0.40, hc + 0.14))
             if not r0: miss('no circle spot (x %.2f z %.2f)' % (hxr, z), 1); continue
             if r0[4] > 0.004 or r0[3] > 0.30: miss('scorer covers the circle', 2); continue
-            lay = cutoff * 9 + abs(hxr - 0.48) * 4 + abs(hhr - 0.165) * 12 + abs(tpr - 0.11) * 3 + abs(z - 1) * 1.2 + abs(d - ideal) / ideal * 3 + r0[0]   # open the frame only as far as needed
+            lay = cutoff * 9 + abs(hxr - (0.42 if near_ok and hhr > 0.22 else 0.48)) * 4 + abs(hhr - 0.165) * (3 if near_ok else 12) + abs(tpr - 0.11) * 3 + abs(z - 1) * 1.2 + abs(d - ideal) / ideal * 3 + r0[0]   # open the frame only as far as needed
             if best is None or lay < best[0]: best = (lay, r0, Mz, b, d, z, hxr, hhr)
             if d not in by or lay < by[d][0]: by[d] = (lay, r0, Mz, b, d, z, hxr, hhr)   # the best frame for every circle size
     if not best: return None, (' | '.join(k for _, k in sorted(seen.values())[:3]) or why)
@@ -361,13 +364,15 @@ def grown(use, side, hh, rp):
     hd = person(M); hc = (hd['top'] + hd['hh'] / 2) / H if hd else 0.2
     for d in SIZES:
         if d < d0 + 60: break
-        if 0.40 * d > 0.90 * hhr * H or max(0.40 * d / hh, d / rp.width, d / rp.height) > 1.9: continue
+        if SHARE * d > 0.90 * hhr * H or max(SHARE * d / hh, d / rp.width, d / rp.height) > 1.9: continue
         r = place(M, d, side, max(0.12, hc - 0.10), min(0.40, hc + 0.14), 0.05)
         if r and r[3] <= 0.08 and r[4] <= 0.002: return (use[0], r, M, box, d, z, hxr, hhr)
     return None
 
 def build(job):
-    global D
+    global D, SHARE
+    try: SHARE = min(0.40, max(0.22, float(job.get('share') or 0.40)))
+    except (TypeError, ValueError): SHARE = 0.40
     notes = []
     # the main photo first, then up to three other photos the card accepted: the first one that fits the circle layout is used (owner, 21 Dec 2026)
     opts = [dict(photo=job['photo'], crop=job['crop'], pw=job.get('pw'), side=job.get('side') or '')]
@@ -389,13 +394,13 @@ def build(job):
         fb = q.get('head') or face_box(rp, q)
         hh, hx, top = (fb[3] * 1.45, fb[0] + fb[2] / 2, fb[1] - 0.30 * fb[3]) if fb else (q['hh'], q['hx'], q['top'])
         # the circle also follows the quality of this photo: the largest size at which his face is not enlarged more than 2.6 times
-        fit = [d for d in sorted(L['by'], reverse=True) if max(0.40 * d / hh, d / rp.width, d / rp.height) <= 2.65]
+        fit = [d for d in sorted(L['by'], reverse=True) if max(SHARE * d / hh, d / rp.width, d / rp.height) <= 2.65]
         use = L['best'] if D0 in fit else L['by'][fit[0]] if fit else L['by'][min(L['by'])]
         if big_try:
             use = grown(use, src.get('side') or '', hh, rp)
             if not use: continue      # no room or no need: the next round draws the size as before
         _, r0, M, box, D, z, hxr, hhr = use; cost, cx, cy, f, core = r0
-        s = max(0.40 * D / hh, D / rp.width, D / rp.height)
+        s = max(SHARE * D / hh, D / rp.width, D / rp.height)
         if s > 2.65: notes.append('reaction photo too small (x%.1f): %s' % (s, cap[:40])); continue   # a blown-up face is soft
         rw, rh = int(rp.width * s), int(rp.height * s)
         mx = hx if fb else 0.5 * q['hx'] + 0.5 * (q['a'] + q['b']) / 2
