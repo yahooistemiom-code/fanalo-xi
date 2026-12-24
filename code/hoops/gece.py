@@ -21,9 +21,16 @@ def game(e):   # finished game -> teams, score, every player's line
         if q!=int(t['score']): raise Exception('box score of %s adds up to %d, not %s'%(a,q,t['score']))
     W=next(t for t in c if t.get('winner'));L=next(t for t in c if t is not W)
     return dict(id=e['id'],date=e['date'],w=W,l=L,P=sorted(o,key=lambda p:-p['s']))
+def settled(e):   # right after the whistle the box score can lag behind the final score: wait for it
+    import time
+    for k in range(7):
+        try: return game(e)
+        except Exception as x:
+            if k==6: raise
+            print('waiting:',x);time.sleep(30)
 def finals(day,only=None):   # only: the id of the game that just ended
     E=[e for e in board(day) if e['status']['type'].get('completed') and (not only or e['id']==only)]
-    with T(4) as p: return list(p.map(game,E))
+    with T(4) as p: return list(p.map(settled,E))
 told=lambda i,avoid:any(a.endswith(':'+i) for a in avoid)   # one card per game
 def when(d): return 'Tonight' if datetime.datetime.fromisoformat(d.replace('Z','+00:00')).astimezone(NY).hour>=17 else 'Today'
 A_=lambda t:t['team']['abbreviation']

@@ -26,7 +26,7 @@ try {
     log.push(id + ' ' + Math.round(age) + ' min');
     if (age > 45 || age < -5) continue;
     const text = String(h.story || '').replace(/<[^>]+>/g, ' ').replace(/&#?\w+;/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 3500), players = (a.categories || []).filter(c => c.type === 'athlete').map(c => c.description).filter(Boolean).slice(0, 10);
-    if (text.length < 120 || !players.length || st.news >= 2) continue;
+    if (text.length < 120 || !players.length || st.news >= 8) continue;
     st.news++; jobs.push({ slot: 'news', article: { id, title: h.headline || a.headline, about: h.description || '', text, players, first: Date.parse(h.originallyPosted) } });
   }
   st.seen = [...seen].slice(-250);
@@ -54,5 +54,8 @@ if (now >= (st.next || 0)) try {
 } catch (e) { log.push('games: ' + e.message); }
 // 3. One planned card in the afternoon, New York time.
 const t = ny.hour + ny.minute / 60;
-if (!st.slot && t >= 15.5 && t < 19) { st.slot = true; jobs.push({ slot: 'plan' }); }
-return [{ json: { run, log, jobs, stop: false, k: 'state', players: '[]', at: now, story: JSON.stringify(st) } }];
+if (!st.slot && t >= 15.5 && t < 17) { st.slot = true; jobs.push({ slot: 'plan' }); }
+// a second try, only used when the first one gave no card
+if (!st.again && t >= 17 && t < 19) { st.slot = st.again = true; jobs.push({ slot: 'plan', again: true }); }
+const dry = $('Test start').isExecuted;   // started by hand = nothing is posted
+return [{ json: { run, log, jobs: jobs.map(j => ({ ...j, dry })), stop: false, k: 'state', players: '[]', at: now, story: JSON.stringify(st) } }];

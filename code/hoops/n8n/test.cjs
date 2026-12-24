@@ -38,6 +38,8 @@ if (require.main === module) (async () => {
   let e = null; try { await pl([], { slot: 'plan' }); } catch (x) { e = x; } is('no list = stop', !!e);
   is('five a day at most', !(await pl(Array.from({ length: 5 }, (_, i) => ({ k: 'n' + i, players: '[]', at: Date.now() })), { slot: 'plan' })).length);
   is('same story once', !(await pl([{ k: 'news:7', story: '7', players: '[]', at: 1 }], { slot: 'news', article: { id: '7' } })).length);
+  is('two breaking a day', !(await pl([{ k: 'news:1', story: '1', players: '[]', at: Date.now() - 1e6 }, { k: 'news:2', story: '2', players: '[]', at: Date.now() - 1e6 }], { slot: 'news', article: { id: '7' } })).length);
+  is('second try only without a card', !(await pl([{ k: 'hot:A', players: '[]', at: Date.now() - 5e6 }], { slot: 'plan', again: true })).length && (await pl([{ k: 'final:1', players: '[]', at: Date.now() - 5e6 }], { slot: 'plan', again: true })).length === 1);
   const pj = (await pl([{ k: 'state', at: Date.now(), story: '{}' }, { k: 'tonight:5', players: '["A B","r123"]', at: Date.now() - 864e5 }], { slot: 'plan' }))[0].json; is('tonight card not two days in a row, photo and man rest', pj.job.try[0] === 'number' && pj.job.used[0] === 'r123' && pj.job.rest[0] === 'A B' && !pj.job.avoid.includes('state'), pj);
   // Read: the words
   const art = { id: '9', title: 'Nuggets trading Aaron Gordon to Clippers for Hachimura, Jones, Dunn', about: 'The Denver Nuggets agreed to trade Aaron Gordon to the LA Clippers, sources told ESPN.', text: 'Aaron Gordon averaged 16.4 points in 24 games. The Nuggets receive Rui Hachimura. Gordon won a championship with Denver in 2023.', players: ['Aaron Gordon', 'Rui Hachimura'], first: Date.now() - 6e5 };
