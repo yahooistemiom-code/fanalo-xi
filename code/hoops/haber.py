@@ -15,7 +15,7 @@ def news(n,used=(),limit=90,check=True):
         words=' '.join([n['h1'],n.get('h2') or '',n.get('foot') or '',n['caption']]);miss=[x for x in re.findall(r'\d[\d.,]*\d|\d',flat(words)) if x not in src]+[p for p in n['players'] if flat(last(p)) not in src]
         if miss: raise Exception('not in the story: %s'%miss)
     P=n['players'][:2];tr=n.get('trade');r=row_(P[0])
-    if P[0] not in BIG and not(r and r['ppg']>=(12 if tr else 17)): raise Exception('%s is not known widely enough'%P[0])
+    if P[0] not in BIG and not(r and r['ppg']>=(9 if tr else 17)): raise Exception('%s is not known widely enough'%P[0])
     if tr and team(P[0]) not in(tr['from'],tr['to']): raise Exception('the roster does not fit the trade: %s'%team(P[0]))
     if tr:
         r=one(P[0],used,True);y=true(P[0])

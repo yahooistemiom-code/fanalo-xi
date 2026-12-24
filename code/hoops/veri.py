@@ -33,7 +33,7 @@ def season():   # every player's season, one row each
     def f():
         o=[]
         for p in(1,2,3):
-            d=g(W+'statistics/byathlete?limit=300&page=%d&sort=offensive.avgPoints:desc'%p);N={c['name']:c['names'] for c in d['categories']}
+            d=g(W+'statistics/byathlete?isqualified=false&limit=300&page=%d&sort=offensive.avgPoints:desc'%p);N={c['name']:c['names'] for c in d['categories']}
             for a in d['athletes']:
                 r={}
                 for c in a['categories']: r.update(zip(N[c['name']],c['totals']))
@@ -41,7 +41,7 @@ def season():   # every player's season, one row each
                 o.append(dict(id=str(x['id']),name=x['displayName'],team=x.get('teamShortName'),age=x.get('age'),debut=x.get('debutYear'),gp=int(v('gamesPlayed')),pts=v('points'),reb=v('rebounds'),ast=v('assists'),stl=v('steals'),blk=v('blocks'),th=v('threePointFieldGoalsMade'),dd=v('doubleDouble'),td=v('tripleDouble'),ppg=v('avgPoints'),rpg=v('avgRebounds'),apg=v('avgAssists')))
             if p>=d['pagination']['pages']: break
         if len(o)<200 or not all(x['team'] for x in o[:50]): raise Exception('season table looks broken: %d rows'%len(o))
-        return o
+        return sorted(o,key=lambda r:(r['gp']<8,-r['ppg']))   # men with a handful of games at the end
     return once('season',f)
 def teams():   # abbreviation -> id, nickname, full name
     return once('teams',lambda:{x['team']['abbreviation']:dict(id=x['team']['id'],nick=x['team']['name'],full=x['team']['displayName'],city=x['team']['location']) for x in g(S+'v2/sports/basketball/nba/teams')['sports'][0]['leagues'][0]['teams']})

@@ -36,7 +36,7 @@ def age(a,rest,used):   # an old star still above a younger one
         if not(r and q and fresh(r) and fresh(q) and round(r['ppg'],1)>round(q['ppg'],1)): continue
         P=two(n,m,used)
         if not P: continue
-        p,z=P;up=sum(x['ppg']>r['ppg'] for x in season());by=(now().astimezone(NY).date()-birth(pid(n))).days//365.2425;ay=(now().astimezone(NY).date()-birth(pid(m))).days//365.2425
+        p,z=P;up=sum(x['ppg']>r['ppg'] for x in season() if x['gp']>=8);by=(now().astimezone(NY).date()-birth(pid(n))).days//365.2425;ay=(now().astimezone(NY).date()-birth(pid(m))).days//365.2425
         h=X.duo(p[0],p[1],X.TEAM[r['team']][0],z[0],z[1],X.TEAM[q['team']][0],X.t_vs('Points per game',('%.1f'%r['ppg'],'%s, age %d'%(last(n),by),X.GOLD),('%.1f'%q['ppg'],'%s, age %d'%(last(m),ay),X.W),''))
         yield out(k,[n,m],[p[2],z[2]],h,Z.join('%s is %d years old and still outscoring %s 🤯'%(n,by,m),'Only %d players in the NBA average more than him.'%up if 1<up<=15 else 'Nobody in the NBA averages more.' if not up else ''),[n,m])
 def three(a,rest,used):   # a line nobody else in the league has
@@ -44,7 +44,7 @@ def three(a,rest,used):   # a line nobody else in the league has
     for r in S[:60]:
         F=[f(r[x]) for x in('ppg','rpg','apg')]
         if F[0]<20 or F[1]<4 or F[2]<4: continue
-        n=sum(all(q[x]>=v for x,v in zip(('ppg','rpg','apg'),F)) for q in season())
+        n=sum(all(q[x]>=v for x,v in zip(('ppg','rpg','apg'),F)) for q in season() if q['gp']>=8)
         if n==1: C.append((r['ppg']+(8 if r['age']<=21 or r['age']>=36 else 0),r['name'],F))
     for _,n,F in sorted(C,key=lambda x:-x[0]):
         k='three:'+n
