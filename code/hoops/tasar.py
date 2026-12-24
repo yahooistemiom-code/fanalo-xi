@@ -43,6 +43,8 @@ def page(b): return '<!doctype html><meta charset="utf-8"><style>%s</style><body
 def card(q,at,col,text,mid='',t=.6,side='left',ln=.9): return page(back(q,at[0]+q['cx']*at[2])+tint(col[0],t)+court(ln)+mid+man(q,at)+fade(*col)+FLOOR+text+'<div class="grain"></div>'+mark(side))
 def half(m,b,c): return '<div class="a" style="inset:0;-webkit-mask-image:linear-gradient(80deg,%s)"><div class="a" style="inset:0;background:#0a0a0c"></div>%s%s</div>'%(m,b,tint(c,.8))
 def duo(q1,a1,c1,q2,a2,c2,text,first=1,side='left'):   # two men; `first` stands in front
+    rgb=lambda c:[int(c[i:i+2],16) for i in(1,3,5)]
+    if sum((x-y)**2 for x,y in zip(rgb(c1),rgb(c2)))<58**2: c2='#101319'   # two teams in the same colour: the second side goes dark
     m=[man(q2,a2),man(q1,a1)] if first==1 else [man(q1,a1),man(q2,a2)]
     return page(half('#000 42%,transparent 58%',back(q1,270),c1)+half('transparent 42%,#000 58%',back(q2,810),c2)+court()+''.join(m)+fade2(c1,c2)+FLOOR+text+'<div class="grain"></div>'+mark(side))
 def ring(q,cx=775,cy=345,D=440,share=.42,bg='radial-gradient(circle at 50% 35%,#2b63b8,#0a1c44)',up=.16):   # football rule: head about 40% of the ring, shoulders seen, head comes out over the ring
@@ -64,7 +66,7 @@ def t_game(when,a,ra,b,rb,foot):   # a,b: team nicknames, both in the same lette
     z=min(160,int(440/max(1,max(len(a),len(b)))/.50));z=min(z,160)
     return label(when,915)+nums([(a,ra,W),(b,rb,W)],z,1000+(160-z)//3,30,48)+under(foot,52,31,GOLD)
 def t_three(title,X,foot): return label(title)+nums(X,195,1015)+under(foot)
-def t_big(title,v,foot): return label(title,908)+lines([(v,300,GOLD)],985)+under(foot,54,31)
+def t_big(title,v,foot): return label(title,905)+lines([(v,285,GOLD)],972)+under(foot,48,31)
 def t_ring(a,b,foot): return lines([(a,150,W),(b,150,GOLD)],985)+under(foot,56)
 def t_break(h1,h2,foot,word='BREAKING'): return tag(word)+lines([(h1,175,W)]+([(h2,116,GOLD)] if h2 else []),1002 if h2 else 1040,960,26)+(under(foot) if foot else '')
 def t_trade(name,a,b,foot,c):   # a,b: team nicknames

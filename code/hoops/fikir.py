@@ -80,7 +80,7 @@ def born(a,rest,used):   # the ring: how long the old star had been here when th
     for _,n,m,y,b in sorted(C,reverse=True):
         k='born:%s:%s'%(n,m)
         if any(x.startswith('born:') and x.endswith(':'+m) for x in a) or n in rest or m in rest: continue
-        p=pick(n,((365,195,228),(372,200,205),(380,205,185)),used);z=p and pick(m,(),used,test=X.ring_ok)
+        p=pick(n,((395,190,232),(395,196,208),(395,202,186)),used);z=p and pick(m,(),used,test=X.ring_ok)
         if not z: continue
         c=X.TEAM[team(n)];d=X.TEAM[team(m)]
         h=X.card(p[0],p[1],c,X.t_ring('%s WAS IN %s'%(last(n).upper(),'YEAR %d'%y if y>1 else 'HIS ROOKIE YEAR'),'WHEN %s WAS BORN'%last(m).upper(),'%s was born on %s, %d'%(last(m),date(b),b.year)),mid=X.ring(z[0],bg='radial-gradient(circle at 50%% 35%%,%s,%s)'%d if d!=c else 'radial-gradient(circle at 50% 35%,#4a4f5c,#14161c)'))

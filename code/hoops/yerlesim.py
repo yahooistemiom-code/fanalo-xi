@@ -50,7 +50,7 @@ def note(url):   # -> (day it was taken, the agency's own words inside the file)
     if min(im.size)>=1000: im.thumbnail((2400,2400),Image.LANCZOS)
     im.save(jp,quality=93);json.dump([d,w],open(t,'w'));return [d,w]
 def prepare(url,name):
-    k=url.split('/')[-1][:-4];t=k+'-'+''.join(c for c in name if c.isascii() and c.isalpha())+'-d';j=C+'/'+t+'.json'
+    k=url.split('/')[-1][:-4];t=k+'-'+''.join(c for c in name if c.isascii() and c.isalpha())+'-e';j=C+'/'+t+'.json'
     if os.path.exists(j): return json.load(open(j))
     def out(**d): json.dump(d,open(j,'w'));return d
     no=lambda why:out(key=t,ok=False,why=why)
@@ -83,7 +83,7 @@ def prepare(url,name):
         if (X1-X0)*(Y1-Y0)<1.2*s*s: continue
         ix=max(0,min(X1,main[0][2])-max(X0,main[0][0]))*max(0,min(Y1,main[0][3])-max(Y0,main[0][1]))/max(1,(X1-X0)*(Y1-Y0));q=body[Y0:Y1,X0:X1].copy()
         if ix<.97: q[:,max(0,int(main[0][0])-X0):max(0,int(main[0][2])-X0)]=False
-        if q.sum()>1.0*s*s: return no('another person attached')
+        if q.sum()>.12*s*s: return no('another person attached')
     m=np.where(cv2.dilate(body.astype('u1'),np.ones((7,7)))>0,m,0).astype('u1')
     if (m[int(y+.15*s):int(y+.85*s),int(x+.2*fw):int(x+.8*fw)]>200).mean()<.97: return no('hole in the face')
     if kit(A,m,x,y,fw,s,cx)[0]<10: return no('no game jersey')

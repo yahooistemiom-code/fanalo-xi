@@ -1,7 +1,7 @@
 # The words above the card. Built from 398 posts of 16 hoops accounts: a strong line = the numbers + ONE fact that makes them special.
 # Every fact is counted here from ESPN's own game logs and standings. No AI, nothing guessed; a fact that cannot be counted is left out.
 import datetime,zlib
-from veri import g,W
+from veri import g,W,games
 ST='https://site.api.espn.com/apis/v2/sports/basketball/nba/standings'
 pickv=lambda seed,L:L[zlib.crc32(str(seed).encode())%len(L)]
 nth=lambda k:'%d%s'%(k,'th' if 10<=k%100<=20 else {1:'st',2:'nd',3:'rd'}.get(k%10,'th'))
@@ -15,18 +15,17 @@ def with_game(G,p,date,won):   # the log can lag behind the final whistle: put t
     d=lambda z:datetime.datetime.fromisoformat(z.replace('Z','+00:00'))
     if G and abs((d(G[0]['date'])-d(date)).total_seconds())<6*3600: return G if G[0]['pts']==p['pts'] else [dict(G[0],**{k:p[k] for k in('pts','reb','ast','stl','blk','fg')})]+G[1:]
     return [dict(date=date,team=p['team'],res='W' if won else 'L',th=[0,0],**{k:p[k] for k in('pts','reb','ast','stl','blk','fg')})]+G if G else []
-def after(tid,gid,won,t):   # record and streak counted from the schedule with THIS game in it; the place in the table only when the table is up to date
+def after(tid,gid,won,t):   # record and streak counted from the schedule with THIS game in it (the Cup final never counts); None when the league table says something else
     try:
-        E=[]
-        for e in g('https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/%s/schedule?seasontype=2'%tid)['events']:
-            c=e['competitions'][0];me=next(x for x in c['competitors'] if str(x['team']['id'])==str(tid))
-            if e['id']==str(gid) or c['status']['type'].get('completed'): E.append((e['date'],won if e['id']==str(gid) else bool(me.get('winner'))))
-        E.sort(reverse=True);w=sum(x[1] for x in E);l=len(E)-w;k=0
+        E=sorted(((x['date'],won if str(x['id'])==str(gid) else x['won']) for x in games(tid) if not x['cup']),reverse=True);I={str(x['id']) for x in games(tid)}
+        if str(gid) not in I: return None   # the schedule does not show this game as finished yet: say nothing about the record
+        w=sum(x[1] for x in E);l=len(E)-w;k=0
         for x in E:
             if x[1]!=E[0][1]: break
             k+=1
-        same=t and t.get('wins')==str(w) and t.get('losses')==str(l)
-        return dict(wins=str(w),losses=str(l),streak=('W' if E[0][1] else 'L')+str(k),conf=(t or {}).get('conf',''),playoffSeed=t['playoffSeed'] if same else '99')
+        tw,tl=int((t or {}).get('wins') or 0),int((t or {}).get('losses') or 0);same=(tw,tl)==(w,l);behind=(tw,tl)==((w-1,l) if won else (w,l-1))
+        if not same and not behind: print('record differs',tid,w,l,tw,tl);return None
+        return dict(wins=str(w),losses=str(l),streak=('W' if E[0][1] else 'L')+str(k),conf=t.get('conf',''),playoffSeed=t['playoffSeed'] if same else '99')
     except Exception as x: print('schedule:',x);return None
 def run(G,f):
     k=0
