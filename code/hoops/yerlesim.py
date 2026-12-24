@@ -20,6 +20,7 @@ def people(bgr,sure=.4):   # YOLOX: every person in the picture -> [(x0,y0,x1,y1
     q=s.run(None,{s.get_inputs()[0].name:p.transpose(2,0,1)[None].astype('f4')})[0][0];G=[];Z=[]
     for t in(8,16,32): n=640//t;y,x=np.mgrid[:n,:n];G.append(np.stack([x,y],2).reshape(-1,2));Z.append(np.full((n*n,1),t))
     G,Z=np.concatenate(G),np.concatenate(Z);c=(q[:,:2]+G)*Z;d=np.exp(q[:,2:4])*Z;k=q[:,4]*q[:,5];m=k>sure;c,d,k=c[m],d[m],k[m]
+    if any((q[:,4]*q[:,5+i]).max()>.5 for i in(27,40,67,75)): raise Exception('not a game photo')   # a tie, a glass, a phone, a trophy
     B=np.concatenate([c-d/2,d],1)/r;i=cv2.dnn.NMSBoxes(B.tolist(),k.tolist(),sure,.55) if len(B) else []
     return [(B[j][0],B[j][1],B[j][0]+B[j][2],B[j][1]+B[j][3],float(k[j])) for j in np.array(i).flatten()]
 def calm(rgb,m):   # the photo without him (nothing of him can bleed out as a halo), soft, and no bright spots

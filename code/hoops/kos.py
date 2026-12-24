@@ -63,17 +63,22 @@ def cards(job):   # finished, tested cards, best first
         from haber import news as f
         r=f(job['news'],u,job.get('limit') or 90,not job.get('test'))
         if r: yield r
-    G=dict(news=news,number=lambda:number(a,z,u,job.get('only')),**{k:(lambda k=k:getattr(gece,k)(today if k=='tonight' else y,a,z,u,o)) for k in('mile','final','night','tonight')})
+    G=dict(news=news,number=lambda:number(a,z,u,job.get('only')),**{k:(lambda k=k:getattr(gece,k)(today if k=='tonight' and not job.get('test') else y,a,z,u,o)) for k in('mile','final','night','tonight')})
     for t in job['try']:
         try:
+          for again in range(3):   # a card refused because of its photo gets two more tries with other photos
+            n=0;had=len(u)
             for r in G[t]():
                 bad=words(r['text'])
                 try:
                     if not bad: im,bad=shot(r['html'])
-                    if not bad: bad=check(im,r['faces'])
+                    if not bad:
+                        bad=check(im,r['faces'])
+                        if bad: u.update(r['photos'])
                 except Exception as e: bad=['%s: %s'%(type(e).__name__,str(e)[:100])]
                 if bad: print('REFUSED',r['key'],bad);continue
-                yield r,im
+                n+=1;yield r,im
+            if n or len(u)==had: break
         except Exception as e: print(t,'failed:',type(e).__name__,e);WHY.append('%s: %s'%(t,str(e)[:120]))
 WHY=[]
 def sheet(jobs):   # test only, nothing is posted: the cards of several jobs side by side, with their words

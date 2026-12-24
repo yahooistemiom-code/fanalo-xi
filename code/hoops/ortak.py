@@ -7,7 +7,7 @@ import tasar as X
 END=[time.time()+480]   # no new photo after this moment
 last=lambda n:re.sub(r' (Jr|Sr|II|III|IV)\.?$','',n).split(' ',1)[-1]
 NEED=945
-def picks(name,geos,used=(),old=False,tries=6,test=None):   # -> (prepared photo, place on the card, photo key), best first
+def picks(name,geos,used=(),old=None,tries=6,test=None):   # -> (prepared photo, place on the card, photo key), best first
     for p in photos(name,old,used)[:tries]:
         if time.time()>END[0]: return
         try: q=prepare(p['url'],name)
@@ -28,7 +28,7 @@ def pick(name,*a,**k):
 def side(q,at):   # the mark goes where he is not
     x,y,s=at;return 'right' if x+q['left']*s<140 and x+q['right']*s<930 else 'left'
 ONE=((540,112,250),(540,120,215),(540,130,185))
-def one(name,used=(),old=False): return pick(name,ONE,used,old)
+def one(name,used=(),old=None): return pick(name,ONE,used,old)
 def shape(q,at):   # where he is on the card, quarter size
     import numpy as np,cv2
     from PIL import Image
@@ -36,7 +36,7 @@ def shape(q,at):   # where he is on the card, quarter size
     x,y,s=at;a=np.asarray(Image.open(C+'/'+q['key']+'.png'))[...,3];M=np.float32([[s/4,0,x/4],[0,s/4,y/4]]);return cv2.warpAffine(a,M,(270,225),flags=cv2.INTER_AREA)>100
 def apart(a,b):   # two men side by side: hardly an arm of one over the other
     A,B=shape(*a[:2]),shape(*b[:2]);o=(A&B).sum();return o<=.045*min(A.sum(),B.sum()) and A[:,165:].sum()<.05*A.sum() and B[:,:105].sum()<.05*B.sum()
-def two(a,b,used=(),old=(False,False)):
+def two(a,b,used=(),old=(None,None)):
     A=[]
     for r in picks(a,((280,170,200),(280,180,170)),used,old[0]):
         A.append(r)

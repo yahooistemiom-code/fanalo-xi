@@ -36,9 +36,9 @@ def age(a,rest,used):   # an old star still above a younger one
         if not(r and q and fresh(r) and fresh(q) and round(r['ppg'],1)>round(q['ppg'],1)): continue
         P=two(n,m,used)
         if not P: continue
-        p,z=P;up=sum(x['ppg']>r['ppg'] for x in season() if x['gp']>=8);by=(now().astimezone(NY).date()-birth(pid(n))).days//365.2425;ay=(now().astimezone(NY).date()-birth(pid(m))).days//365.2425
+        p,z=P;up=sum(x['pts']/x['gp']>r['ppg']+1e-6 for x in season() if x['gp']>=8 and x['name']!=n);by=(now().astimezone(NY).date()-birth(pid(n))).days//365.2425;ay=(now().astimezone(NY).date()-birth(pid(m))).days//365.2425
         h=X.duo(p[0],p[1],X.TEAM[r['team']][0],z[0],z[1],X.TEAM[q['team']][0],X.t_vs('Points per game',('%.1f'%r['ppg'],'%s, age %d'%(last(n),by),X.GOLD),('%.1f'%q['ppg'],'%s, age %d'%(last(m),ay),X.W),''))
-        yield out(k,[n,m],[p[2],z[2]],h,Z.join('%s is %d years old and still outscoring %s 🤯'%(n,by,m),'Only %d players in the NBA average more than him.'%up if 1<up<=15 else 'Nobody in the NBA averages more.' if not up else ''),[n,m])
+        yield out(k,[n,m],[p[2],z[2]],h,Z.join('%s is %d years old and still outscoring %s 🤯'%(n,by,m),'Only %d players in the NBA are averaging more than him.'%up if 1<up<=15 else 'Nobody in the NBA is averaging more.' if not up else ''),[n,m])
 def three(a,rest,used):   # a line nobody else in the league has
     S=[r for r in season() if r['gp']>=15];f=int;C=[]
     for r in S[:60]:
@@ -112,5 +112,5 @@ def number(avoid=(),rest=(),used=(),only=None):   # avoid: keys already shown, n
     O=[only] if only else [k for k in KINDS if k not in R]+R[::-1]
     for k in O:
         if not only and R and k==R[0]: continue
-        try: yield from KINDS[k](set(avoid),set(rest),set(used))
+        try: yield from KINDS[k](set(avoid),set(rest),used)
         except Exception as e: print(k,'failed:',type(e).__name__,e)
