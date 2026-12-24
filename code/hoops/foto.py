@@ -1,5 +1,5 @@
 # Free ESPN press photos of one player. WHO is in the photo is decided by the face check, never by the words around it.
-import re,json,os,urllib.parse
+import re,json,os,urllib.parse,unicodedata
 from concurrent.futures import ThreadPoolExecutor as T
 import numpy as np,cv2
 from veri import g,get,log,once,W,teams,games
@@ -55,6 +55,16 @@ def look(items):   # {key:{name:[share of the photo his face takes, other big fa
             if w[0][1]>=SURE-.05 and w[0][1]-w[1][1]>=GAP-.03: J[k][w[0][0]]=[round(f[0][3]/h,3),sum(1 for q in X if q is not f and q[0][3]>.6*f[0][3])]
     if N: json.dump(J,open(SEEN,'w'))
     return J
+NOT=re.compile(r"\b(arriv\w+|before (the|a|his|their|an) |prior to|pre-?game|warm(s|ing|-)? ?-?ups?|warms|bench|scorer'?s'? table|poses?|posing|portrait|media day|press conference|interview\w*|practice|shootaround|attends?|sits|seated|sidelines?|street clothes|injured|introduc\w+|ceremon\w+|troph\w+|medal|parade|celebrates? (the|a|their|his) (win|victory|championship|title)|all-star|olympic\w*|team usa|summer league|draft|statue|mural|logo|jersey)\b",re.I)
+def game_photo(p,name,old=None):   # '' = a photo from a game, in the shirt he wears now; the photo agency's own note inside the file must say so
+    from yerlesim import note
+    d,w=note(p['url']);s=since(name,old);t=teams().get(old or team(name)) or {};f=lambda x:unicodedata.normalize('NFKD',x).encode('ascii','ignore').decode().lower();me=f(re.sub(r' (Jr|Sr|II|III|IV)\.?$','',name).split(' ',1)[-1]);W=f(w)
+    if not w or not d: return 'no agency note'
+    if not s or not s[0]<=d<s[1]: return 'taken on '+d
+    if d in party(name) or off(d): return 'not a normal game day '+d
+    if me not in W: return 'the note does not name him'
+    if f(t.get('nick','?')) not in W: return 'the note does not name his team'
+    m=NOT.search(re.split(r'NOTE TO USER|Mandatory',w)[0]);return 'not in a game: '+m[0] if m else ''
 def photos(name,old_shirt=None,used=(),enough=14):
     """his photos, best first"""
     d=since(name,old_shirt)

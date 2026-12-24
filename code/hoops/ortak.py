@@ -1,17 +1,20 @@
 # Shared by all cards: his best photo that fits, his true season line, short names.
 import re,time
 from veri import season,avg,once
-from foto import photos,played,team,pid
+from foto import photos,game_photo,played,team,pid
 from yerlesim import prepare,fit
 import tasar as X
 END=[time.time()+480]   # no new photo after this moment
 FIRST={'LeBron James':'LeBron','Giannis Antetokounmpo':'Giannis'}   # known by the first name
 last=lambda n:FIRST.get(n) or re.sub(r' (Jr|Sr|II|III|IV)\.?$','',n).split(' ',1)[-1]
 NEED=945
-def picks(name,geos,used=(),old=None,tries=6,test=None):   # -> (prepared photo, place on the card, photo key), best first
+def picks(name,geos,used=(),old=None,tries=14,test=None):   # -> (prepared photo, place on the card, photo key), best first
     for p in photos(name,old,used)[:tries]:
         if time.time()>END[0]: return
-        try: q=prepare(p['url'],name)
+        try:
+            no=game_photo(p,name,old)
+            if no: print('  ',p['key'],no);continue
+            q=prepare(p['url'],name)
         except Exception as e: print('  ',p['key'],type(e).__name__,str(e)[:80]);continue
         if not q['ok']: print('  ',p['key'],q['why']);continue
         if test:

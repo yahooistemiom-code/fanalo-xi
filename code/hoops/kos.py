@@ -104,13 +104,16 @@ def sheet(jobs):   # test only, nothing is posted: the cards of several jobs sid
 def cuts(names):   # test only: the cut-outs of several players with their jersey number (kit), one picture
     from PIL import Image,ImageDraw
     import time
-    from foto import photos
+    from foto import photos,game_photo
     from yerlesim import prepare,C
     I=[];T=[];end=time.time()+600
     for n in names:
-        for p in photos(n)[:6]:
+        for p in photos(n)[:14]:
             if time.time()>end: break
-            try: q=prepare(p['url'],n)
+            try:
+                no=game_photo(p,n)
+                if no: T.append('%s %s %s'%(n,p['key'],no));continue
+                q=prepare(p['url'],n)
             except Exception as e: T.append('%s %s %s'%(n,p['key'],str(e)[:40]));continue
             if not q['ok']: T.append('%s %s %s'%(n,p['key'],q['why']));continue
             a=Image.open(C+'/'+q['key']+'.png');b=Image.new('RGB',a.size,(90,90,90));b.paste(a,mask=a.split()[3]);s=q['face'];b=b.crop((int(q['cx']-1.9*s),int(q['y']-.6*s),int(q['cx']+1.9*s),int(q['y']+3.2*s))).resize((220,220));ImageDraw.Draw(b).text((5,5),'%s %s'%(q['kit'],p['key']),fill=(255,255,0));I.append((q['kit'][0],b));T.append('%s %s %s'%(n,p['key'],q['kit']))

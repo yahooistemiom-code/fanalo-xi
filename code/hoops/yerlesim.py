@@ -1,5 +1,5 @@
 # One player photo -> his clean cut-out, a calm background without him, and where his head is. Refuses every photo that would look bad.
-import os,io,json,glob
+import os,io,json,glob,re
 import numpy as np,cv2
 from PIL import Image
 from veri import get
@@ -40,15 +40,24 @@ def kit(A,m,x,y,fw,s,cx):   # how much his shoulders differ in colour from his c
         a,w=X[0],X[-1]-X[0];g=lambda u,v:np.median(L[r-int(.05*s):r+int(.05*s)+1,int(a+u*w):int(a+v*w)].reshape(-1,3),0);c=g(.42,.58)
         o.append([float(np.hypot(.5*(g(u,v)-c)[0],np.hypot(*(g(u,v)-c)[1:]))) for u,v in((.06,.16),(.84,.94))])
     return [round(float(np.median(np.max(o,1))),1),round(float(np.median(np.min(o,1))),1)] if o else [0,0]
+def note(url):   # -> (day it was taken, the agency's own words inside the file); the photo is kept for prepare()
+    k=url.split('/')[-1][:-4];jp=C+'/'+k+'.jpg';t=C+'/'+k+'.note.json'
+    if os.path.exists(t) and os.path.exists(jp): return json.load(open(t))
+    raw=get(url,60);im=Image.open(io.BytesIO(raw));e=im.getexif();w=re.sub(r'\s+',' ',str(e.get(270) or '')).strip();d=str(e.get_ifd(0x8769).get(36867) or '')[:10].replace(':','')
+    if not re.fullmatch(r'20\d{6}',d):
+        m=re.search(r'\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? (\d{1,2}),? (20\d\d)',w);d='%s%02d%02d'%(m[3],'JanFebMarAprMayJunJulAugSepOctNovDec'.index(m[1])//3+1,int(m[2])) if m else ''
+    im=im.convert('RGB')
+    if min(im.size)>=1000: im.thumbnail((2400,2400),Image.LANCZOS)
+    im.save(jp,quality=93);json.dump([d,w],open(t,'w'));return [d,w]
 def prepare(url,name):
     k=url.split('/')[-1][:-4];t=k+'-'+''.join(c for c in name if c.isascii() and c.isalpha())+'-d';j=C+'/'+t+'.json'
     if os.path.exists(j): return json.load(open(j))
     def out(**d): json.dump(d,open(j,'w'));return d
     no=lambda why:out(key=t,ok=False,why=why)
-    jp=C+'/'+k+'.jpg';raw=open(jp,'rb').read() if os.path.exists(jp) else get(url,60)
-    im=Image.open(io.BytesIO(raw)).convert('RGB')
+    jp=C+'/'+k+'.jpg'
+    if not os.path.exists(jp): note(url)
+    im=Image.open(jp).convert('RGB')
     if min(im.size)<1000: return no('small photo %dx%d'%im.size)
-    if not os.path.exists(jp): im.thumbnail((2400,2400),Image.LANCZOS);im.save(jp,quality=93)
     A=np.asarray(im);F=faces(A[...,::-1].copy());me=[f for f in F if is_him(f[2],name)]
     if len(me)!=1: return no('face check: not surely him')
     x,y,fw,s=me[0][0];cx=x+fw/2;w,h=im.size
@@ -77,6 +86,7 @@ def prepare(url,name):
         if q.sum()>1.0*s*s: return no('another person attached')
     m=np.where(cv2.dilate(body.astype('u1'),np.ones((7,7)))>0,m,0).astype('u1')
     if (m[int(y+.15*s):int(y+.85*s),int(x+.2*fw):int(x+.8*fw)]>200).mean()<.97: return no('hole in the face')
+    if kit(A,m,x,y,fw,s,cx)[0]<10: return no('no game jersey')
     col=np.where((m[:,int(x+.25*fw):int(x+.75*fw)]>128).any(1))[0];top=int(max(col[0],y-.6*s))
     if (m[:int(max(0,y-.62*s)),int(max(0,x-.35*fw)):int(x+1.35*fw)]>128).sum()>.004*s*s: return no('a hand or something else above his head')
     if col[0]+y0*k_<3: return no('head cut by the photo')
