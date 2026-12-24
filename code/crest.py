@@ -74,7 +74,7 @@ def layout(o, cr, notes, words=False):
             if best is None or cost < best[0]: best = (cost, side, b, k, r, head)
             break
     if not best: return None, 'no room beside him for the crest'
-    return dict(ph=ph, best=best, size=(fw, fh)), ''
+    return dict(ph=ph, mk=mk, best=best, size=(fw, fh)), ''
 
 def build(job):
     notes = []; whys = []; L = None
@@ -100,7 +100,9 @@ def build(job):
     # he stays in front of it, hair and all
     D = int((cw ** 2 + ch ** 2) ** 0.5) + 60; MF, CF = C.front(card, M, x + cw / 2, y + ch / 2, D, notes)
     import cv2      # only he himself and the hair right beside him may cover the crest: a sign or lettering behind him never does (it made the crest look see-through)
-    solid = (np.asarray(M) > 200).astype(np.uint8); far = cv2.distanceTransform(1 - solid, cv2.DIST_L2, 5)
+    wide = cv2.dilate((np.asarray(L['mk'].crop(tuple(box)).resize((W, H))) > 100).astype(np.uint8), np.ones((31, 31), np.uint8))      # the cut-out of the whole photo and the one of this frame must agree that it is him
+    solid = ((np.asarray(M) > 200) & (wide > 0)).astype(np.uint8); num, lab, st, _ = cv2.connectedComponentsWithStats(solid); solid = np.isin(lab, [i for i in range(1, num) if st[i, 4] > 0.004 * W * H]).astype(np.uint8)
+    far = cv2.distanceTransform(1 - solid, cv2.DIST_L2, 5)
     MF = Image.fromarray((np.asarray(MF).astype(np.float32) * np.clip((75 - far) / 40, 0, 1)).astype(np.uint8))
     if CF is None: a = ImageChops.multiply(layer.getchannel('A'), ImageChops.invert(MF))
     else:
