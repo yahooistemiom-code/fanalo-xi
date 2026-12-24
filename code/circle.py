@@ -448,7 +448,7 @@ if __name__ == '__main__':
     # on GitHub the job comes from the dispatch event file (never from the environment, which is printed in the public log)
     ev = os.environ.get('GITHUB_EVENT_PATH')
     job = json.loads(json.load(open(ev))['inputs']['job']) if ev and len(sys.argv) < 2 else json.load(open(sys.argv[1]))
-    try: res = __import__('pair').build(job) if job.get('kind') == 'pair' else build(job)   # pair.py: the two stacked photos of the duel card
+    try: res = __import__(job['kind']).build(job) if job.get('kind') in ('pair', 'trio') else build(job)   # pair.py: the two stacked photos of the duel card; trio.py: three photos, one above two
     except Exception as e: res = dict(ok=False, why='error: ' + str(e)[:200])
     print(json.dumps({k: v for k, v in res.items() if k not in ('png', 'react', 'jpg', 'look')}))
     if job.get('resume'):
