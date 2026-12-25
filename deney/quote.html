@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<!-- No remote loads at all: fonts and photos arrive as data: URIs, words arrive as JSON and are written with textContent (news text is data, never markup). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<style>
+/*FONTS*/
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:1080px;height:1350px;background:#090A14;color:#fff;font-family:T;position:relative;overflow:hidden;font-kerning:normal;text-rendering:geometricPrecision}
+.bg{position:absolute;inset:0;width:1080px;height:1350px;object-fit:cover}
+.shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(9,10,20,.1) 0,rgba(9,10,20,0) 12%,rgba(9,10,20,0) 30%,rgba(9,10,20,.78) 59.4%,rgba(9,10,20,.97) 100%)}
+.corner{position:absolute;left:0;top:0;width:520px;height:300px;background:radial-gradient(ellipse at 0 0,rgba(9,10,20,.62) 0,rgba(9,10,20,0) 68%)}
+.mark{position:absolute;left:44px;top:40px;width:72px}
+.q{position:absolute;left:75px;right:75px;bottom:150px;text-align:center}
+.rule{position:absolute;left:155px;right:155px;top:23px;height:2px;background:#B3A1F2}
+.chip{position:relative;display:inline-block;background:#B3A1F2;color:#090A14;font:900 30px/1 U;padding:9px 16px 3px;border-radius:8px}
+.qt{font-weight:800;line-height:1.06;text-transform:uppercase;letter-spacing:-.0128em;margin-top:30px;text-wrap:balance}
+.lav{color:#B3A1F2}
+.by{position:absolute;left:0;right:0;bottom:66px;text-align:center}
+.by b{display:block;font:900 22px U;color:#B3A1F2;letter-spacing:1px;text-transform:uppercase}.by span{font:800 16px T;letter-spacing:5px;text-transform:uppercase}
+</style>
+<body><img class="bg" id="photo"><div class="shade"></div><div class="corner"></div><img class="mark" id="mark">
+<div class="q"><div class="rule"></div><div class="chip">“ ”</div><div class="qt" id="qt" data-fit><span class="lav" id="key"></span> <span id="rest"></span></div></div>
+<div class="by"><b id="name" data-fit></b><span id="sub" data-fit></span></div>
+<script id="job" type="application/json">/*JOB*/</script>
+<script>
+const J=JSON.parse(document.getElementById('job').textContent),$=i=>document.getElementById(i);
+for(const k of ['key','rest','name','sub'])$(k).textContent=String(J[k]||'').normalize('NFC').replace(/'/g,'’');   // NFC: one letter, not letter + accent
+$('photo').src=J.photo;$('mark').src=J.mark;
+// size ladder: the largest size whose line count is allowed
+const lines=()=>{const r=document.createRange();r.selectNodeContents($('qt'));return new Set([...r.getClientRects()].map(b=>Math.round((b.top+b.bottom)/2))).size};
+window.ready=(async()=>{await document.fonts.ready;await Promise.all([...document.fonts].map(f=>f.load()));
+ let fits=false;for(const [s,most] of (J.sizes||[[70,2],[68,3],[64,3],[60,3],[56,3],[52,4],[48,4],[44,5],[40,6]])){$('qt').style.fontSize=s+'px';if(lines()<=most&&$('qt').scrollWidth<=930){fits=true;break}}
+ await Promise.all([...document.images].map(i=>i.decode()));
+ // layout gate: the drawing engine itself measures what a person would see
+ // the ink of the words is measured (a Range), not the box around them: a block element is always as wide as the card
+ const bad=fits?[]:['qt does not fit at the smallest size'],ink=e=>{const r=document.createRange();r.selectNodeContents(e);return r.getBoundingClientRect()};
+ for(const e of document.querySelectorAll('[data-fit]')){const b=ink(e);if(b.width&&(b.left<40||b.right>1040||b.top<0||b.bottom>1330))bad.push(e.id+' '+Math.round(b.left)+'..'+Math.round(b.right))}
+ return {lines:lines(),size:$('qt').style.fontSize,qtTop:Math.round($('qt').getBoundingClientRect().top),bad,fonts:[...document.fonts].map(f=>f.family+':'+f.status)}})();
+</script></body></html>

@@ -1,0 +1,53 @@
+# Timing test of the card and cut-out code on GitHub's machines. No secrets, nothing is published, branch fc-deney only.
+name: fc-deney
+on:
+  push:
+    branches: [fc-deney]
+permissions:
+  contents: read
+jobs:
+  kart:
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5, 6] } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: echo "T0=$(date +%s%3N)" >> $GITHUB_ENV
+      - uses: actions/checkout@v4
+      - run: node deney/kart.mjs
+  model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: actions/cache@v4
+        id: m
+        with: { path: model, key: fcd-model-v1 }
+      - if: steps.m.outputs.cache-hit != 'true'
+        run: |
+          set -o pipefail
+          python -m venv /tmp/e && /tmp/e/bin/pip install -q torch==2.16.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cpu
+          /tmp/e/bin/pip install -q onnx==1.24.0 onnxscript==0.7.2 onnx-ir==1.2.0 safetensors==0.8.0 transformers==5.27.1 einops==0.8.2 kornia==0.9.2 timm==1.0.32
+          mkdir -p model && /tmp/e/bin/python deney/export_main_model.py /tmp/w model/birefnet-lite-1024.onnx 1024 | tail -1 | tee /tmp/o
+          echo "::notice title=model::$(cat /tmp/o)"
+          python deney/ikinci.py model
+  kesim:
+    needs: model
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-24.04, ubuntu-24.04-arm], n: [1, 2] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - run: echo "T0=$(date +%s%3N)" >> $GITHUB_ENV
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: actions/cache@v4
+        with: { path: model, key: fcd-model-v1 }
+      - uses: actions/cache@v4
+        id: v
+        with: { path: .venv, key: "fcd-venv-${{ matrix.os }}-v1" }
+      - run: echo "T1=$(date +%s%3N)" >> $GITHUB_ENV
+      - if: steps.v.outputs.cache-hit != 'true'
+        run: python -m venv .venv && .venv/bin/pip install -q -r deney/requirements.txt
+      - run: .venv/bin/python deney/sure.py model "${{ matrix.os }}" "${{ steps.v.outputs.cache-hit }}"
