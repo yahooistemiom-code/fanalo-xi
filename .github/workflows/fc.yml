@@ -1,0 +1,23 @@
+# FANALO FC card box: one job from n8n -> photos measured, cut, card drawn, sent back. Nothing is stored here and the input is never printed.
+name: fc
+run-name: fc
+on: { workflow_dispatch: { inputs: { is: { description: job from n8n, required: true, type: string } } } }
+permissions: { contents: read }
+jobs:
+  kutu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    env: { FC_MODEL: /home/runner/fc/model, PY: /home/runner/fc/ortam/bin/python }
+    steps:
+      - run: (cat /opt/google/chrome/chrome /opt/google/chrome/*.pak /opt/google/chrome/*.dat /opt/google/chrome/*.so > /dev/null 2>&1 &)
+        working-directory: /
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: code/fc }
+      - id: c
+        uses: actions/cache@v4
+        with: { path: /home/runner/fc, key: "fc-kutu-1-${{ hashFiles('code/fc/requirements.txt', 'code/fc/modeller.json') }}" }
+      - if: steps.c.outputs.cache-hit != 'true'
+        run: |
+          python3 -m venv /home/runner/fc/ortam && $PY -m pip install -q --disable-pip-version-check --require-hashes --only-binary :all: -r code/fc/requirements.txt
+          git sparse-checkout set --no-cone '/code/fc/' '/*/A/' && $PY code/fc/model_al.py .
+      - run: $PY code/fc/kutu.py

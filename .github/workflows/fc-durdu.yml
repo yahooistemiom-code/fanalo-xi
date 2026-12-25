@@ -1,0 +1,10 @@
+# Fails on purpose: GitHub then sends an e-mail. n8n starts it only when FANALO FC has stopped itself.
+name: "FANALO FC DURDU - telefon sayfasina bak"
+run-name: "FANALO FC DURDU"
+on: workflow_dispatch
+permissions: {}
+jobs:
+  durdu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    steps: [{ run: "echo 'FANALO FC durdu. Sebep n8n deki fren sayfasinda.'; exit 1" }]
