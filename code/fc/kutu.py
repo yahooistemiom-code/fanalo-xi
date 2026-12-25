@@ -152,6 +152,15 @@ def foto_yaz(a, klasor, kesik=None, tepe=None):
     elif tepe is not None: f['kafa_ust'] = tepe
     return f
 
+_RENK = {}
+def renk(slug):
+    """the club's own colour, darkened: tint of the photo behind its crest"""
+    if slug not in _RENK:
+        im = cv2.imread(f'{KOK}/kart/arma/{slug}.png', -1); _RENK[slug] = None
+        if im is not None and im.ndim == 3 and im.shape[2] == 4:
+            P = im[im[..., 3] > 200][:, :3]; H = cv2.cvtColor(P[None], cv2.COLOR_BGR2HSV)[0].astype(int); ok = (H[:, 1] > 90) & (H[:, 2] > 60)
+            if ok.mean() > .08: h = np.bincount(H[ok, 0], weights=H[ok, 1] * H[ok, 2] / 255., minlength=180); h = np.convolve(np.r_[h[-4:], h, h[:4]], np.ones(9), 'valid'); q = np.uint8([[[int(h.argmax()), 225, 132]]]); b, g, r = map(int, cv2.cvtColor(q, cv2.COLOR_HSV2BGR)[0, 0]); _RENK[slug] = '#%02x%02x%02x' % (r, g, b)
+    return _RENK[slug]
 def ciz(isler, klasor):
     """[(name, spec)] -> {name: warnings}; html by node, picture by one Chrome"""
     json.dump(dict(isler), open(klasor + '/isler.json', 'w'))
@@ -168,7 +177,7 @@ def calis(J, klasor):
     K = J['kart']; ilk = K[0]; A = []
     for i, L in enumerate(J['foto']):
         with Saat('indir'), cf.ThreadPoolExecutor(24) as ex: B = list(ex.map(lambda p: indir(p['u']), L[:36]))
-        yer = None if ilk['t'] == 'yer' else (270, 0, 150, 60) if i else YER.get(ilk['t'], (540, 120, 215, 235)); say(f'kisi {i}: {len(L)} adres, {sum(b is not None for b in B)} indi')
+        yer = None if ilk['t'] == 'yer' else (270, 0, 150, 60) if i else (385, 130, 238, 190) if ilk['t'] == 'soz' and (ilk.get('two') is not None or ilk.get('crest')) else YER.get(ilk['t'], (540, 120, 215, 235)); say(f'kisi {i}: {len(L)} adres, {sum(b is not None for b in B)} indi')
         with Saat('olcum'): R = [olc(b, i, kim, J.get('yasak') or [], yer if not i else (218, 60, 150, 60)) if b else (None, 'inmedi') for b in B]
         iyi = []
         for (a, n), p in sorted(((r, p) for r, p in zip(R, L)), key=lambda x: -(x[0][0]['puan'] if x[0][0] else -999)):
@@ -192,7 +201,7 @@ def calis(J, klasor):
         if iki and (len(A) < 2 or not A[1]): dene.append((s['t'], 'ikinci kisinin fotosu yok')); continue
         for a in A[0][:3]:
             if len(kart) >= J.get('adet', 1) or time.time() - T0 > J.get('sure', 150): break
-            q = {**s}; tam = s['t'] in TAM or bool(s.get('crest_arka')); kesik = None; tepe = None
+            q = {**s}; a_ = s.get('crest') or (s.get('lose') or {}).get('crest'); q.setdefault('tint', renk(a_) if a_ and s['t'] != 'yer' else '#3a0a18' if s['t'] == 'kelimeArka' else None); tam = s['t'] in TAM or (s['t'] == 'soz' and bool(s.get('crest'))); kesik = None; tepe = None
             if s['t'] == 'yer': pass
             elif s['t'] in KESIK_MAN or iki or tam:
                 kesik, n = kes(a, tam, klasor)
@@ -207,10 +216,11 @@ def calis(J, klasor):
                     if kb: ikinci = b; q['two'] = foto_yaz(b, klasor, kb); break
                     dene.append((s['t'], 'yuvarlak kesim ' + ' '.join(n)))
                 if not ikinci: break
-            ad = f'kart{len(dene)}-{si}'; u = ciz([(ad, q)], klasor).get(ad, 'CIZILMEDI')
+            if not q.get('tint'): q.pop('tint', None)
+            ad = f'kart{len(dene)}-{len(kart)}-{si}'; u = ciz([(ad, q)], klasor).get(ad, 'CIZILMEDI')
             if u: dene.append((s['t'], u[:160])); say(s['t'], 'kapi:', re.sub(r'[^\w .:,-]', '', u)[:80]); continue
             im = cv2.imread(f'{klasor}/{ad}.png'); im = cv2.resize(im, (1080, 1350), interpolation=cv2.INTER_AREA) if im.shape[1] != 1080 else im; y = f'{klasor}/{ad}.jpg'; cv2.imwrite(y, im, [1, 93]); say(s['t'], 'cizildi')
-            kart.append(dict(sira=si, t=s['t'], jpg=y, foto=[dict(u=x['p']['u'], b=x['p'].get('b'), d=x['d'], kim=x['kim']) for x in (a, ikinci) if x]))
+            kart.append(dict(sira=si, t=s['t'], jpg=y, spec=s, foto=[dict(u=x['p']['u'], b=x['p'].get('b'), d=x['d'], kim=x['kim']) for x in (a, ikinci) if x]))
     return dict(ok=bool(kart), neden='' if kart else 'hicbir kart kapidan gecmedi', kart=kart, dene=dene, elenen=neden)
 
 def main():
