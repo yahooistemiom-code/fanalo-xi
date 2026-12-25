@@ -29,6 +29,11 @@ def indir(u, en_cok=22e6, sn=9):
             if n: inmeyen[n] = inmeyen.get(n, 0) + 1; return None
             return b
     except Exception as e: n = str(getattr(e, 'code', '') or type(e).__name__); inmeyen[n] = inmeyen.get(n, 0) + 1; return None
+def hepsini_indir(U):
+    """all at once; after 6 s ten pictures are enough, after 13 s we go on with what is here"""
+    ex = cf.ThreadPoolExecutor(36); F = [ex.submit(indir, u) for u in U]; t = time.time(); al = lambda f: f.result() if f.done() else None
+    while not all(f.done() for f in F) and time.time() - t < 13 and not (time.time() - t > 6 and sum(al(f) is not None for f in F) >= 10): time.sleep(.1)
+    ex.shutdown(wait=False, cancel_futures=True); return [al(f) for f in F]
 def dhash(im):
     g = cv2.resize(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY), (9, 8), interpolation=cv2.INTER_AREA).astype(int); return '%016x' % int(''.join('1' if x else '0' for x in (g[:, 1:] > g[:, :-1]).flatten()), 2)
 fark = lambda a, b: bin(int(a, 16) ^ int(b, 16)).count('1')
@@ -179,7 +184,7 @@ def calis(J, klasor):
     with Saat('kimlik'): kim = Kimlik(kisi)
     K = J['kart']; ilk = K[0]; A = []
     for i, L in enumerate(J['foto']):
-        with Saat('indir'), cf.ThreadPoolExecutor(24) as ex: B = list(ex.map(lambda p: indir(p['u']), L[:36]))
+        with Saat('indir'): B = hepsini_indir([p['u'] for p in L[:36]])
         yer = None if ilk['t'] == 'yer' else (270, 0, 150, 60) if i else (385, 130, 238, 190) if ilk['t'] == 'soz' and (ilk.get('two') is not None or ilk.get('crest')) else YER.get(ilk['t'], (540, 120, 215, 235)); say(f'kisi {i}: {len(L)} adres, {sum(b is not None for b in B)} indi', json.dumps(inmeyen))
         with Saat('olcum'): R = [olc(b, i, kim, J.get('yasak') or [], yer if not i else (218, 60, 150, 60)) if b else (None, 'inmedi') for b in B]
         iyi = []
@@ -235,6 +240,6 @@ def main():
     r.update(asama='bitti', no=J.get('no'), sure={**sure, 'toplam': round(time.time() - T0, 1)}); say('bitti', r['ok'], r['neden'], json.dumps(r['sure']))
     if J.get('donus'):
         for k in r.get('kart') or []: k['jpg'] = base64.b64encode(open(k['jpg'], 'rb').read()).decode()
-        if yolla(J['donus'], r) is None: sys.exit(1)
+        tamam = yolla(J['donus'], r) is not None; sys.stdout.flush(); os._exit(0 if tamam else 1)
     else: json.dump(r, open(klasor + '/sonuc.json', 'w'), ensure_ascii=False, indent=1)
 if __name__ == '__main__': main()

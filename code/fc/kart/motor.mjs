@@ -102,7 +102,8 @@ const YUK=()=>document.fonts.ready.then(()=>{for(const e of document.querySelect
  if(e.dataset.each)S.forEach((s,i)=>s.parentNode.style.fontSize=Math.max(N,Math.min(X,W/w[i]*100))+'px');else e.style.fontSize=Math.max(N,Math.min(X,W/Math.max(...w)*100))+'px';
  for(const s of S)if(s.getBoundingClientRect().width>W+2)document.title+=' | TASTI '+s.textContent}
  for(const e of document.querySelectorAll('.by')){const w=e.scrollWidth,W=e.parentNode.clientWidth;if(w>W){const z=parseFloat(getComputedStyle(e).fontSize)*W/w;e.style.fontSize=z+'px';if(z<30)document.title+=' | TASTI '+e.textContent}}
- const st=document.querySelector('.stack');const y=st.getBoundingClientRect().top,E=Math.min(1350,...[...document.querySelectorAll('[data-end]')].map(e=>+e.dataset.end));
+ const st=document.querySelector('.stack');for(let n=0;n<12&&st.getBoundingClientRect().top<836;n++)for(const e of st.querySelectorAll('.fit'))for(const z of e.dataset.each?e.querySelectorAll('.l'):[e])z.style.fontSize=parseFloat(getComputedStyle(z).fontSize)*.94+'px';
+ const y=st.getBoundingClientRect().top,E=Math.min(1350,...[...document.querySelectorAll('[data-end]')].map(e=>+e.dataset.end));
  // shade: only as dark as THIS photo needs behind the words. measured on the photo itself (bright shirt more, dark shirt hardly any), so the shirt stays visible
  for(const d of document.querySelectorAll('[data-shade]')){const [t0,a]=d.dataset.shade.split(',').map(Number),c=document.createElement('canvas');c.width=108;c.height=135;const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='rgb(${C.dark})';x.fillRect(0,0,108,135);
   let dim=1;for(const g of document.querySelectorAll('[data-end] img')){const s=g.style;if(s.transform)continue;dim=+(s.filter.match(/brightness.([0-9.]+)/)||[0,1])[1];x.drawImage(g,parseFloat(s.left)/10,parseFloat(s.top)/10,parseFloat(s.width)/10,parseFloat(s.width)/10*g.naturalHeight/g.naturalWidth)}
