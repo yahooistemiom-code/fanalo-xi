@@ -61,7 +61,7 @@ export function cover(f, o) { const W0 = o.W || 1080; if (f.w * o.face / f.yuz[2
 // the real, sharp photo as the ground. Nothing is blurred. A gap above it is filled with its own stands, mirrored; below it the card is simply dark.
 export const photo = (f, p, { dim = 1, sat = 1.08, con = 1.04, tint = null, tintK = .8 } = {}) => {
   const fl = `filter:brightness(${dim}) saturate(${sat}) contrast(${con});`, end = p.t + p.h;
-  if (p.k > 1.62) warn.push('KUCUK FOTO x' + p.k.toFixed(2)); const chin = p.t + (f.yuz[1] + f.yuz[3]) * p.k;
+  if (p.k > (p.enk ?? 1.62)) warn.push('KUCUK FOTO x' + p.k.toFixed(2)); const chin = p.t + (f.yuz[1] + f.yuz[3]) * p.k;
   return `<div class="full" data-end="${Math.round(end)}" data-chin="${Math.round(chin)}">${p.t > 0 ? img(f.zemin || f.dosya, { ...p, t: p.t - p.h + 1 }, fl + `height:${p.h.toFixed(1)}px;transform:scaleY(-1);`).replace('<img ', `<img data-tavan="${Math.round(p.t)}" data-boy="${Math.round(p.h)}" `) : ''}${img(f.dosya, p, fl)}</div>${tint ? `<div class="full" style="background:${tint};mix-blend-mode:color;opacity:${tintK}"></div>` : ''}`; };
 // giant number that runs behind the man and goes on as a thin line over him, so no digit is ever lost
 export const through = (txt, middle, o) => words([txt], o) + middle + words([txt], { ...o, cls: 'line' });
