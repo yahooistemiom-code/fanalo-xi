@@ -65,6 +65,7 @@ class Kimlik:
         if not len(s.ben[i]): return ('wrong', None) if big[3] >= OTHER and big[1]['yaw'] < .9 else ('unknown', None)
         j, f, own, oth = max(R, key=lambda r: r[2])
         if own >= YES and own - oth >= .03: return ('yes' if own >= SURE and own - oth >= GAP else 'maybe'), j
+        if own < .18 and big[1]['yaw'] < .5 and big[1]['score'] >= .8 and big[1]['h'] >= 90: return 'wrong', None   # a clear face that is nowhere near his
         if own < LOW and big[3] >= OTHER and big[1]['yaw'] < .9 and big[1]['score'] >= .7: return 'wrong', None
         return 'unknown', None
 
@@ -197,7 +198,7 @@ def calis(J, klasor):
     if J.get('bakis') and J.get('donus'):                      # which photo: kit, mood, watermark, season. One picture per person
         P = [];
         for i, L in enumerate(A):
-            if L: y = f'{klasor}/pafta{i}.jpg'; n = pafta(L, y); P.append(dict(kisi=i, n=n, jpg=base64.b64encode(open(y, 'rb').read()).decode(), bilgi=[dict(no=j + 1, baslik=(a['p'].get('b') or '')[:110], kim=a['kim']) for j, a in enumerate(L[:n])]))
+            if L: y = f'{klasor}/pafta{i}.jpg'; n = pafta(L, y); P.append(dict(kisi=i, n=n, jpg=base64.b64encode(open(y, 'rb').read()).decode(), bilgi=[dict(no=j + 1, baslik=(a['p'].get('b') or '')[:110], kim=a['kim'], d=a['d']) for j, a in enumerate(L[:n])]))
         with Saat('bakis'): c = yolla(J['donus'], dict(asama='secim', no=J.get('no'), paftalar=P))
         if not c or 'sira' not in c: return dict(ok=False, neden='secim cevabi yok', elenen=neden)
         A = [[L[n - 1] for n in (c['sira'][i] if i < len(c['sira']) else []) if 0 < n <= len(L)] for i, L in enumerate(A)]; say('secim', [len(x) for x in A])
