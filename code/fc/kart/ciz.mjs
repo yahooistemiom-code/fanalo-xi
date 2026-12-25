@@ -15,9 +15,9 @@ export async function draw(files, { par = 3, scale = 2, wait = 20000 } = {}) {
       const [f, i] = job, t0 = Date.now(); let r = {};
       await cmd('Page.navigate', { url: 'file://' + encodeURI(path.resolve(f)) }, s);
       const js = async e => (await cmd('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true }, s)).result?.value;
-      while (Date.now() - t0 < wait) { r = JSON.parse(await js(`JSON.stringify({u:location.href,ok:document.body?.dataset.ready,uyari:document.title,golge:document.querySelector('[data-shade]')?.dataset.sonuc})`) || '{}'); if (r.ok && r.u !== 'about:blank') break; await new Promise(z => setTimeout(z, 25)); }
+      while (Date.now() - t0 < wait) { r = JSON.parse(await js(`JSON.stringify({u:location.href,ok:document.body?.dataset.ready,uyari:document.title,golge:document.querySelector('[data-shade]')?.dataset.sonuc,tavan:document.body?.dataset.tavan})`) || '{}'); if (r.ok && r.u !== 'about:blank') break; await new Promise(z => setTimeout(z, 25)); }
       const png = Buffer.from((await cmd('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true }, s)).data, 'base64'), o = f.replace(/\.html$/, '.png');
-      writeFileSync(o, png); out[i] = { ad: path.basename(f, '.html'), ms: Date.now() - t0, uyari: r.ok ? r.uyari : 'CALISMADI ' + r.uyari, golge: r.golge };
+      writeFileSync(o, png); out[i] = { ad: path.basename(f, '.html'), ms: Date.now() - t0, uyari: r.ok ? r.uyari : 'CALISMADI ' + r.uyari, golge: r.golge, tavan: r.tavan };
     } };
   try { await Promise.all(Array.from({ length: Math.min(par, files.length) }, one)); } finally { ch.kill('SIGKILL'); await new Promise(z => setTimeout(z, 80)); try { rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 60 }); } catch {} }
   return out;
