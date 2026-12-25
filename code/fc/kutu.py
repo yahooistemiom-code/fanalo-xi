@@ -95,6 +95,8 @@ def olc(b, i, kim, yasak, yer):
         x0, y0, x1, y1 = min(f['x'] for f in F), min(f['y'] for f in F), max(f['x'] + f['w'] for f in F), max(f['y'] + f['h'] for f in F); s = 1080 / k   # s = how much width the card shows
         if x1 - x0 > s: c = max(((sum(1 for f in F if q <= f['x'] and f['x'] + f['w'] <= q + s), -q) for q in [f['x'] - 4 for f in F])); q = -c[1]; F = [f for f in F if q <= f['x'] and f['x'] + f['w'] <= q + s]; x0, y0, x1, y1 = min(f['x'] for f in F), min(f['y'] for f in F), max(f['x'] + f['w'] for f in F), max(f['y'] + f['h'] for f in F)
         if y1 * k - (H * k - 1350) > 940: return None, 'yuzler yazinin altinda'
+        l, t = min(0, max(1080 - W * k, 540 - (x0 + x1) / 2 * k)), min(0, max(1350 - H * k, 470 - (y0 + y1) / 2 * k))   # same sum as yer in sablon.mjs
+        if any(l + (f['x'] - .15 * f['w']) * k < 158 and l + (f['x'] + 1.15 * f['w']) * k > 48 and t + (f['y'] - .5 * f['h']) * k < 156 and t + (f['y'] + f['h']) * k > 46 for f in m['faces']): return None, 'logonun altinda kafa'
         return dict(im=im, d=d, yuz=[int(x0), int(y0), int(x1 - x0), int(y1 - y0)], puan=60 + 6 * min(6, len(F)) + 10 * min(1, W / 2000), k=k, kim='yer'), ''
     if yer is None:                                            # a place, not a man: a wide clean picture
         if any(f['h'] > .16 * H for f in m['faces']) or m['text'] or m['seam'][0] > .62 or m['flat'] > .5: return None, 'yer fotosu degil'
