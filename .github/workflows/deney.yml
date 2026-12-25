@@ -7,13 +7,23 @@ permissions:
   contents: read
 jobs:
   kart:
-    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5, 6] } }
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4], way: [plain, warm, shell] } }
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - run: echo "T0=$(date +%s%3N)" >> $GITHUB_ENV
+      - run: |
+          echo "T0=$(date +%s%3N)" >> $GITHUB_ENV
+          if [ "${{ matrix.way }}" = warm ]; then (cat /opt/google/chrome/chrome /opt/google/chrome/*.pak /opt/google/chrome/*.dat /opt/google/chrome/*.so > /dev/null 2>&1 &) ; fi
       - uses: actions/checkout@v4
-      - run: node deney/kart.mjs
+      - if: matrix.way == 'shell'
+        uses: actions/cache@v4
+        id: s
+        with: { path: shell, key: fcd-shell-v1 }
+      - if: matrix.way == 'shell' && steps.s.outputs.cache-hit != 'true'
+        run: npx -y @puppeteer/browsers install chrome-headless-shell@stable --path "$PWD/shell" > /dev/null
+      - run: |
+          if [ "${{ matrix.way }}" = shell ]; then export CHROME=$(find shell -type f -name chrome-headless-shell | head -1); fi
+          WAY=${{ matrix.way }} node deney/kart.mjs 2>/tmp/err || { echo "::error title=kart ${{ matrix.way }}::$(tr '\n' ' ' < /tmp/err | cut -c1-900)"; exit 1; }
   model:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
