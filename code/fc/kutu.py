@@ -87,7 +87,7 @@ def olc(b, i, kim, yasak, yer):
     H, W = im.shape[:2]; d = dhash(im)
     if any(fark(d, y) <= 6 for y in yasak): return None, 'daha once kullanildi'
     m = foto.measure(im)
-    if yer == 'an':                                            # a moment, not one man (the cup being lifted): the main faces together, above the words
+    if yer in ('an', 'tablo'):                                            # a moment, not one man (the cup being lifted): the main faces together, above the words
         F = [f for f in m['faces'] if f['h'] >= .5 * max(g['h'] for g in m['faces'])] if m['faces'] else []; k = max(1080 / W, 1350 / H)
         if not F: return None, 'yuz yok'
         if m['text'] or m['seam'][0] > .62: return None, 'ustunde yazi'
@@ -95,9 +95,10 @@ def olc(b, i, kim, yasak, yer):
         x0, y0, x1, y1 = min(f['x'] for f in F), min(f['y'] for f in F), max(f['x'] + f['w'] for f in F), max(f['y'] + f['h'] for f in F); s = 1080 / k   # s = how much width the card shows
         if x1 - x0 > s: c = max(((sum(1 for f in F if q <= f['x'] and f['x'] + f['w'] <= q + s), -q) for q in [f['x'] - 4 for f in F])); q = -c[1]; F = [f for f in F if q <= f['x'] and f['x'] + f['w'] <= q + s]; x0, y0, x1, y1 = min(f['x'] for f in F), min(f['y'] for f in F), max(f['x'] + f['w'] for f in F), max(f['y'] + f['h'] for f in F)
         if y1 * k - (H * k - 1350) > 940: return None, 'yuzler yazinin altinda'
-        l, t = min(0, max(1080 - W * k, 540 - (x0 + x1) / 2 * k)), min(0, max(1350 - H * k, 470 - (y0 + y1) / 2 * k))   # same sum as yer in sablon.mjs
+        l, t = min(0, max(1080 - W * k, 540 - (x0 + x1) / 2 * k)), min(0, max(1350 - H * k, (350 if yer == 'tablo' else 470) - (y0 + y1) / 2 * k))   # same sum as yer in sablon.mjs
         if any(l + (f['x'] - .15 * f['w']) * k < 158 and l + (f['x'] + 1.15 * f['w']) * k > 48 and t + (f['y'] - .5 * f['h']) * k < 156 and t + (f['y'] + f['h']) * k > 46 for f in m['faces']): return None, 'logonun altinda kafa'
-        return dict(im=im, d=d, yuz=[int(x0), int(y0), int(x1 - x0), int(y1 - y0)], puan=60 + 6 * min(6, len(F)) + 10 * min(1, W / 2000), k=k, kim='yer'), ''
+        if yer == 'tablo' and any(l + (f['x'] + f['w']) * k > 540 and l + f['x'] * k < 1040 and t + (f['y'] + f['h']) * k > 590 for f in F): return None, 'tablonun altinda yuz'
+        return dict(im=im, d=d, yuzler=[[int(f[q]) for q in 'xywh'] for f in F], yuz=[int(x0), int(y0), int(x1 - x0), int(y1 - y0)], puan=60 + 6 * min(6, len(F)) + 10 * min(1, W / 2000), k=k, kim='yer'), ''
     if yer is None:                                            # a place, not a man: a wide clean picture
         if any(f['h'] > .16 * H for f in m['faces']) or m['text'] or m['seam'][0] > .62 or m['flat'] > .5: return None, 'yer fotosu degil'
         k = max(1080 / W, 1350 / H); return (None, 'kucuk') if k > BUYUT else (dict(im=im, d=d, yuz=None, puan=60 + 10 * min(1, W / 2000), k=k, kim='yer'), '')
@@ -173,6 +174,7 @@ def foto_yaz(a, klasor, kesik=None, tepe=None):
     p = f"{klasor}/foto-{a['d']}.jpg"; H, W = a['im'].shape[:2]
     if not os.path.exists(p): cv2.imwrite(p, a['im'], [1, 95])
     f = dict(dosya=p, w=W, h=H, yuz=[round(v, 1) for v in a['yuz']] if a['yuz'] else [W / 2 - 100, H * .3, 200, 260])
+    if a.get('yuzler'): f['yuzler'] = a['yuzler']
     if kesik:
         f['kesik'] = kesik['kesik']; z = p[:-4] + '-zemin.jpg'
         if kesik.get('kafa'): f['kafa_ust'] = kesik['kafa'][1]; f['kafa_x'] = round(a['yuz'][0] + a['yuz'][2] / 2, 1)
@@ -205,7 +207,7 @@ def calis(J, klasor):
     K = J['kart']; ilk = K[0]; A = []
     for i, L in enumerate(J['foto']):
         with Saat('indir'): B = hepsini_indir([p['u'] for p in L[:36]])
-        yer = 'an' if ilk.get('an') else None if ilk['t'] == 'yer' else (385, 130, 238, 190) if ilk['t'] == 'soz' and (ilk.get('two') is not None or ilk.get('crest')) else YER.get(ilk['t'], (540, 120, 215, 235)); say(f'kisi {i}: {len(L)} adres, {sum(b is not None for b in B)} indi', json.dumps(inmeyen))
+        yer = 'tablo' if ilk.get('an') and ilk.get('tablo') else 'an' if ilk.get('an') else None if ilk['t'] == 'yer' else (385, 130, 238, 190) if ilk['t'] == 'soz' and (ilk.get('two') is not None or ilk.get('crest')) else YER.get(ilk['t'], (540, 120, 215, 235)); say(f'kisi {i}: {len(L)} adres, {sum(b is not None for b in B)} indi', json.dumps(inmeyen))
         with Saat('olcum'): R = [olc(b, i, kim, J.get('yasak') or [], 'daire' if i else yer) if b else (None, 'inmedi') for b in B]
         iyi = []
         for (a, n), p in sorted(((r, p) for r, p in zip(R, L)), key=lambda x: -(x[0][0]['puan'] if x[0][0] else -999)):
