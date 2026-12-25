@@ -97,7 +97,7 @@ def olc(b, i, kim, yasak, yer):
         if y1 * k - (H * k - 1350) > 940: return None, 'yuzler yazinin altinda'
         l, t = min(0, max(1080 - W * k, 540 - (x0 + x1) / 2 * k)), min(0, max(1350 - H * k, (350 if yer == 'tablo' else 470) - (y0 + y1) / 2 * k))   # same sum as yer in sablon.mjs
         if any(l + (f['x'] - .15 * f['w']) * k < 158 and l + (f['x'] + 1.15 * f['w']) * k > 48 and t + (f['y'] - .5 * f['h']) * k < 156 and t + (f['y'] + f['h']) * k > 46 for f in m['faces']): return None, 'logonun altinda kafa'
-        if yer == 'tablo' and any(l + (f['x'] + f['w']) * k > 540 and l + f['x'] * k < 1040 and t + (f['y'] + f['h']) * k > 590 for f in F): return None, 'tablonun altinda yuz'
+        if yer == 'tablo' and all(any(l + (f['x'] + f['w']) * k > a and l + f['x'] * k < a + 500 and t + (f['y'] + f['h']) * k > 590 for f in F) for a in (40, 540)): return None, 'tablonun altinda yuz'   # left and right both taken; the page itself picks the better side
         return dict(im=im, d=d, yuzler=[[int(f[q]) for q in 'xywh'] for f in F], yuz=[int(x0), int(y0), int(x1 - x0), int(y1 - y0)], puan=60 + 6 * min(6, len(F)) + 10 * min(1, W / 2000), k=k, kim='yer'), ''
     if yer is None:                                            # a place, not a man: a wide clean picture
         if any(f['h'] > .16 * H for f in m['faces']) or m['text'] or m['seam'][0] > .62 or m['flat'] > .5: return None, 'yer fotosu degil'

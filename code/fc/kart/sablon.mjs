@@ -78,7 +78,7 @@ export const T = {
   // ---- plain news: one big photo and the headline (fallback) / a place when nobody is named / a result
   sade: s => { const f = s.man; return photo(f, solo(f)) + shade + stack([lines(s.lines, { max: 124 }), info(s)], { bottom: 66, gap: 24 }) + logo(); },
   yer: s => { const f = s.man, k = Math.max(1080 / f.w, 1350 / f.h), y = s.an && f.yuz, w = f.w * k, h = f.h * k, p = { k, l: y ? Math.min(0, Math.max(1080 - w, 540 - (y[0] + y[2] / 2) * k)) : (1080 - w) / 2, t: y ? Math.min(0, Math.max(1350 - h, (s.tablo ? 350 : 470) - (y[1] + y[3] / 2) * k)) : 0, w, h, enk: y ? 1.8 : undefined };
-    return photo(f, p) + shade + stack([y ? '' : `<div style="margin-bottom:4px">${ic(s.crest, 190)}</div>`, lines(s.lines, { max: 124 }), info(s)], { bottom: 66, gap: 24 }) + (s.tablo ? tablo(s.tablo) + `<i data-yuzler="${(f.yuzler ?? [f.yuz]).map(q => [p.l + q[0] * k, p.t + q[1] * k, q[2] * k, q[3] * k].map(Math.round)).join(';')}"></i>` : '') + logo(); },
+    return photo(f, p) + shade + stack([y ? '' : `<div style="margin-bottom:4px">${ic(s.crest, 190)}</div>`, lines(s.lines, { max: 124 }), info(s)], { bottom: 66, gap: 24 }) + (s.tablo ? tablo(s.tablo) : y && s.crest ? `<img data-armaust="1" src="${file(s.crest)}" data-duz="${file(s.crestDuz ?? s.crest)}" style="position:absolute;left:60px;top:186px">` : '') + (y ? `<i data-yuzler="${(f.yuzler ?? [f.yuz]).map(q => [p.l + q[0] * k, p.t + q[1] * k, q[2] * k, q[3] * k].map(Math.round)).join(';')}"></i>` : '') + logo(); },
   foto: s => { const f = s.man; return photo(f, place(f, { cx: s.cx || 540, top: s.top ?? 300, face: s.face || 240 })) + logo() + stack(['']); },
 };
 export const card = s => { if (!T[s.t]) throw new Error('no template: ' + s.t); return M.page(T[s.t](s)); };
