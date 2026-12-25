@@ -24,7 +24,7 @@ export function shade(from, to, max = .97, dir = 'bottom') {
 // the cut-out man, on the same place as his photo
 export const man = (f, p, st = '') => {
   const end = p.t + p.h, m = end < 1350 ? `-webkit-mask-image:linear-gradient(to bottom,#000 ${p.h - 170}px,transparent ${p.h - 6}px);` : '';
-  return img(f.kesik, p, st + m);
+  return img(f.kesik, p, st + m, 'adam');
 };
 export const crest = (src, { cx, cy, w }) => `<img data-arma="1" src="${url(src)}" style="left:${cx - w / 2}px;top:${cy}px;width:${w}px;transform:translateY(-50%)">`;
 // circle behind the main man; the head of the person inside comes out over the ring
@@ -98,7 +98,8 @@ let logoYeni=null;const YUK=()=>document.fonts.ready.then(async()=>{for(const e 
  for(const d of document.querySelectorAll('[data-shade]')){const [t0,a]=d.dataset.shade.split(',').map(Number),c=document.createElement('canvas');c.width=108;c.height=135;const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='rgb(${C.dark})';x.fillRect(0,0,108,135);
   let dim=1;for(const g of document.querySelectorAll('[data-end] img')){const s=g.style;if(s.transform)continue;dim=+(s.filter.match(/brightness.([0-9.]+)/)||[0,1])[1];x.drawImage(g,parseFloat(s.left)/10,parseFloat(s.top)/10,parseFloat(s.width)/10,parseFloat(s.width)/10*g.naturalHeight/g.naturalWidth)}
   for(const e of document.querySelectorAll('[data-arma]')){const r=e.getBoundingClientRect(),w=Math.round(r.width/10),h=Math.round(r.height/10),X=Math.round(r.left/10),Y=Math.max(0,Math.round(r.top/10)),b=x.getImageData(X,Y,w,h).data,k=document.createElement('canvas');k.width=w;k.height=h;const z=k.getContext('2d');z.drawImage(e,0,0,w,h);const a=z.getImageData(0,0,w,h).data;let n=0,far=0;
-   for(let i=0;i<a.length;i+=4){if(a[i+3]<200)continue;n++;if(Math.hypot(a[i]-b[i]*dim,a[i+1]-b[i+1]*dim,a[i+2]-b[i+2]*dim)>90)far++}if(far/n<.5)document.title+=' | ARMA SILIK '+(far/n).toFixed(2)}
+   for(let i=0;i<a.length;i+=4){if(a[i+3]<200)continue;n++;if(Math.hypot(a[i]-b[i]*dim,a[i+1]-b[i+1]*dim,a[i+2]-b[i+2]*dim)>90)far++}if(far/n<.5)document.title+=' | ARMA SILIK '+(far/n).toFixed(2);
+   let ort=0;for(const m of document.querySelectorAll('img.adam')){const R=m.getBoundingClientRect();z.clearRect(0,0,w,h);z.drawImage(m,(R.left-r.left)/10,(R.top-r.top)/10,R.width/10,R.height/10);const o=z.getImageData(0,0,w,h).data;let c=0;for(let i=0;i<a.length;i+=4)if(a[i+3]>199&&o[i+3]>127)c++;ort=Math.max(ort,c/n)}if(ort>.22)document.title+=' | ARMA KAPALI '+ort.toFixed(2)} // his head hides the crest: another photo
   {const e=document.querySelector('.logo');if(e){const q=x.getImageData(5,5,11,10).data,o=[];for(let i=0;i<q.length;i+=4)o.push((.2126*q[i]+.7152*q[i+1]+.0722*q[i+2])/255*dim);o.sort((p,r)=>p-r);if(o[o.length>>1]>.74){e.src=e.dataset.koyu;logoYeni=e.decode().catch(()=>0)}}} // white logo on a white sky: the black one
   for(const e of document.querySelectorAll('[data-yuv]')){const R=e.getBoundingClientRect(),r=R.width/2,h=e.querySelector('.halka'),o=[];for(let a=0;a<360;a+=10){const X=Math.round((R.left+r+Math.cos(a/57.3)*(r+22))/10),Y=Math.round((R.top+r+Math.sin(a/57.3)*(r+22))/10);if(X<0||Y<0||X>107||Y>134)continue;const p=x.getImageData(X,Y,1,1).data;o.push((.2126*p[0]+.7152*p[1]+.0722*p[2])/255*dim)}o.sort((p,r)=>p-r);
    if(o[o.length>>1]>.74)h.style.boxShadow='inset 0 0 0 '+h.dataset.kalin+'px rgb(${C.dark})'; // a white ring is lost on a white ground
