@@ -9,6 +9,7 @@ import numpy as np, cv2
 KOK = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, KOK)
 MODEL = os.environ.setdefault('FC_MODEL', KOK + '/model'); T0 = time.time(); UA = {'User-Agent': 'FanaloMatchDesk/1.0', 'Accept': 'image/jpeg,image/png,image/webp,*/*'}
 SURE, YES, GAP, OTHER, LOW = .50, .42, .05, .50, .30           # face likeness: arsiv/arastirma/foto-yuz (61,621 wrong pairs, none over SURE)
+DAIRE = 212                                                    # radius of the circle on the 1080 card
 BUYUT = 1.62                                                   # a photo is enlarged at most this much on the 1080 card
 KESIK_MAN = {'kiyas', 'duello', 'haber', 'arma', 'kelimeArka', 'rekor', 'ikiAn'}   # templates where something stands behind him
 TAM = {'kiyas', 'arma', 'kelimeArka', 'rekor'}                 # ... and the photo behind him is darker or tinted: the whole body is cut
@@ -94,10 +95,17 @@ def olc(b, i, kim, yasak, yer):
     if kim_ne == 'wrong': return None, 'baska kisi'
     j = m['main'] if j is None else j; f = m['faces'][j]; yuz = [f['x'], f['y'], f['w'], f['h']]
     if m['seam'][0] > .62: return None, 'kolaj'
-    if m['flat'] > .55: return None, 'duz zemin'
+    if m['flat'] > .55 and yer != 'daire': return None, 'duz zemin'   # in the circle he is cut out: what stood behind him is not seen
     if m['text']: return None, 'ustunde yazi'
     if f['y'] < .12 * f['h'] or f['x'] < -.04 * f['w'] or f['x'] + f['w'] > W + .04 * f['w']: return None, 'kafa kesik'
     if f.get('sharp', 1) < .10: return None, 'bulanik'
+    if yer == 'daire':                                         # same sum as circle() in motor.mjs: head width .62 r, the body must reach the bottom of the ring
+        k0 = .62 * DAIRE / yuz[2]; az = 2.33 * DAIRE / max(1, H - (yuz[1] - .35 * yuz[3])); k = max(k0, az); need = k / max(.3, f.get('real', 1) if f['h'] > 90 else m['real'])
+        if az > 1.5 * k0: return None, 'altta foto kalmiyor'
+        if k > BUYUT: return None, 'kucuk'
+        if need > 2.4: return None, 'buyutulmus kucuk foto'
+        if any(g is not f and g['h'] > .5 * f['h'] and abs(g['x'] + g['w'] / 2 - yuz[0] - yuz[2] / 2) * k < DAIRE and g['score'] > .75 for g in m['faces']): return None, 'ikinci yuz'
+        return dict(im=im, d=d, yuz=yuz, puan=100 - 22 * max(0, need - 1) - 16 * min(1, f['yaw']) + 8 * min(1, f.get('sharp', 0) / .6) + dict(yes=14, maybe=0).get(kim_ne, -8), k=k, t=0, kim=kim_ne), ''
     cx, top, face, drop = yer; k, t, end = dur(W, H, yuz, cx, top, face, drop); need = k / max(.3, f.get('real', 1) if f['h'] > 90 else m['real'])
     if k > BUYUT: return None, 'kucuk'
     if need > 2.4: return None, 'buyutulmus kucuk foto'
@@ -186,8 +194,8 @@ def calis(J, klasor):
     K = J['kart']; ilk = K[0]; A = []
     for i, L in enumerate(J['foto']):
         with Saat('indir'): B = hepsini_indir([p['u'] for p in L[:36]])
-        yer = None if ilk['t'] == 'yer' else (270, 0, 150, 60) if i else (385, 130, 238, 190) if ilk['t'] == 'soz' and (ilk.get('two') is not None or ilk.get('crest')) else YER.get(ilk['t'], (540, 120, 215, 235)); say(f'kisi {i}: {len(L)} adres, {sum(b is not None for b in B)} indi', json.dumps(inmeyen))
-        with Saat('olcum'): R = [olc(b, i, kim, J.get('yasak') or [], yer if not i else (218, 60, 150, 60)) if b else (None, 'inmedi') for b in B]
+        yer = None if ilk['t'] == 'yer' else (385, 130, 238, 190) if ilk['t'] == 'soz' and (ilk.get('two') is not None or ilk.get('crest')) else YER.get(ilk['t'], (540, 120, 215, 235)); say(f'kisi {i}: {len(L)} adres, {sum(b is not None for b in B)} indi', json.dumps(inmeyen))
+        with Saat('olcum'): R = [olc(b, i, kim, J.get('yasak') or [], 'daire' if i else yer) if b else (None, 'inmedi') for b in B]
         iyi = []
         for (a, n), p in sorted(((r, p) for r, p in zip(R, L)), key=lambda x: -(x[0][0]['puan'] if x[0][0] else -999)):
             if not a: neden[n] = neden.get(n, 0) + 1; continue
