@@ -21,19 +21,7 @@ export function shade(from, to, max = .97, dir = 'bottom') {
   const s = []; for (let i = 0; i <= 20; i++) s.push(`rgba(${C.dark},${(ease(i / 20) * max).toFixed(3)}) ${(from + (to - from) * i / 20).toFixed(0)}px`);
   return `linear-gradient(to ${dir},${s.join(',')})`;
 }
-// the photo as the ground: a blurred copy fills the card, the sharp one fades out where the file ends
-export function scene(f, p, { dim = 1, sat = 1.06, blur = 0, tint = null, tintK = .8, grey = 0, under = .62 } = {}) {
-  const g = f.zemin && (tint || blur) ? f.zemin : null, src = g || f.dosya;   // blurred ground = the photo WITHOUT the man (kesim/zemin.py): no halo
-  if (tint && !g) blur = Math.max(blur, 26);
-  const fade = [], end = p.t + p.h, L = p.l, R = p.l + p.w;
-  if (end < 1350) fade.push(`linear-gradient(to bottom,#000 ${p.h - 170}px,transparent ${p.h - 6}px)`);
-  if (L > 0) fade.push('linear-gradient(to right,transparent 0,#000 160px)'); if (R < 1080) fade.push('linear-gradient(to left,transparent 0,#000 160px)');
-  if (p.t > 0) fade.push('linear-gradient(to bottom,transparent 0,#000 120px)');
-  const mask = fade.length ? `-webkit-mask-image:${fade.join(',')};-webkit-mask-composite:source-in;` : '';
-  return `<div class="full"><img src="${url(src)}" style="left:-10%;top:-10%;width:120%;height:120%;object-fit:cover;filter:blur(46px) brightness(${under * dim}) saturate(1.2) grayscale(${grey})">
-  ${img(src, p, `filter:brightness(${dim}) saturate(${sat}) grayscale(${grey})${blur ? ` blur(${blur}px)` : ''};${mask}`)}</div>
-  ${tint ? `<div class="full" style="background:${tint};mix-blend-mode:color;opacity:${tintK}"></div><div class="full" style="background:radial-gradient(120% 80% at 50% 30%,${tint}66,transparent 70%);mix-blend-mode:screen"></div>` : ''}`;
-}
+// the cut-out man, on the same place as his photo
 export const man = (f, p, st = '') => {
   const end = p.t + p.h, m = end < 1350 ? `-webkit-mask-image:linear-gradient(to bottom,#000 ${p.h - 170}px,transparent ${p.h - 6}px);` : '';
   return img(f.kesik, p, st + m);
