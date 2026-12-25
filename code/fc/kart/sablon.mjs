@@ -75,8 +75,6 @@ export const T = {
   sade: s => { const f = s.man; return photo(f, solo(f)) + shade + stack([lines(s.lines, { max: 124 }), info(s)], { bottom: 66, gap: 24 }) + logo(); },
   yer: s => { const f = s.man, k = Math.max(1080 / f.w, 1350 / f.h), p = { k, l: (1080 - f.w * k) / 2, t: 0, w: f.w * k, h: f.h * k };
     return photo(f, p) + shade + stack([`<div style="margin-bottom:4px">${ic(s.crest, 190)}</div>`, lines(s.lines, { max: 124 }), info(s)], { bottom: 66, gap: 24 }) + logo(); },
-  mac: s => { const f = s.man, side = (x, win) => `<div style="flex:none;width:200px;display:flex;justify-content:center">${ic(x.crest, 176)}</div>`, n = (v, win) => big(v, 270, win ? C.lav : '#fff', 'width:190px;text-align:center');
-    return photo(f, solo(f)) + shade + stack([flex(`${side(s.home)}${n(s.home.n, s.home.n > s.away.n)}<div style="flex:1;text-align:center" class="num"><span style="font-size:120px;line-height:.76;color:#ffffff99">–</span></div>${n(s.away.n, s.away.n > s.home.n)}${side(s.away)}`), s.lines ? lines(s.lines, { max: 66 }) : '', info(s)], { gap: 30, bottom: 66, align: 'center' }) + logo(); },
   foto: s => { const f = s.man; return photo(f, place(f, { cx: s.cx || 540, top: s.top ?? 300, face: s.face || 240 })) + logo() + stack(['']); },
 };
 export const card = s => { if (!T[s.t]) throw new Error('no template: ' + s.t); return M.page(T[s.t](s)); };
