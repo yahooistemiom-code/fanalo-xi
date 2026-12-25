@@ -29,11 +29,13 @@ export const man = (f, p, st = '') => {
 export const crest = (src, { cx, cy, w }) => `<img data-arma="1" src="${url(src)}" style="left:${cx - w / 2}px;top:${cy}px;width:${w}px;transform:translateY(-50%)">`;
 // circle behind the main man; the head of the person inside comes out over the ring
 export function circle(f, { cx, cy, r, face = .62, up = .30, bg = null, ring = 9 }) {
-  const D = 2 * r, p = place(f, { cx: r, top: -up * r, face: face * r }), out = `clip-path:inset(${-r}px 0 ${r}px 0)`;
+  // the man must fill the ring down to its bottom: move closer (at most 1.5 times) until his photo reaches it; the drawn card is measured once more (data-yuv)
+  const D = 2 * r, ht = f.kafa_ust ?? f.yuz[1] - f.yuz[3] * .35, hx = f.kafa_x ?? f.yuz[0] + f.yuz[2] / 2, az = Math.max((2 + up) * r * 1.01 / (f.h - ht), bg ? 0 : Math.max(r / hx, r / (f.w - hx))), k0 = face * r / f.yuz[2], p = place(f, { cx: r, top: -up * r, face: f.yuz[2] * Math.max(k0, Math.min(az, k0 * 1.5)) });
+  if (az > k0 * 1.5) warn.push('YUVARLAK BOS x' + (az / k0).toFixed(2));
   const inner = bg ? `<div class="full" style="background:${bg}"></div>` : `<img src="${url(f.dosya)}" style="left:${p.l}px;top:${p.t}px;width:${p.w}px;">`;
-  return `<div style="position:absolute;left:${cx - r}px;top:${cy - r}px;width:${D}px;height:${D}px">
+  return `<div data-yuv="${f.kesik && bg ? 1 : ''}" style="position:absolute;left:${cx - r}px;top:${cy - r}px;width:${D}px;height:${D}px">
    <div class="full" style="border-radius:50%;overflow:hidden;background:#15131f">${inner}${f.kesik ? img(f.kesik, p) : ''}</div>
-   <div class="full" style="border-radius:50%;box-shadow:inset 0 0 0 ${ring}px #fff"></div>
+   <div class="full halka" data-kalin="${ring}" style="border-radius:50%;box-shadow:inset 0 0 0 ${ring}px #fff"></div>
    ${f.kesik ? `<div style="position:absolute;left:0;top:${-r}px;width:${D}px;height:${2 * r}px;overflow:hidden;-webkit-mask-image:linear-gradient(to bottom,#000 ${2 * r - 60}px,transparent ${2 * r - 6}px)"><div style="position:absolute;left:0;top:${r}px;width:${D}px;height:${D}px">${img(f.kesik, p)}</div></div>` : ''}</div>`;
 }
 // a block of lines, each fitted to `width` (all the same size, or each its own size with each:true)
@@ -53,7 +55,7 @@ export const quote = (ls, name, topic, { bottom = 64 } = {}) => {
   return stack([`<div class="chip"><i></i><b>“ ”</b><i></i></div>`, `<div class="qt">${lines(ls, { max: cap, lh: 1.06, track: -.013 })}</div>`, `<div class="who"><b>${esc(name)}</b>${topic ? `<span>${esc(topic)}</span>` : ''}</div>`], { align: 'center', gap: 0, bottom });
 };
 // first number = how bright the ground behind words may stay (0..1), second = how far above the words the shade starts
-export const autoShade = (max = .17, from = 230) => `<div class="full" data-shade="${max},${from}"></div>`;
+export const autoShade = (max = .14, from = 240) => `<div class="full" data-shade="${max},${from}"></div>`;
 // real, sharp photo as the ground; it must cover the card, so the place is corrected when an edge would show
 export function cover(f, o) { const W0 = o.W || 1080; if (f.w * o.face / f.yuz[2] < W0) o = { ...o, face: W0 / f.w * f.yuz[2] }; const p = place(f, o), fix = []; if (p.t > 0) { fix.push('t'); p.t = 0; } if (p.l > 0) { fix.push('l'); p.l = 0; } const W = o.W || 1080; if (p.l + p.w < W) { fix.push('r'); p.l = W - p.w; } if (p.w < W) fix.push('SMALL'); p.fix = fix.join(''); return p; }
 // the real, sharp photo as the ground. Nothing is blurred. A gap above it is filled with its own stands, mirrored; below it the card is simply dark.
@@ -63,7 +65,7 @@ export const photo = (f, p, { dim = 1, sat = 1.08, con = 1.04, tint = null, tint
   return `<div class="full" data-end="${Math.round(end)}" data-chin="${Math.round(chin)}">${p.t > 0 ? img(f.zemin || f.dosya, { ...p, t: p.t - p.h + 1 }, fl + `height:${p.h.toFixed(1)}px;transform:scaleY(-1);`) : ''}${img(f.dosya, p, fl)}</div>${tint ? `<div class="full" style="background:${tint};mix-blend-mode:color;opacity:${tintK}"></div>` : ''}`; };
 // giant number that runs behind the man and goes on as a thin line over him, so no digit is ever lost
 export const through = (txt, middle, o) => words([txt], o) + middle + words([txt], { ...o, cls: 'line' });
-export const logo = (dark = false) => process.env.LOGOSUZ ? '' : `<img class="logo" src="${url(dark ? 'fanalo-siyah.png' : 'fanalo-beyaz.png')}">`;
+export const logo = (dark = false) => process.env.LOGOSUZ ? '' : `<img class="logo" data-koyu="${url('fanalo-siyah.png')}" src="${url(dark ? 'fanalo-siyah.png' : 'fanalo-beyaz.png')}">`;
 export const top = `<div class="full" style="background:linear-gradient(to bottom,rgba(${C.dark},.45),rgba(${C.dark},0) 250px)"></div>`;
 export const over = g => `<div class="full" style="background:${g}"></div>`;
 export const grain = `<div class="full" style="opacity:.09;mix-blend-mode:overlay;background-image:url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22300%22 height=%22300%22><filter id=%22n%22><feTurbulence type=%22fractalNoise%22 baseFrequency=%22.9%22 numOctaves=%222%22/><feColorMatrix type=%22saturate%22 values=%220%22/></filter><rect width=%22300%22 height=%22300%22 filter=%22url(%23n)%22/></svg>')"></div>`;
@@ -84,7 +86,7 @@ export const page = body => `<!doctype html><meta charset="utf-8"><title>CALISMA
 .fit.line{-webkit-text-fill-color:transparent;-webkit-text-stroke:7px currentColor;paint-order:stroke}
 .small{position:absolute;font-weight:600;letter-spacing:.005em;white-space:nowrap}.small b{color:#fff;font-weight:800}.small i{display:inline-block;width:2px;height:.8em;background:#ffffff66;margin:0 .55em -.06em}
 .logo{left:60px;top:58px;width:84px}</style><body>${body}<script>
-const YUK=()=>document.fonts.ready.then(()=>{for(const e of document.querySelectorAll('[data-arma]')){const r=e.getBoundingClientRect(),H=r.width*1.02;if(r.height>H){const c=r.left+r.width/2,w=r.width*H/r.height;e.style.width=w+'px';e.style.left=(c-w/2)+'px'}}
+let logoYeni=null;const YUK=()=>document.fonts.ready.then(async()=>{for(const e of document.querySelectorAll('[data-arma]')){const r=e.getBoundingClientRect(),H=r.width*1.02;if(r.height>H){const c=r.left+r.width/2,w=r.width*H/r.height;e.style.width=w+'px';e.style.left=(c-w/2)+'px'}}
  for(const e of document.querySelectorAll('.fit')){const W=+e.dataset.w,X=+e.dataset.max,N=+e.dataset.min,S=[...e.querySelectorAll('.l span')];
  const w=S.map(s=>{e.style.fontSize='100px';s.parentNode.style.fontSize='';return s.getBoundingClientRect().width});
  if(e.dataset.each)S.forEach((s,i)=>s.parentNode.style.fontSize=Math.max(N,Math.min(X,W/w[i]*100))+'px');else e.style.fontSize=Math.max(N,Math.min(X,W/Math.max(...w)*100))+'px';
@@ -97,10 +99,14 @@ const YUK=()=>document.fonts.ready.then(()=>{for(const e of document.querySelect
   let dim=1;for(const g of document.querySelectorAll('[data-end] img')){const s=g.style;if(s.transform)continue;dim=+(s.filter.match(/brightness.([0-9.]+)/)||[0,1])[1];x.drawImage(g,parseFloat(s.left)/10,parseFloat(s.top)/10,parseFloat(s.width)/10,parseFloat(s.width)/10*g.naturalHeight/g.naturalWidth)}
   for(const e of document.querySelectorAll('[data-arma]')){const r=e.getBoundingClientRect(),w=Math.round(r.width/10),h=Math.round(r.height/10),X=Math.round(r.left/10),Y=Math.max(0,Math.round(r.top/10)),b=x.getImageData(X,Y,w,h).data,k=document.createElement('canvas');k.width=w;k.height=h;const z=k.getContext('2d');z.drawImage(e,0,0,w,h);const a=z.getImageData(0,0,w,h).data;let n=0,far=0;
    for(let i=0;i<a.length;i+=4){if(a[i+3]<200)continue;n++;if(Math.hypot(a[i]-b[i]*dim,a[i+1]-b[i+1]*dim,a[i+2]-b[i+2]*dim)>90)far++}if(far/n<.5)document.title+=' | ARMA SILIK '+(far/n).toFixed(2)}
+  {const e=document.querySelector('.logo');if(e){const q=x.getImageData(5,5,11,10).data,o=[];for(let i=0;i<q.length;i+=4)o.push((.2126*q[i]+.7152*q[i+1]+.0722*q[i+2])/255*dim);o.sort((p,r)=>p-r);if(o[o.length>>1]>.74){e.src=e.dataset.koyu;logoYeni=e.decode().catch(()=>0)}}} // white logo on a white sky: the black one
+  for(const e of document.querySelectorAll('[data-yuv]')){const R=e.getBoundingClientRect(),r=R.width/2,h=e.querySelector('.halka'),o=[];for(let a=0;a<360;a+=10){const X=Math.round((R.left+r+Math.cos(a/57.3)*(r+22))/10),Y=Math.round((R.top+r+Math.sin(a/57.3)*(r+22))/10);if(X<0||Y<0||X>107||Y>134)continue;const p=x.getImageData(X,Y,1,1).data;o.push((.2126*p[0]+.7152*p[1]+.0722*p[2])/255*dim)}o.sort((p,r)=>p-r);
+   if(o[o.length>>1]>.74)h.style.boxShadow='inset 0 0 0 '+h.dataset.kalin+'px rgb(${C.dark})'; // a white ring is lost on a white ground
+   const g=e.dataset.yuv&&e.querySelector('.full img');if(g){const z=document.createElement('canvas');z.width=z.height=100;const c2=z.getContext('2d'),s=100/R.width;c2.drawImage(g,parseFloat(g.style.left)*s,parseFloat(g.style.top)*s,parseFloat(g.style.width)*s,parseFloat(g.style.width)*s*g.naturalHeight/g.naturalWidth);let bos=0;for(const a of [60,75,90,105,120])if(c2.getImageData(Math.round(50+Math.cos(a/57.3)*44),Math.round(50+Math.sin(a/57.3)*44),1,1).data[3]<128)bos++;if(bos)document.title+=' | YUVARLAK BOS '+bos}}
   const v=[],y0=Math.max(0,Math.floor(y/10)-1),q=x.getImageData(6,y0,96,135-y0).data;for(let i=0;i<q.length;i+=4)v.push((.2126*q[i]+.7152*q[i+1]+.0722*q[i+2])/255*dim);v.sort((p,r)=>p-r);
-  const L=v[Math.floor(v.length*.92)],red=[...st.querySelectorAll('.fit b,.fit,.num')].some(e=>{const c=getComputedStyle(e).color;return c==='rgb(255, 75, 75)'}),T0=red?Math.min(t0,.14):t0,L2=v[Math.floor(v.length*.975)],need=(l,t)=>l<=t?0:(l-t)/(l-.045),A=Math.max(.62,Math.min(.86,need(L,T0)),Math.min(.76,need(L2,.22))),f=y-a,t=y+24,g=[];for(let i=0;i<=24;i++){const k=i/24,e=k*k*(3-2*k);g.push('rgba(${C.dark},'+(e*A).toFixed(3)+') '+(f+(t-f)*k).toFixed(0)+'px')}g.push('rgba(${C.dark},'+Math.min(.92,A+.08).toFixed(3)+') 1350px');
+  const L=v[Math.floor(v.length*.92)],red=[...st.querySelectorAll('.fit b,.fit,.num')].some(e=>{const c=getComputedStyle(e).color;return c==='rgb(255, 75, 75)'}),T0=red?Math.min(t0,.14):t0,L2=v[Math.floor(v.length*.975)],need=(l,t)=>l<=t?0:(l-t)/(l-.045),A=Math.max(.70,Math.min(.90,need(L,T0)),Math.min(.81,need(L2,.19))),f=y-a,t=y+24,g=[];for(let i=0;i<=24;i++){const k=i/24,e=k*k*(3-2*k);g.push('rgba(${C.dark},'+(e*A).toFixed(3)+') '+(f+(t-f)*k).toFixed(0)+'px')}g.push('rgba(${C.dark},'+Math.min(.92,A+.08).toFixed(3)+') 1350px');
   const bg=['linear-gradient(to bottom,'+g.join(',')+')'];if(E<1350){const h=[];for(let i=0;i<=16;i++){const k=i/16;h.push('rgba(${C.dark},'+(k*k*(3-2*k)).toFixed(3)+') '+(E-250+248*k).toFixed(0)+'px')}bg.push('linear-gradient(to bottom,'+h.join(',')+')')}
   d.style.background=bg.join(',');d.dataset.sonuc=A.toFixed(2)+' L'+L.toFixed(2)+' E'+E}
  {const k=[...st.children].map(c=>{const r=document.createRange();r.selectNodeContents(c);return r.getBoundingClientRect()}),w=k.length?Math.max(...k.map(r=>r.right))-Math.min(...k.map(r=>r.left)):0,b=[];const N=Math.max(0,...[...document.querySelectorAll('[data-chin]')].map(e=>+e.dataset.chin));if(y<830)b.push('YUKSEK '+Math.round(y));if(y<N+24)b.push('YAZI YUZDE cene '+N+' yazi '+Math.round(y));for(const s of document.querySelectorAll('.fit .l span'))if(parseFloat(getComputedStyle(s).fontSize)<38)b.push('KUCUK YAZI '+s.textContent.slice(0,20));if(E<y&&k.length&&st.innerText.trim())b.push('BOS foto '+Math.round(E)+' yazi '+Math.round(y));if(w&&st.innerText.trim()&&w<620)b.push('DAR '+Math.round(w));if(b.length)document.title=(document.title+' '+b.join(' | ')).trim()}
 
- document.title=document.title.replace('CALISMADI','').trim();document.body.dataset.ready=1}).catch(e=>{document.title='HATA '+e.message;document.body.dataset.ready=1});document.readyState==='complete'?YUK():addEventListener('load',YUK)</script>`;
+ await logoYeni;document.title=document.title.replace('CALISMADI','').trim();document.body.dataset.ready=1}).catch(e=>{document.title='HATA '+e.message;document.body.dataset.ready=1});document.readyState==='complete'?YUK():addEventListener('load',YUK)</script>`;

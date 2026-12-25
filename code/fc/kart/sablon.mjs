@@ -45,7 +45,7 @@ export const T = {
     if (s.two) g = duo(f, s.two, { dim: f.isik || 1, ring: s.body ? BODY : {} });
     else if (s.crest) { const p = stand(f, { cx: 385, top: 135, face: 238 }); g = photo(f, p, { dim: .85, tint: s.tint }) + crest(s.crest, { cx: 760, cy: 345, w: 410 }) + man(f, p); }
     else g = photo(f, solo(f, { face: 235 }), { dim: f.isik || 1 });
-    return g + autoShade(.16, 250) + quote(s.lines, s.by[0], s.by[1]) + logo(); },
+    return g + autoShade(.13, 265) + quote(s.lines, s.by[0], s.by[1]) + logo(); },
   // ---- news
   haber: s => duo(s.man, s.two, { dim: s.man.isik || 1 }) + shade + stack([lines(s.lines, { max: 112 }), info(s)], { bottom: 66, gap: 24 }) + logo(),
   arma: s => { const f = s.man, p = stand(f, { cx: 385, top: 165, face: 245 });
