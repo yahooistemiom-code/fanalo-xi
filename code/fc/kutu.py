@@ -168,7 +168,7 @@ def renk(slug):
         im = cv2.imread(f'{KOK}/kart/arma/{slug}.png', -1); _RENK[slug] = None
         if im is not None and im.ndim == 3 and im.shape[2] == 4:
             P = im[im[..., 3] > 200][:, :3]; H = cv2.cvtColor(P[None], cv2.COLOR_BGR2HSV)[0].astype(int); ok = (H[:, 1] > 90) & (H[:, 2] > 60)
-            if ok.mean() > .08: h = np.bincount(H[ok, 0], weights=H[ok, 1] * H[ok, 2] / 255., minlength=180); h = np.convolve(np.r_[h[-4:], h, h[:4]], np.ones(9), 'valid'); q = np.uint8([[[int(h.argmax()), 225, 132]]]); b, g, r = map(int, cv2.cvtColor(q, cv2.COLOR_HSV2BGR)[0, 0]); _RENK[slug] = '#%02x%02x%02x' % (r, g, b)
+            if ok.mean() > .08 and len(P) > 1: h = np.bincount(H[ok, 0], weights=H[ok, 1] * H[ok, 2] / 255., minlength=180); h = np.convolve(np.r_[h[-4:], h, h[:4]], np.ones(9), 'valid'); q = np.uint8([[[int(h.argmax()), 225, 132]]]); b, g, r = map(int, cv2.cvtColor(q, cv2.COLOR_HSV2BGR)[0, 0]); _RENK[slug] = '#%02x%02x%02x' % (r, g, b); near = np.abs((H[:, 0] - int(h.argmax()) + 90) % 180 - 90) < 12; _RENK[slug] = '#1c1c2c' if (near & ok).mean() > .72 else _RENK[slug]   # a crest of one colour would drown in its own colour (Liverpool): the photo goes grey-blue instead
     return _RENK[slug]
 def ciz(isler, klasor):
     """[(name, spec)] -> {name: warnings}; html by node, picture by one Chrome"""
