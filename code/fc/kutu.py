@@ -92,13 +92,17 @@ def olc(b, i, kim, yasak, yer):
         if not F: return None, 'yuz yok'
         if m['text'] or m['seam'][0] > .62: return None, 'ustunde yazi'
         if k > 1.8: return None, 'kucuk'                       # an old scan may be a little softer than a photo of today
-        x0, y0, x1, y1 = min(f['x'] for f in F), min(f['y'] for f in F), max(f['x'] + f['w'] for f in F), max(f['y'] + f['h'] for f in F); s = 1080 / k   # s = how much width the card shows
-        if x1 - x0 > s: c = max(((sum(1 for f in F if q <= f['x'] and f['x'] + f['w'] <= q + s), -q) for q in [f['x'] - 4 for f in F])); q = -c[1]; F = [f for f in F if q <= f['x'] and f['x'] + f['w'] <= q + s]; x0, y0, x1, y1 = min(f['x'] for f in F), min(f['y'] for f in F), max(f['x'] + f['w'] for f in F), max(f['y'] + f['h'] for f in F)
+        s, best = 1080 / k, None                               # s = how much width the card shows: slide the frame to where the most main faces are whole and none is cut by the edge
+        for q in np.linspace(0, max(0, W - s), 49):
+            ic = [f for f in F if q + .2 * f['w'] <= f['x'] and f['x'] + 1.2 * f['w'] <= q + s]; kes_ = [f for f in F if f not in ic and f['x'] + f['w'] > q and f['x'] < q + s]
+            if ic: g = np.average([f['x'] + f['w'] / 2 for f in ic], weights=[f['h'] for f in ic]); n = sum(f['h'] for f in ic) - 1.3 * sum(f['h'] for f in kes_) - .4 * max(f['h'] for f in ic) * abs(g - q - s / 2) / (s / 2); best = max(best or (-1e9,), (n, float(q), len(kes_)), key=lambda z: z[0])
+        if not best: return None, 'yuzler kenarda'
+        q, kesik_ = best[1], best[2]; F = [f for f in F if q <= f['x'] and f['x'] + f['w'] <= q + s]; y0, y1 = min(f['y'] for f in F), max(f['y'] + f['h'] for f in F); x0, x1 = min(f['x'] for f in F), max(f['x'] + f['w'] for f in F); orta = q + s / 2
         if y1 * k - (H * k - 1350) > 940: return None, 'yuzler yazinin altinda'
-        l, t = min(0, max(1080 - W * k, 540 - (x0 + x1) / 2 * k)), min(0, max(1350 - H * k, (350 if yer == 'tablo' else 470) - (y0 + y1) / 2 * k))   # same sum as yer in sablon.mjs
+        l, t = min(0, max(1080 - W * k, 540 - orta * k)), min(0, max(1350 - H * k, (350 if yer == 'tablo' else 470) - (y0 + y1) / 2 * k))   # same sum as yer in sablon.mjs
         if any(l + (f['x'] - .15 * f['w']) * k < 158 and l + (f['x'] + 1.15 * f['w']) * k > 48 and t + (f['y'] - .5 * f['h']) * k < 156 and t + (f['y'] + f['h']) * k > 46 for f in m['faces']): return None, 'logonun altinda kafa'
         if yer == 'tablo' and all(any(l + (f['x'] + f['w']) * k > a and l + f['x'] * k < a + 500 and t + (f['y'] + f['h']) * k > 590 for f in F) for a in (40, 540)): return None, 'tablonun altinda yuz'   # left and right both taken; the page itself picks the better side
-        return dict(im=im, d=d, yuzler=[[int(f[q]) for q in 'xywh'] for f in F], yuz=[int(x0), int(y0), int(x1 - x0), int(y1 - y0)], puan=60 + 6 * min(6, len(F)) + 10 * min(1, W / 2000), k=k, kim='yer'), ''
+        return dict(im=im, d=d, yuzler=[[int(f[q]) for q in 'xywh'] for f in F], yuz=[int(x0), int(y0), int(x1 - x0), int(y1 - y0)], orta=round(orta, 1), puan=60 + 6 * min(6, len(F)) + 10 * min(1, W / 2000) - 20 * kesik_, k=k, kim='yer'), ''
     if yer is None:                                            # a place, not a man: a wide clean picture
         if any(f['h'] > .16 * H for f in m['faces']) or m['text'] or m['seam'][0] > .62 or m['flat'] > .5: return None, 'yer fotosu degil'
         k = max(1080 / W, 1350 / H); return (None, 'kucuk') if k > BUYUT else (dict(im=im, d=d, yuz=None, puan=60 + 10 * min(1, W / 2000), k=k, kim='yer'), '')
@@ -174,7 +178,7 @@ def foto_yaz(a, klasor, kesik=None, tepe=None):
     p = f"{klasor}/foto-{a['d']}.jpg"; H, W = a['im'].shape[:2]
     if not os.path.exists(p): cv2.imwrite(p, a['im'], [1, 95])
     f = dict(dosya=p, w=W, h=H, yuz=[round(v, 1) for v in a['yuz']] if a['yuz'] else [W / 2 - 100, H * .3, 200, 260])
-    if a.get('yuzler'): f['yuzler'] = a['yuzler']
+    if a.get('yuzler'): f['yuzler'] = a['yuzler']; f['orta'] = a['orta']
     if kesik:
         f['kesik'] = kesik['kesik']; z = p[:-4] + '-zemin.jpg'
         if kesik.get('kafa'): f['kafa_ust'] = kesik['kafa'][1]; f['kafa_x'] = round(a['yuz'][0] + a['yuz'][2] / 2, 1)
