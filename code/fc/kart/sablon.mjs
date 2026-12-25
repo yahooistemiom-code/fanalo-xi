@@ -3,13 +3,13 @@
 // one photo + circle instead of two photos side by side, W green / L red, every name in a list has its crest, quotes look like the old quote card.
 // photo object: { dosya, kesik?, zemin?, w, h, yuz:[x,y,w,h], kafa_ust?, kafa_x? }   **words** = accent colour
 import * as M from './motor.mjs';
-const { photo, through, place, man, crest, circle, words, lines, by, stack, autoShade, logo, quote, C } = M;
+const { photo, through, place, man, crest, circle, words, lines, by, stack, autoShade, logo, quote, esc, C } = M;
 const file = p => `file://${encodeURI(p)}`;
 const ic = (p, h) => `<img src="${file(p)}" style="position:static;height:${h}px;max-width:${h * 1.15}px;object-fit:contain;flex:none">`;
-const big = (n, s, col = '#fff', st = '') => `<div class="num" style="font-size:${s}px;line-height:.76;letter-spacing:-.025em;color:${col};${st}">${n}</div>`;
+const big = (n, s, col = '#fff', st = '') => `<div class="num" style="font-size:${s}px;line-height:.76;letter-spacing:-.025em;color:${col};${st}">${esc(n)}</div>`;
 const flex = (h, st = '') => `<div style="display:flex;align-items:center;width:952px;${st}">${h}</div>`;
 const gapper = '<div style="flex:1"></div>';
-const cap = (t, s = 32, st = '') => `<div class="head" style="font-size:${s}px;line-height:1;text-transform:uppercase;letter-spacing:-.005em;white-space:nowrap;${st}">${t}</div>`;
+const cap = (t, s = 32, st = '') => `<div class="head" style="font-size:${s}px;line-height:1;text-transform:uppercase;letter-spacing:-.005em;white-space:nowrap;${st}">${esc(t)}</div>`;
 const cell = (n, t, { size, col = '#fff', w, lab = 34 }) => `<div style="flex:none;width:${w}px;text-align:center">${big(n, size, col)}${cap(t, lab, 'margin-top:20px')}</div>`;
 const info = (s, size = 34) => s.by ? by(s.by[0], s.by[1], { size }) : '';
 // where the camera stands: the photo must reach the very bottom of the card, so the shirt is behind the words.
@@ -65,12 +65,12 @@ export const T = {
   uc: s => { const f = s.man, W = s.cells.length === 2 ? [476, 476] : [340, 290, 322];
     return photo(f, solo(f)) + shade + stack([`<div style="display:flex;align-items:flex-end;justify-content:center;width:100%">${s.cells.map(([n, t], i) => cell(n, t, { size: i ? 205 : String(n).length > 2 ? 230 : 275, col: i ? '#fff' : C.lav, w: W[i] })).join('<div style="flex:none;width:2px;height:200px;background:#ffffff66"></div>')}</div>`, info(s)], { align: 'center', gap: 34, bottom: 66 }) + logo(); },
   form: s => { const f = s.man, n = s.run.length, w = Math.min(146, (952 - (n - 1) * 14) / n), col = { W: C.green, L: C.red, D: '#8D8C9C' };
-    return photo(f, solo(f), { dim: f.isik || 1 }) + shade + stack([lines(s.lines, { max: 78 }), `<div style="display:flex;gap:14px;width:952px;justify-content:space-between">${s.run.map(x => `<div class="head" style="width:${w}px;height:${w}px;border-radius:18px;background:${col[x]};display:flex;align-items:center;justify-content:center;font-size:${w * .66}px;line-height:1;color:#fff">${x}</div>`).join('')}</div>`, info(s)], { gap: 28, bottom: 66 }) + logo(); },
+    return photo(f, solo(f), { dim: f.isik || 1 }) + shade + stack([lines(s.lines, { max: 78 }), `<div style="display:flex;gap:14px;width:952px;justify-content:space-between">${s.run.map(x => `<div class="head" style="width:${w}px;height:${w}px;border-radius:18px;background:${col[x]};display:flex;align-items:center;justify-content:center;font-size:${w * .66}px;line-height:1;color:#fff">${esc(x)}</div>`).join('')}</div>`, info(s)], { gap: 28, bottom: 66 }) + logo(); },
   // ---- before / after: today big, the old picture in the circle, no year on it
   ikiAn: s => duo(s.man, s.two, { ring: s.body ? BODY : {} }) + shade + stack([lines([s.big], { max: 330, font: 'num', lh: .78, color: C.lav }), lines(s.lines, { max: 96 }), info(s)], { gap: 24, bottom: 60 }) + logo(),
   // ---- lists: row = [name, value, crest]; the marked row is lavender (red when bad)
   liste: s => { const f = s.man, m = s.mark ?? 0;
-    return photo(f, solo(f, { top: 95, face: 200 })) + autoShade(.14, 210) + stack([lines(s.lines, { max: 74 }), `<div style="width:952px">${s.rows.map(([n, v, c], i) => { const k = i === m; return `<div class="head" style="display:flex;align-items:center;height:${k ? 80 : 62}px;font-size:${k ? 56 : 42}px;text-transform:uppercase;letter-spacing:-.015em;color:${k ? (s.bad ? C.red : C.lav) : '#fff'};${i ? 'border-top:2px solid #ffffff26' : ''}"><span style="width:92px;display:flex;justify-content:center;margin-right:22px">${ic(c, k ? 66 : 48)}</span><span>${n}</span><span class="num" style="margin-left:auto;font-size:1.14em">${v}</span></div>`; }).join('')}</div>`], { gap: 14, bottom: 46 }) + logo(); },
+    return photo(f, solo(f, { top: 95, face: 200 })) + autoShade(.14, 210) + stack([lines(s.lines, { max: 74 }), `<div style="width:952px">${s.rows.map(([n, v, c], i) => { const k = i === m; return `<div class="head" style="display:flex;align-items:center;height:${k ? 80 : 62}px;font-size:${k ? 56 : 42}px;text-transform:uppercase;letter-spacing:-.015em;color:${k ? (s.bad ? C.red : C.lav) : '#fff'};${i ? 'border-top:2px solid #ffffff26' : ''}"><span style="width:92px;display:flex;justify-content:center;margin-right:22px">${ic(c, k ? 66 : 48)}</span><span>${esc(n)}</span><span class="num" style="margin-left:auto;font-size:1.14em">${esc(v)}</span></div>`; }).join('')}</div>`], { gap: 14, bottom: 46 }) + logo(); },
   // ---- plain news: one big photo and the headline (fallback) / a place when nobody is named / a result
   sade: s => { const f = s.man; return photo(f, solo(f)) + shade + stack([lines(s.lines, { max: 124 }), info(s)], { bottom: 66, gap: 24 }) + logo(); },
   yer: s => { const f = s.man, k = Math.max(1080 / f.w, 1350 / f.h), p = { k, l: (1080 - f.w * k) / 2, t: 0, w: f.w * k, h: f.h * k };

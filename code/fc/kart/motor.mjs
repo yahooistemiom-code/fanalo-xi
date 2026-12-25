@@ -6,7 +6,7 @@ const DIR = path.dirname(fileURLToPath(import.meta.url)), url = p => pathToFileU
 export const C = { lav: '#B3A1F2', dark: '9,10,20', red: '#FF4B4B', green: '#2ED47A', white: '#fff', grey: '#DEDDE8' };
 // layout warnings found while building; page() writes them into <title>, kapi.sh prints them
 export const warn = [];
-const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+export const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 // **words** in a line become the accent colour
 const rich = (s, col = 'var(--acc)') => esc(s).replace(/\*\*(.+?)\*\*/g, `<b style="color:${col}">$1</b>`);
 
