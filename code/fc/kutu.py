@@ -201,6 +201,7 @@ def calis(J, klasor):
             if not a: neden[n] = neden.get(n, 0) + 1; continue
             if any(fark(a['d'], b['d']) <= 8 for b in iyi): neden['ayni foto'] = neden.get('ayni foto', 0) + 1; continue
             a['p'] = p; iyi.append(a)
+        iyi.sort(key=lambda a: -a['p'].get('on', 0))                # stable: the wished-for kind first, then by quality
         A.append(iyi); say(f'kisi {i}: {len(iyi)} uygun', json.dumps(neden, ensure_ascii=False))
     if not A or not A[0]: return dict(ok=False, neden='uygun foto yok', elenen=neden)
     if J.get('bakis') and J.get('donus'):                      # which photo: kit, mood, watermark, season. One picture per person
