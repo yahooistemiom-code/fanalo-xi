@@ -1,0 +1,47 @@
+# Test runs of the Fanalo FC card box. Branch fc-kutu-deney only. The pictures leave this machine encrypted, each run on its own new branch.
+name: fc-kutu-deney
+on: { push: { branches: [fc-kutu-deney] } }
+permissions: { contents: write }
+jobs:
+  liste:
+    runs-on: ubuntu-24.04
+    outputs: { n: "${{ steps.a.outputs.n }}" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: code/fc/test }
+      - id: a
+        run: echo "n=$(ls code/fc/test/*.json | xargs -n1 basename | sed 's/.json//' | jq -Rsc 'split("\n")[:-1]')" >> $GITHUB_OUTPUT
+  kutu:
+    needs: liste
+    strategy: { fail-fast: false, max-parallel: 8, matrix: { is: "${{ fromJson(needs.liste.outputs.n) }}" } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env: { FC_MODEL: /home/runner/fc/model, PY: /home/runner/fc/ortam/bin/python }
+    steps:
+      - run: (cat /opt/google/chrome/chrome /opt/google/chrome/*.pak /opt/google/chrome/*.dat /opt/google/chrome/*.so > /dev/null 2>&1 &)
+        working-directory: /
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: code/fc }
+      - id: c
+        uses: actions/cache@v4
+        with: { path: /home/runner/fc, key: "fc-kutu-1-${{ hashFiles('code/fc/requirements.txt', 'code/fc/modeller.json') }}" }
+      - if: steps.c.outputs.cache-hit != 'true'
+        run: |
+          python3 -m venv /home/runner/fc/ortam && $PY -m pip install -q --disable-pip-version-check --require-hashes --only-binary :all: -r code/fc/requirements.txt
+          git sparse-checkout set --no-cone '/code/fc/' '/*/A/' && $PY code/fc/model_al.py .
+      - run: $PY code/fc/kutu.py code/fc/test/${{ matrix.is }}.json /tmp/o | tee /tmp/gunluk.txt
+      - if: always()
+        run: |
+          mkdir -p /tmp/o; cp /tmp/gunluk.txt /tmp/o/; cd /tmp/o && tar czf /tmp/a.tgz $(ls | grep -E '^kart.*(jpg|html)$|sonuc.json|isler.json|gunluk.txt') && openssl rand -hex 32 > /tmp/k && openssl enc -aes-256-cbc -pbkdf2 -pass file:/tmp/k -in /tmp/a.tgz -out /tmp/${{ matrix.is }}.bin && openssl pkeyutl -encrypt -pubin -inkey $GITHUB_WORKSPACE/code/fc/test/acik.pem -in /tmp/k -out /tmp/${{ matrix.is }}.key
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "s-${{ matrix.is }}", path: "/tmp/${{ matrix.is }}.*", retention-days: 1 }
+  topla:
+    needs: kutu
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: s, merge-multiple: true }
+      - run: |
+          cd s && git init -q -b fc-sonuc-${{ github.run_number }} && git -c user.name=fc -c user.email=fc@users.noreply.github.com add -A && git -c user.name=fc -c user.email=fc@users.noreply.github.com commit -qm sonuc && git push -q https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} fc-sonuc-${{ github.run_number }}
