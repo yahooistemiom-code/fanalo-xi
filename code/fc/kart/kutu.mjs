@@ -7,11 +7,11 @@ const duzArma = n => { const p = `${DIR}${n}.png`; return String(n).includes('/'
 const konu = n => { const p = `${import.meta.dirname}/konu/${n}.jpg`; if (n == null) return n; const q = String(n).includes('/') ? n : p; if (!fs.existsSync(q)) throw new Error('KONU FOTOSU YOK ' + n); return q; };   // never silently without the ring: that is how the police photo got lost (Doku, 25 Dec night)
 export const hazirla = s => ({ ...s, konu: konu(s.konu), crest: s.carpi ? duzArma(s.crest) : arma(s.crest), crestDuz: s.an && s.crest ? duzArma(s.crest) : undefined, from: arma(s.from), to: arma(s.to), lose: s.lose && { ...s.lose, crest: arma(s.lose.crest) }, kim: s.kim?.map(k => ({ ...k, crest: arma(k.crest) })), rows: s.rows?.map(([a, b, c]) => [a, b, arma(c)]), tablo: s.tablo && { ...s.tablo, rows: s.tablo.rows.map(([n, a, c, m, p]) => [n, a, duzArma(c), m, p]) } });
 // ---- old look: crests in their own colours, as Derin approved them. Only crests that are black or navy become white on the dark box
-const KOYU = ['juventus', 'tottenham-hotspur', 'swansea-city', 'derby-county'], RENK = JSON.parse(fs.readFileSync(import.meta.dirname + '/renk.json')), kucukArma = n => KOYU.includes(n) ? arma(n) : duzArma(n);
+const KOYU = ['juventus', 'tottenham-hotspur', 'swansea-city', 'derby-county'], RENK = JSON.parse(fs.readFileSync(import.meta.dirname + '/renk.json')), KULUP = JSON.parse(fs.readFileSync(import.meta.dirname + '/kulup.json')), kucukArma = n => KOYU.includes(n) ? arma(n) : duzArma(n);
 const amblem = n => { if (n == null || String(n).includes('/')) return n ?? undefined; const p = `${import.meta.dirname}/amblem/${n}.png`; return fs.existsSync(p) ? p : undefined; };
 export function klasikHazirla(s) {
   const c = s.crest, o = { ...s, amblem: amblem(s.amblem), konu: konu(s.konu), olay: konu(s.olay), lose: s.lose && { ...s.lose, ...(s.lose.crest ? { crest: kucukArma(s.lose.crest) } : {}) }, maclar: s.maclar?.map(([a, ...r]) => [kucukArma(a), ...r]) };
-  if (s.t === 'cift' && c) { if (!RENK[c]) throw new Error('RENK YOK ' + c); return { ...o, crest: arma(c), renk: RENK[c] }; }   // the club's photo: its crest on its own colour
+  if (s.t === 'cift' && c) { if (!KULUP[c] && !RENK[c]) throw new Error('RENK YOK ' + c); return { ...o, crest: KULUP[c] ? duzArma(c) : arma(c), renk: RENK[c], kulup: KULUP[c] }; }   // the club's photo: its crest on its own colour
   if (c && ['arma', 'soz'].includes(s.t)) { delete o.crest; o.arma = s.beyaz === 1 && s.t === 'arma' || KOYU.includes(c) ? arma(c) : duzArma(c); }
   if (s.t === 'liste') o.rows = s.rows.map(([a, b, k]) => [a, b, kucukArma(k)]); if (s.t === 'tablo') o.rows = s.rows.map(([n, a, k, ...v]) => [n, a, kucukArma(k), ...v]); return o;
 }
