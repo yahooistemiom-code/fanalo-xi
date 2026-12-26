@@ -32,7 +32,7 @@ def eski_kulup(slug):
     return b
 SURE, YES, GAP, OTHER, LOW = .50, .42, .05, .50, .30           # face likeness: arsiv/arastirma/foto-yuz (61,621 wrong pairs, none over SURE)
 DAIRE = 230                                                    # radius of the circle on the 1080 card (41-44 % of its width, YARICAP in yer.mjs)
-NET_IYI = 1.25                                                 # the big man: while a photo this sharp is there, a softer one is not even offered. What passes in the small ring is not good enough for the whole card (Maresca, 26 Dec)
+NET_IYI = 1.1                                                 # the big man: while a photo this sharp is there, a softer one is not even offered. What passes in the small ring is not good enough for the whole card (Maresca, 26 Dec: refused at 1.17, liked at 0.76)
 NETLIK = 1.8                                                   # real pixels: no photo on any card is softer than this (Chris Wood, 26 Dec). Every photo Derin approved needs less than 1.6
 KENAR = (60, 40)                                               # with words, without: a lone man's middle (head and body) at most this many px from the middle of the card, or another photo is taken. The 13 photos Derin approved: 42 and 14
 BUYUT = 1.62                                                   # a photo is enlarged at most this much on the 1080 card
