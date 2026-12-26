@@ -239,7 +239,7 @@ def olc_klasik(im, m, f, yuz, d, y, yuzu, isik, kim_ne):
         return dict(im=im, d=d, yuz=yuz, puan=100 + yuzu - 30 * max(0, k * yuz[2] / 195 - 1) - 22 * max(0, say_(k) - 1) - 16 * min(1, f['yaw']) + 8 * min(1, f.get('sharp', 0) / .6) - abs(fx - cx) * .08 + dict(yes=14, maybe=0).get(kim_ne, -8), k=k, t=t, kim=kim_ne, isik=isik), ''
     k, t, end = dur_klasik(W, H, yuz, y); kafa = k * yuz[2]; need = say_(k); l = y['cx'] - hx * k; ustu = t - ht * k
     if k > BUYUT: return None, 'kucuk'
-    if need > 2.4: return None, 'buyutulmus kucuk foto'
+    if need > (1.8 if y['bos'] else 2.4): return None, 'buyutulmus kucuk foto'      # a card without words is only its photo: soft is seen at once (Chris Wood, 26 Dec). Every photo Derin approved needs less than 1.6
     if y['bos'] and kafa > KAFA: return None, 'kafa buyuk'
     if end < y['low'] - (6 if y['bos'] else 45): return None, 'altta foto kalmiyor'
     if not y['bos'] and kafa > 1.62 * y['face']: return None, 'kafa buyuk'
@@ -247,7 +247,7 @@ def olc_klasik(im, m, f, yuz, d, y, yuzu, isik, kim_ne):
     ust = cv2.cvtColor(cv2.resize(im[:max(8, int(yuz[1] + yuz[3]))], (64, 48), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY); beyaz = float((ust > 222).mean())
     if beyaz > .34: return None, 'bembeyaz arka'
     ce = t + (yuz[1] + yuz[3] * 1.45 - ht) * k + yuz[3] * k
-    p = yuzu - 60 * max(0, beyaz - .12) + 100 - 30 * max(0, kafa / y['face'] - 1) - 22 * max(0, need - 1) - 16 * min(1, f['yaw']) + 8 * min(1, f.get('sharp', 0) / .6) + dict(yes=14, maybe=0).get(kim_ne, -8)
+    p = yuzu - 60 * max(0, beyaz - .12) + 100 - 30 * max(0, kafa / y['face'] - 1) - (40 if y['bos'] else 22) * max(0, need - 1) - 16 * min(1, f['yaw']) + 8 * min(1, f.get('sharp', 0) / .6) + dict(yes=14, maybe=0).get(kim_ne, -8)
     if not y['bos']: p -= min(14, max(0, ce - 860) * .05) + 22 * el_payi(im, yuz, k, l, ustu)
     return dict(im=im, d=d, yuz=yuz, puan=p, k=k, t=t, kim=kim_ne, isik=isik), ''
 
