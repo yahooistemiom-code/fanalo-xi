@@ -288,7 +288,8 @@ class Kes:
         i = L[min(P.shape[0] - 1, max(0, int((yy + h / 2 - y0) * k / 4))), min(P.shape[1] - 1, max(0, int((hx - x0) * k / 4)))]
         if not i: return None
         kol = (L == i).sum(0); orta = (kol * np.arange(len(kol))).sum() / max(1, kol.sum()) * 4 + max(0., l)      # his middle on the card
-        d = max(-95., min(95., -.62 * (orta - y['cx']))); d = min(d, -l) if d > 0 else max(d, 1080 - W * k - l) if d < 0 else 0      # never past the edge of the photo, never bigger for it
+        f = y['cx'] - orta; d = .62 * f + (.6 * (abs(f) - 150) * (1 if f > 0 else -1) if abs(f) > 150 else 0); d = max(-150., min(210., d));      # a man who leans far out goes further (Bruno Fernandes bent forward: "hala biraz daha sagda", 26 Dec); to the left less, our logo stands there
+        d = min(d, -l) if d > 0 else max(d, 1080 - W * k - l) if d < 0 else 0      # never past the edge of the photo, never bigger for it
         return round(y['cx'] + d, 1) if abs(d) >= 14 else None
     def logoda(s, a, yer):
         """share of our logo's place (card x 50-154, y 48-153) that lies on his body. yer = left, top, width of the photo on the card"""
