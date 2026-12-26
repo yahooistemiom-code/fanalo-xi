@@ -1,0 +1,12 @@
+{
+  "_": "where the main man stands on the 1080 x 1350 card: [middle of the face, top of the hair, width of the face, how far the head may be lowered (0 = fixed)]. Read by sablon.mjs AND kutu.py",
+  "solo": [540, 112, 200, 190],
+  "duo": [392, 118, 215, 170],
+  "soz": [540, 112, 215, 190],
+  "arma": [362, 128, 215, 190],
+  "kiyas": [540, 325, 225, 0],
+  "kelimeArka": [540, 285, 200, 0],
+  "kelime": [540, 100, 190, 160],
+  "rekor": [550, 110, 215, 190],
+  "liste": [540, 95, 195, 190]
+}

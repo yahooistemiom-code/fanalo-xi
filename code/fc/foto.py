@@ -25,17 +25,29 @@ def find_faces(im, side=1600, vec=True):
     for f in F if F is not None else []:
         e1, e2, no = f[4:6], f[6:8], f[8:10]; mid = (e1 + e2) / 2; d = np.linalg.norm(e2 - e1); ax = (e2 - e1) / (d + 1e-6)
         yaw = abs(float(np.dot(no - mid, ax))) / max(d / 2, f[3] * .12)
-        r = dict(x=float(f[0] / s), y=float(f[1] / s), w=float(f[2] / s), h=float(f[3] / s), score=float(f[14]), yaw=round(min(yaw, 2), 2))
+        r = dict(x=float(f[0] / s), y=float(f[1] / s), w=float(f[2] / s), h=float(f[3] / s), score=float(f[14]), yaw=round(min(yaw, 2), 2), goz=[[float(v / s) for v in e1], [float(v / s) for v in e2]])
         if vec and f[3] >= 28: v = _rec.feature(_rec.alignCrop(a, f)).flatten().astype('f4'); r['vec'] = v / np.linalg.norm(v)
         o.append(r)
     return sorted(o, key=lambda r: -r['h'])
+
+_goz = None
+def gozler(im, f):
+    """(more closed eye, more open eye), 0 = shut, 1 = open. Model: open-closed-eye-0001, Intel Open Model Zoo, 46 KB, Apache 2.0. None: model not here"""
+    global _goz
+    p = M + 'open-closed-eye.onnx'
+    if not os.path.exists(p) or 'goz' not in f: return None
+    if _goz is None: import onnxruntime as ort; _goz = ort.InferenceSession(p, providers=['CPUExecutionProvider'])
+    a, b = f['goz']; r = max(.32 * float(np.hypot(a[0] - b[0], a[1] - b[1])), .13 * f['h']); o = []
+    for e in (a, b):
+        c = cv2.resize(cv2.getRectSubPix(im, (max(4, int(2 * r)),) * 2, tuple(e)), (32, 32), interpolation=cv2.INTER_AREA); o.append(float(np.ravel(_goz.run(None, {_goz.get_inputs()[0].name: ((c.astype('f4') - 127) / 255).transpose(2, 0, 1)[None]})[0])[1]))
+    return min(o), max(o)
 
 def head_of(f):   # hair above the face box: median 0.24 of its height, 75% 0.29, 95% 0.38; sides 0.15 of its width (517 portraits, head_test.py)
     return dict(x0=f['x'] - .15 * f['w'], x1=f['x'] + 1.15 * f['w'], y0=f['y'] - .29 * f['h'], y1=f['y'] + f['h'])
 
 def main_face(m):   # the named man when the face check found him, else the biggest SHARP face that is well inside the photo (a blurred fan is not the subject)
     def v(f):
-        cut = max(0, -f['x']) + max(0, f['x'] + f['w'] - m['w']) + max(0, -f['y']); return f['h'] * f['score'] ** 2 * min(1, f.get('sharp', 0) / .3) * (1 - min(.9, 3 * cut / f['w']))
+        cut = max(0, -f['x']) + max(0, f['x'] + f['w'] - m['w']) + max(0, -f['y']); return f['h'] * f['score'] ** 4 * min(1, f.get('sharp', 0) / .3) * (1 - min(.9, 3 * cut / f['w']))
     return max(range(len(m['faces'])), key=lambda i: v(m['faces'][i])) if m['faces'] else None
 
 def crop(im, x0, y0, x1, y1):
@@ -105,7 +117,7 @@ def measure(x, vec=True):
     for f in F[:6]:
         p = crop(g, f['x'], f['y'], f['x'] + f['w'], f['y'] + f['h'])
         if min(p.shape) < 20: f['sharp'] = 0; f['real'] = 0; continue
-        f['real'] = true_scale(p); q = cv2.resize(p, (112, 144), interpolation=cv2.INTER_AREA if p.shape[0] > 144 else cv2.INTER_CUBIC); f['sharp'] = round(lap(q) / (q.std() ** 2 + 60), 3); f['light'] = round(float(p.mean()), 0)
+        f['real'] = true_scale(p); q = cv2.resize(p, (112, 144), interpolation=cv2.INTER_AREA if p.shape[0] > 144 else cv2.INTER_CUBIC); f['sharp'] = round(lap(q) / (q.std() ** 2 + 60), 3); f['light'] = round(float(p.mean()), 0); f['parlak'] = round(float(np.percentile(p, 92)), 0); a, b = float(p[:, :p.shape[1] // 2].mean()), float(p[:, p.shape[1] // 2:].mean()); f['denge'] = round(min(a, b) / max(a, b, 1), 2)
     m['main'] = main_face(m); m['text'] = texts(im, F[m['main']] if m['main'] is not None else None)
     return m
 

@@ -9,11 +9,17 @@ import numpy as np, cv2
 KOK = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, KOK)
 MODEL = os.environ.setdefault('FC_MODEL', KOK + '/model'); T0 = time.time(); UA = {'User-Agent': 'FanaloMatchDesk/1.0', 'Accept': 'image/jpeg,image/png,image/webp,*/*'}
 SURE, YES, GAP, OTHER, LOW = .50, .42, .05, .50, .30           # face likeness: arsiv/arastirma/foto-yuz (61,621 wrong pairs, none over SURE)
-DAIRE = 212                                                    # radius of the circle on the 1080 card
+DAIRE = 230                                                    # radius of the circle on the 1080 card (41-44 % of its width, YARICAP in yer.mjs)
 BUYUT = 1.62                                                   # a photo is enlarged at most this much on the 1080 card
 KESIK_MAN = {'kiyas', 'duello', 'haber', 'arma', 'kelimeArka', 'rekor', 'ikiAn'}   # templates where something stands behind him
 TAM = {'kiyas', 'arma', 'kelimeArka', 'rekor'}                 # ... and the photo behind him is darker or tinted: the whole body is cut
-YER = {'kiyas': (540, 325, 232, 0), 'duello': (385, 125, 238, 190), 'haber': (385, 125, 238, 190), 'ikiAn': (385, 125, 238, 190), 'arma': (385, 165, 245, 235), 'kelimeArka': (540, 285, 200, 0), 'rekor': (550, 110, 225, 235), 'liste': (540, 95, 200, 235)}
+YER = {k: tuple(v) for k, v in json.load(open(next(p for p in (KOK + '/kart/yer.json', KOK + '/../kart/yer.json') if os.path.exists(p)))).items() if k != '_'}   # one table for the page and this filter
+YER.update({k: YER['duo'] for k in ('duello', 'haber', 'ikiAn')}); GRI = '#1c1c2c'
+def yer_sec(s):
+    """where the main man of this card stands"""
+    if s.get('an'): return 'tablo' if s.get('tablo') else 'an'
+    if s['t'] == 'yer': return None
+    return YER['duo'] if s.get('two') is not None else YER['arma'] if s.get('crest') else YER.get(s['t'], YER['solo'])
 S = dict(model='birefnet-lite-1024.onnx', ikinci='modnet.onnx', genis_sac_payi=1.3, kapi=dict(gecer_en_cok=.005, ret_en_az=.06, kutu_kat=[.85, 1.17], orta_ret=.03, tek_kutu_ret=.025, top_en_cok=.08), kesimsiz_kafa_ustu=dict(pay=.05))
 sure, gunluk = {}, []
 def say(*a): gunluk.append(' '.join(map(str, a))); print('%5.1f' % (time.time() - T0), *a, flush=True)
@@ -37,7 +43,14 @@ def hepsini_indir(U):
     ex.shutdown(wait=False, cancel_futures=True); return [al(f) for f in F]
 def dhash(im):
     g = cv2.resize(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY), (9, 8), interpolation=cv2.INTER_AREA).astype(int); return '%016x' % int(''.join('1' if x else '0' for x in (g[:, 1:] > g[:, :-1]).flatten()), 2)
-fark = lambda a, b: bin(int(a, 16) ^ int(b, 16)).count('1')
+_f = lambda a, b: bin(int(a, 16) ^ int(b, 16)).count('1')
+def iz(im, yuz):
+    """256 bits around the face: finds the same photo in another crop or size (10,604 pairs, 25 Dec: every pair up to 53 was the same shot, first different one 62)"""
+    x, y, w, h = yuz; s, t = 3.2 * w, 3. * h; g = cv2.GaussianBlur(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY), (0, 0), max(.5, s / 37)); a = cv2.warpAffine(g, np.float32([[17 / s, 0, -(x + w / 2 - s / 2) * 17 / s], [0, 16 / t, -(y - .9 * h) * 16 / t]]), (17, 16), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE).astype(int)
+    return '%064x' % int(''.join('1' if v else '0' for v in (a[:, 1:] > a[:, :-1]).flatten()), 2)
+def ayni_foto(a, b, n=6):
+    """a, b: 16 hex (whole picture) or 80 hex (whole picture + face)"""
+    return _f(a[:16], b[:16]) <= n or len(a) == 80 == len(b) and _f(a[16:], b[16:]) <= 52
 
 # ---- who is it
 def coz(s): v = np.frombuffer(base64.b64decode(s), 'i1').astype('f4'); return v / np.linalg.norm(v)
@@ -74,10 +87,25 @@ class Kimlik:
 def dur(w, h, yuz, cx, top, face, drop, mx=1.75, tepe=None):
     hx, ht, fw = yuz[0] + yuz[2] / 2, tepe if tepe is not None else yuz[1] - yuz[3] * .35, yuz[2]; k = max(face / fw, cx / hx, (1080 - cx) / max(1, w - hx)); son = max(k, face * mx / fw)
     while True:
-        hi = max(min(drop, ht * k), 46) if drop else top; lo = min(top, hi) if drop else top; t = min(hi, max(lo, 1352 - (h - ht) * k))
+        hi = max(min(drop, ht * k), 58) if drop else top; lo = min(top, hi) if drop else top; t = min(hi, max(lo, 1352 - (h - ht) * k))
         if (h - ht) * k + t >= 1352 or k * 1.01 > son: return k, t, (h - ht) * k + t
         k *= 1.01
-def olc(b, i, kim, yasak, yer):
+def el_payi(im, yuz, k, l, t):
+    """share of the words' ground (card y 900-1290) that has the colour of his own face: hands and arms the headline would cover"""
+    H, W = im.shape[:2]; x, y, w, h = map(int, yuz); f = cv2.cvtColor(im[max(0, y + int(.45 * h)):y + int(.8 * h), max(0, x + int(.2 * w)):x + int(.8 * w)], cv2.COLOR_BGR2YCrCb).reshape(-1, 3)
+    c = cv2.resize(im[int(min(H - 2, max(0, (900 - t) / k))):int(max(2, min(H, (1290 - t) / k))), int(max(0, (64 - l) / k)):int(min(W, (1016 - l) / k))], (120, 50)) if len(f) else None
+    if c is None: return 0.
+    m, s = np.median(f, 0), np.maximum(f.std(0), (18, 4, 4)); z = cv2.cvtColor(c, cv2.COLOR_BGR2YCrCb).reshape(-1, 3); ok = (np.abs(z[:, 0] - m[0]) < 2.4 * s[0]) & (np.abs(z[:, 1:] - m[1:]) < 1.8 * s[1:]).all(1); return float(cv2.morphologyEx(ok.reshape(50, 120).astype('u1'), cv2.MORPH_OPEN, np.ones((4, 4), 'u1')).mean())
+def isik_sira(A, daire=False):
+    """a face much darker than the same man's other photos stands in the shade (compared only with himself, never with a fixed number: skin is not light). The small face in the ring must be brighter than the big one: a phone shows it 60 px wide (Pochettino, 25 Dec night)"""
+    alt = .80 if daire else .64; L = [a['isik'] for a in A if a.get('isik')]
+    if len(L) < 4: return A
+    m = float(np.median(L)); o = []
+    for a in A:
+        r = (a.get('isik') or m) / m; a['puan'] -= (90 if daire else 60) * max(0, (1. if daire else .9) - r)
+        if r >= alt: o.append(a)
+    return o
+def olc(b, i, kim, yasak, yer, govde=False):
     """one downloaded photo -> measured candidate or the reason it fell"""
     import foto
     im = foto.open_image(b)
@@ -85,10 +113,11 @@ def olc(b, i, kim, yasak, yer):
     if min(im.shape[:2]) < 420: return None, 'kucuk'
     if max(im.shape[:2]) > 2600: k = 2600 / max(im.shape[:2]); im = cv2.resize(im, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
     H, W = im.shape[:2]; d = dhash(im)
-    if any(fark(d, y) <= 6 for y in yasak): return None, 'daha once kullanildi'
     m = foto.measure(im)
+    if m['faces']: f = m['faces'][m['main']]; d += iz(im, [f[q] for q in 'xywh'])
+    if any(ayni_foto(d, y) for y in yasak): return None, 'daha once kullanildi'
     if yer in ('an', 'tablo'):                                            # a moment, not one man (the cup being lifted): the main faces together, above the words
-        F = [f for f in m['faces'] if f['h'] >= .5 * max(g['h'] for g in m['faces'])] if m['faces'] else []; k = max(1080 / W, 1350 / H)
+        G = [f for i, f in enumerate(m['faces']) if i == m['main'] or f['score'] > .75]; F = [f for f in G if f['h'] >= .5 * max(g['h'] for g in G) and (yer == 'an' or f is m['faces'][m['main']] or f.get('sharp', 1) > .1)]; k = max(1080 / W, 1350 / H)
         if not F: return None, 'yuz yok'
         if m['text'] or m['seam'][0] > .62: return None, 'ustunde yazi'
         if k > 1.8: return None, 'kucuk'                       # an old scan may be a little softer than a photo of today
@@ -96,40 +125,54 @@ def olc(b, i, kim, yasak, yer):
         for q in np.linspace(0, max(0, W - s), 49):
             ic = [f for f in F if q + .2 * f['w'] <= f['x'] and f['x'] + 1.2 * f['w'] <= q + s]; kes_ = [f for f in F if f not in ic and f['x'] + f['w'] > q and f['x'] < q + s]
             if ic: g = np.average([f['x'] + f['w'] / 2 for f in ic], weights=[f['h'] for f in ic]); n = sum(f['h'] for f in ic) - 1.3 * sum(f['h'] for f in kes_) - .4 * max(f['h'] for f in ic) * abs(g - q - s / 2) / (s / 2); best = max(best or (-1e9,), (n, float(q), len(kes_)), key=lambda z: z[0])
+        if not best and yer == 'tablo': g = max(F, key=lambda f: f['h']); best = (0, float(min(max(0, W - s), max(0, g['x'] + g['w'] / 2 - s / 2))), 0)   # the page itself looks for the frame and the free place (tabloKur)
         if not best: return None, 'yuzler kenarda'
         q, kesik_ = best[1], best[2]; F = [f for f in F if q <= f['x'] and f['x'] + f['w'] <= q + s]; y0, y1 = min(f['y'] for f in F), max(f['y'] + f['h'] for f in F); x0, x1 = min(f['x'] for f in F), max(f['x'] + f['w'] for f in F); orta = q + s / 2
+        if yer == 'tablo': F = [max(F, key=lambda f: f['h'])] if max(f['h'] for f in F) > 1.35 * min(f['h'] for f in F) else F; y0, y1, x0, x1 = min(f['y'] for f in F), max(f['y'] + f['h'] for f in F), min(f['x'] for f in F), max(f['x'] + f['w'] for f in F)
         if y1 * k - (H * k - 1350) > 940: return None, 'yuzler yazinin altinda'
         l, t = min(0, max(1080 - W * k, 540 - orta * k)), min(0, max(1350 - H * k, (350 if yer == 'tablo' else 470) - (y0 + y1) / 2 * k))   # same sum as yer in sablon.mjs
-        if any(l + (f['x'] - .15 * f['w']) * k < 158 and l + (f['x'] + 1.15 * f['w']) * k > 48 and t + (f['y'] - .5 * f['h']) * k < 156 and t + (f['y'] + f['h']) * k > 46 for f in m['faces']): return None, 'logonun altinda kafa'
-        if yer == 'tablo' and all(any(l + (f['x'] + f['w']) * k > a and l + f['x'] * k < a + 500 and t + (f['y'] + f['h']) * k > 590 for f in F) for a in (40, 540)): return None, 'tablonun altinda yuz'   # left and right both taken; the page itself picks the better side
-        return dict(im=im, d=d, yuzler=[[int(f[q]) for q in 'xywh'] for f in F], yuz=[int(x0), int(y0), int(x1 - x0), int(y1 - y0)], orta=round(orta, 1), puan=60 + 6 * min(6, len(F)) + 10 * min(1, W / 2000) - 20 * kesik_, k=k, kim='yer'), ''
+        if yer != 'tablo' and any(l + (f['x'] - .15 * f['w']) * k < 158 and l + (f['x'] + 1.15 * f['w']) * k > 48 and t + (f['y'] - .5 * f['h']) * k < 156 and t + (f['y'] + f['h']) * k > 46 for f in G): return None, 'logonun altinda kafa'
+        return dict(im=im, d=d, yuzler=[[int(f[q]) for q in 'xywh'] for f in F], hepsi=[[int(f[q]) for q in 'xywh'] for f in G if f['h'] * k > 34 and (f in F or f.get('sharp', 1) > .1)], yuz=[int(x0), int(y0), int(x1 - x0), int(y1 - y0)], orta=round(orta, 1), puan=60 + 6 * min(6, len(F)) + 10 * min(1, W / 2000) - 20 * kesik_, k=k, kim='yer'), ''
     if yer is None:                                            # a place, not a man: a wide clean picture
         if any(f['h'] > .16 * H for f in m['faces']) or m['text'] or m['seam'][0] > .62 or m['flat'] > .5: return None, 'yer fotosu degil'
         k = max(1080 / W, 1350 / H); return (None, 'kucuk') if k > BUYUT else (dict(im=im, d=d, yuz=None, puan=60 + 10 * min(1, W / 2000), k=k, kim='yer'), '')
     if not m['faces']: return None, 'yuz yok'
     kim_ne, j = kim.sor(m['faces'], i)
     if kim_ne == 'wrong': return None, 'baska kisi'
-    j = m['main'] if j is None else j; f = m['faces'][j]; yuz = [f['x'], f['y'], f['w'], f['h']]
+    j = m['main'] if j is None else j; f = m['faces'][j]; yuz = [f['x'], f['y'], f['w'], f['h']]; d = d[:16] + iz(im, yuz)
+    if any(ayni_foto(d, y) for y in yasak): return None, 'daha once kullanildi'
     if m['seam'][0] > .62: return None, 'kolaj'
     if m['flat'] > .55 and yer != 'daire': return None, 'duz zemin'   # in the circle he is cut out: what stood behind him is not seen
     if m['text']: return None, 'ustunde yazi'
     if f['y'] < .12 * f['h'] or f['x'] < -.04 * f['w'] or f['x'] + f['w'] > W + .04 * f['w']: return None, 'kafa kesik'
     if f.get('sharp', 1) < .10: return None, 'bulanik'
-    if yer == 'daire':                                         # same sum as circle() in motor.mjs: head width .62 r, the body must reach the bottom of the ring
-        k0 = .62 * DAIRE / yuz[2]; az = 2.33 * DAIRE / max(1, H - (yuz[1] - .35 * yuz[3])); k = max(k0, az); need = k / max(.3, f.get('real', 1) if f['h'] > 90 else m['real'])
-        if az > 1.5 * k0: return None, 'altta foto kalmiyor'
+    if f.get('parlak', 200) < 98: return None, 'yuzu karanlik'   # the bright parts of a face (92nd percentile, 0..255): 575 faces of 25 Dec, below 98 every one stood in the shade, whatever the skin
+    x0, y0, w0, h0 = [int(v) for v in yuz]; q = cv2.cvtColor(im[max(0, y0 + int(.15 * h0)):y0 + int(.85 * h0), max(0, x0 + int(.15 * w0)):x0 + int(.85 * w0)], cv2.COLOR_BGR2GRAY); orta = float(np.median(q)) if q.size else 0.; isik = (orta + f.get('parlak', 200)) / 2
+    if yer == 'daire' and orta < 40: return None, 'yuzu karanlik'
+    goz = foto.gozler(im, f) if f['h'] >= 70 and f['yaw'] < 1 else None   # (more closed eye, more open eye) 0..1
+    # closed eyes alone throw nothing out: a strong photo with a natural face may pass (Derin about Endrick, 25 Dec night). Ugly, blurred or comic faces are seen by the photo choice and the last look
+    yuzu = -10 * (goz is not None and goz[0] < .5 and f['yaw'] < .5) - 14 * max(0, .62 - f.get('denge', 1)) / .3   # one eye shut; half of the face in the dark
+    if yer == 'daire':                                         # same sum as yuvarlakIci() in yer.mjs: head width .72 r (.46 when his body is the news), the body must reach the bottom of the ring and its sides
+        F, son = (.46, 1.2) if govde else (.72, 1.33); k0 = F * DAIRE / yuz[2]; az = 2.12 * DAIRE / max(1, H - (yuz[1] - .30 * yuz[3])); k = max(k0, az); need = k / max(.3, f.get('real', 1) if f['h'] > 90 else m['real']); hx = yuz[0] + yuz[2] / 2
+        if az > son * k0: return None, 'altta foto kalmiyor'
+        if min(hx, W - hx) * k0 * son < .66 * DAIRE: return None, 'yanda foto kalmiyor'
         if k > BUYUT: return None, 'kucuk'
         if need > 2.4: return None, 'buyutulmus kucuk foto'
         if any(g is not f and g['h'] > .5 * f['h'] and abs(g['x'] + g['w'] / 2 - yuz[0] - yuz[2] / 2) * k < DAIRE and g['score'] > .75 for g in m['faces']): return None, 'ikinci yuz'
-        return dict(im=im, d=d, yuz=yuz, puan=100 - 22 * max(0, need - 1) - 16 * min(1, f['yaw']) + 8 * min(1, f.get('sharp', 0) / .6) + dict(yes=14, maybe=0).get(kim_ne, -8), k=k, t=0, kim=kim_ne), ''
-    cx, top, face, drop = yer; k, t, end = dur(W, H, yuz, cx, top, face, drop); need = k / max(.3, f.get('real', 1) if f['h'] > 90 else m['real'])
+        return dict(im=im, d=d, yuz=yuz, puan=100 - 22 * max(0, need - 1) - 16 * min(1, f['yaw']) + 8 * min(1, f.get('sharp', 0) / .6) + yuzu + dict(yes=14, maybe=0).get(kim_ne, -8), k=k, t=0, kim=kim_ne, isik=isik), ''
+    cx, top, face, drop = yer; iki = tuple(yer) == YER['duo']; k, t, end = dur(W, H, yuz, cx, top, face, drop, 1.25 if iki else 1.75)   # two faces: the big one may not fill the card (Haaland + Guardiola, 25 Dec)
+    if iki and k * yuz[2] > 1.27 * face: return None, 'cok yakin cekim'
+    need = k / max(.3, f.get('real', 1) if f['h'] > 90 else m['real'])
     if k > BUYUT: return None, 'kucuk'
     if need > 2.4: return None, 'buyutulmus kucuk foto'
     if end < 1000: return None, 'altta foto kalmiyor'
     L, R = -(yuz[0] + yuz[2] / 2) * k + cx, 0; o = [g for g in m['faces'] if g is not f and g['h'] > .55 * f['h'] and 0 < (g['x'] + g['w'] / 2) * k + L < 1080 and g['score'] > .75 and g.get('sharp', 0) > .1]
     if o: return None, 'ikinci yuz'
-    p = 100 - 45 * max(0, k * f['w'] / face - 1) - 22 * max(0, need - 1) - 16 * min(1, f['yaw']) + 8 * min(1, f.get('sharp', 0) / .6) - max(0, 1352 - end) * .06 + dict(yes=14, maybe=0).get(kim_ne, -8)
-    return dict(im=im, d=d, yuz=yuz, puan=p, k=k, t=t, kim=kim_ne), ''
+    ce = t + (yuz[1] + yuz[3] * 1.45 - (yuz[1] - .35 * yuz[3])) * k + yuz[3] * k                     # where the crest on his chest ends: it should stand above the words
+    ust = cv2.cvtColor(cv2.resize(im[:max(8, int(yuz[1] + yuz[3]))], (64, 48), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY); beyaz = float((ust > 222).mean())   # an empty white sky behind him looks like a cut-out on paper (Clement, 25 Dec)
+    if beyaz > .34: return None, 'bembeyaz arka'
+    p = yuzu - 60 * max(0, beyaz - .12) - min(14, max(0, ce - 900) * .05) - 22 * el_payi(im, yuz, k, -(yuz[0] + yuz[2] / 2) * k + cx, t - (yuz[1] - .35 * yuz[3]) * k) + 100 - 45 * max(0, k * f['w'] / face - 1) - 22 * max(0, need - 1) - 16 * min(1, f['yaw']) + 8 * min(1, f.get('sharp', 0) / .6) - max(0, 1352 - end) * .06 + dict(yes=14, maybe=0).get(kim_ne, -8)
+    return dict(im=im, d=d, yuz=yuz, puan=p, k=k, t=t, kim=kim_ne, isik=isik), ''
 
 # ---- one picture with numbered choices: one cheap look instead of fifteen
 def pafta(A, yol):
@@ -167,6 +210,13 @@ class Kes:
                     c, lab = cv2.connectedComponents((al > .5).astype('u1')); hx, hy = int(a['yuz'][0] + a['yuz'][2] / 2), int(a['yuz'][1] + a['yuz'][3] / 2); keep = cv2.dilate((lab == lab[hy, hx]).astype('u1'), np.ones((25, 25), 'u1')); al = al * keep if lab[hy, hx] else al
                 rgb[y0:y1, x0:x1] = near[..., :3]; p = f"{klasor}/kesik-{a['d']}-{int(tam)}.png"; cv2.imwrite(p, np.dstack([rgb, (al.clip(0, 1) * 255).astype('u1')]), [cv2.IMWRITE_PNG_COMPRESSION, 1]); out = dict(kesik=p, kafa=r.kafa)
         s.hafiza[key] = (out, r.neden); return s.hafiza[key]
+    def logoda(s, a, yer):
+        """share of our logo's place (card x 50-154, y 48-153) that lies on his body. yer = left, top, width of the photo on the card"""
+        from kesim import Kesici
+        if 'govde' not in a:
+            with Saat('kesim'): s.k = s.k or Kesici(MODEL, S); a['govde'] = s.k.alfa(cv2.cvtColor(a['im'], cv2.COLOR_BGR2RGB).astype('f4') / 255) > .5
+        H, W = a['govde'].shape; k = yer[2] / W; x0, x1, y0, y1 = [int(round(v)) for v in ((50 - yer[0]) / k, (154 - yer[0]) / k, (48 - yer[1]) / k, (153 - yer[1]) / k)]; p = a['govde'][max(0, y0):max(0, min(H, y1)), max(0, x0):max(0, min(W, x1))]
+        return float(p.sum()) / max(1, (x1 - x0) * (y1 - y0))
     def tepe(s, a):
         from kesim import Kesici
         if 'tepe' not in a:
@@ -178,7 +228,9 @@ def foto_yaz(a, klasor, kesik=None, tepe=None):
     p = f"{klasor}/foto-{a['d']}.jpg"; H, W = a['im'].shape[:2]
     if not os.path.exists(p): cv2.imwrite(p, a['im'], [1, 95])
     f = dict(dosya=p, w=W, h=H, yuz=[round(v, 1) for v in a['yuz']] if a['yuz'] else [W / 2 - 100, H * .3, 200, 260])
-    if a.get('yuzler'): f['yuzler'] = a['yuzler']; f['orta'] = a['orta']
+    if a.get('yuzler'): f['yuzler'] = a['yuzler']; f['orta'] = a['orta']; f['hepsi'] = a.get('hepsi') or a['yuzler']
+    if a.get('kafa'): f['kafa'] = a['kafa']
+    if a.get('insan') is not None: f['insan'] = p[:-4] + '-insan.png'; cv2.imwrite(f['insan'], a['insan'])
     if kesik:
         f['kesik'] = kesik['kesik']; z = p[:-4] + '-zemin.jpg'
         if kesik.get('kafa'): f['kafa_ust'] = kesik['kafa'][1]; f['kafa_x'] = round(a['yuz'][0] + a['yuz'][2] / 2, 1)
@@ -193,31 +245,56 @@ def renk(slug):
         im = cv2.imread(f'{KOK}/kart/arma/{slug}.png', -1); _RENK[slug] = None
         if im is not None and im.ndim == 3 and im.shape[2] == 4:
             P = im[im[..., 3] > 200][:, :3]; H = cv2.cvtColor(P[None], cv2.COLOR_BGR2HSV)[0].astype(int); ok = (H[:, 1] > 90) & (H[:, 2] > 60)
-            if ok.mean() > .08 and len(P) > 1: h = np.bincount(H[ok, 0], weights=H[ok, 1] * H[ok, 2] / 255., minlength=180); h = np.convolve(np.r_[h[-4:], h, h[:4]], np.ones(9), 'valid'); q = np.uint8([[[int(h.argmax()), 225, 132]]]); b, g, r = map(int, cv2.cvtColor(q, cv2.COLOR_HSV2BGR)[0, 0]); _RENK[slug] = '#%02x%02x%02x' % (r, g, b); near = np.abs((H[:, 0] - int(h.argmax()) + 90) % 180 - 90) < 12; _RENK[slug] = '#1c1c2c' if (near & ok).mean() > .72 else _RENK[slug]   # a crest of one colour would drown in its own colour (Liverpool): the photo goes grey-blue instead
+            if ok.mean() > .08 and len(P) > 1: h = np.bincount(H[ok, 0], weights=H[ok, 1] * H[ok, 2] / 255., minlength=180); h = np.convolve(np.r_[h[-4:], h, h[:4]], np.ones(9), 'valid'); q = np.uint8([[[int(h.argmax()), 225, 132]]]); b, g, r = map(int, cv2.cvtColor(q, cv2.COLOR_HSV2BGR)[0, 0]); _RENK[slug] = '#%02x%02x%02x' % (r, g, b); near = np.abs((H[:, 0] - int(h.argmax()) + 90) % 180 - 90) < 12; _RENK[slug] = GRI if (near & ok).mean() > .72 and not os.path.exists(f'{KOK}/kart/arma/{slug}-beyaz.png') else _RENK[slug]   # a crest of one colour would drown in its own colour: Liverpool stands there in white (kart/beyaz.py), others get grey-blue ground
     return _RENK[slug]
+def insanlar(kes, im, yuzler=()):
+    """everybody who matters in a photo with several people, whole bodies: the table may not stand on them. And how far each main head reaches to both sides, hair included"""
+    from kesim import Kesici
+    with Saat('kesim'): kes.k = kes.k or Kesici(MODEL, S); H, W = im.shape[:2]; m = (kes.k.alfa(cv2.cvtColor(im, cv2.COLOR_BGR2RGB).astype('f4') / 255) > .4).astype('u1') * 255; B = kes.k.insanlar(im)
+    kafa = []
+    for x, y, w, h in yuzler:
+        o, a, b = int(x + w / 2), int(x), int(x + w)
+        for r in range(max(0, int(y - .3 * h)), min(H - 1, int(y + .6 * h)), max(1, int(h / 20))):
+            if m[r, min(W - 1, o)]:
+                i = j = min(W - 1, o)
+                while i > max(0, x - .9 * w) and m[r, i - 1]: i -= 1
+                while j < min(W - 1, x + 1.9 * w) and m[r, j + 1]: j += 1
+                a, b = min(a, i), max(b, j)
+        kafa.append([a, b])
+    for x, y, w, h in B:
+        if h >= .45 * max(b[3] for b in B): cv2.rectangle(m, (int(x + .12 * w), int(y + .04 * h)), (int(x + .88 * w), int(y + h)), 255, -1)
+    return cv2.dilate(m, np.ones((9, 9), 'u1')), kafa
 def ciz(isler, klasor):
     """[(name, spec)] -> {name: warnings}; html by node, picture by one Chrome"""
     json.dump(dict(isler), open(klasor + '/isler.json', 'w'))
     with Saat('cizim'): r = subprocess.run(['node', KOK + '/kart/kutu.mjs', klasor + '/isler.json', klasor], capture_output=True, text=True, timeout=90)
     out = {}
     for l in r.stdout.splitlines():
-        if l.startswith('{'): j = json.loads(l); out[j['ad']] = j['uyari']
+        if l.startswith('{'): j = json.loads(l); out[j['ad']] = j['uyari']; olcu[j['ad']] = {k: j[k] for k in ('yuvarlak', 'arma', 'orta', 'tabloYer', 'yaziIzi', 'golge', 'anafoto') if j.get(k)}
     if not out: say('cizim hatasi', re.sub(r'\S*/\S*', '[yol]', r.stderr[-300:]))
     return out
 
+olcu = {}
+def cizdir(q, ad, klasor):
+    """draws the card; when only the place is the trouble, once more with the man on the other side or on a neutral ground"""
+    u = ciz([(ad, q)], klasor).get(ad, 'CIZILMEDI')
+    for sart, deg in (('YUVARLAK YERI YOK|ARMA YERI YOK|ARMA KAPALI|COK SOLDA', dict(yan='sol')), ('ARMA SILIK', dict(tint=GRI))):
+        if u and re.search(sart, u): ad2 = ad + list(deg)[0]; u2 = ciz([(ad2, {**q, **deg})], klasor).get(ad2, 'CIZILMEDI'); ad, u = (ad2, u2) if not u2 else (ad, u)
+    return ad, u
 def calis(J, klasor):
     import foto; kisi, neden, kim = J.get('kisi') or [], {}, None
     with Saat('kimlik'): kim = Kimlik(kisi)
     K = J['kart']; ilk = K[0]; A = []
     for i, L in enumerate(J['foto']):
         with Saat('indir'): B = hepsini_indir([p['u'] for p in L[:36]])
-        yer = 'tablo' if ilk.get('an') and ilk.get('tablo') else 'an' if ilk.get('an') else None if ilk['t'] == 'yer' else (385, 130, 238, 190) if ilk['t'] == 'soz' and (ilk.get('two') is not None or ilk.get('crest')) else YER.get(ilk['t'], (540, 120, 215, 235)); say(f'kisi {i}: {len(L)} adres, {sum(b is not None for b in B)} indi', json.dumps(inmeyen))
-        with Saat('olcum'): R = [olc(b, i, kim, J.get('yasak') or [], 'daire' if i else yer) if b else (None, 'inmedi') for b in B]
+        yer = yer_sec(ilk); say(f'kisi {i}: {len(L)} adres, {sum(b is not None for b in B)} indi', json.dumps(inmeyen))
+        with Saat('olcum'): R = [olc(b, i, kim, J.get('yasak') or [], 'daire' if i else yer, bool(ilk.get('body'))) if b else (None, 'inmedi') for b in B]
         iyi = []
         for (a, n), p in sorted(((r, p) for r, p in zip(R, L)), key=lambda x: -(x[0][0]['puan'] if x[0][0] else -999)):
             if not a: neden[n] = neden.get(n, 0) + 1; continue
-            if any(fark(a['d'], b['d']) <= 8 for b in iyi): neden['ayni foto'] = neden.get('ayni foto', 0) + 1; continue
+            if any(ayni_foto(a['d'], b['d'], 8) for b in iyi): neden['ayni foto'] = neden.get('ayni foto', 0) + 1; continue
             a['p'] = p; iyi.append(a)
+        n = len(iyi); iyi = sorted(isik_sira(iyi, i > 0), key=lambda a: -a['puan']); neden['yuzu karanlik'] = neden.get('yuzu karanlik', 0) + n - len(iyi)
         iyi.sort(key=lambda a: -a['p'].get('on', 0))                # stable: the wished-for kind first, then by quality
         A.append(iyi); say(f'kisi {i}: {len(iyi)} uygun', json.dumps(neden, ensure_ascii=False))
     if not A or not A[0]: return dict(ok=False, neden='uygun foto yok', elenen=neden)
@@ -234,28 +311,38 @@ def calis(J, klasor):
         if len(kart) >= J.get('adet', 1): break
         iki = s.get('two') is not None
         if iki and (len(A) < 2 or not A[1]): dene.append((s['t'], 'ikinci kisinin fotosu yok')); continue
-        for a in A[0][:3]:
+        for a in A[0][:5]:
             if len(kart) >= J.get('adet', 1) or time.time() - T0 > J.get('sure', 150): break
-            q = {**s}; a_ = s.get('crest') or (s.get('lose') or {}).get('crest'); q.setdefault('tint', renk(a_) if a_ and s['t'] != 'yer' else '#3a0a18' if s['t'] == 'kelimeArka' else None); tam = s['t'] in TAM or (s['t'] == 'soz' and bool(s.get('crest'))); kesik = None; tepe = None
+            q = {**s}; a_ = s.get('crest') or (s.get('lose') or {}).get('crest'); q.setdefault('tint', GRI if s.get('carpi') else renk(a_) if a_ and s['t'] != 'yer' else '#3a0a18' if s['t'] == 'kelimeArka' else None); tam = s['t'] in TAM or (s['t'] == 'soz' and bool(s.get('crest'))); kesik = None; tepe = None
             if s['t'] == 'yer': pass
-            elif s['t'] in KESIK_MAN or iki or tam:
+            elif s['t'] in KESIK_MAN or iki or tam or s.get('konu'):
                 kesik, n = kes(a, tam, klasor)
                 if not kesik: dene.append((s['t'], 'kesim ' + ' '.join(n))); continue
             else:
                 t = kes.tepe(a); tepe = t['kafa_ustu']
                 if t['kesik']: dene.append((s['t'], 'kafa ustten kesik')); continue
-            q['man'] = foto_yaz(a, klasor, kesik, tepe); ikinci = None
-            if iki:
-                for b in A[1][:3]:
-                    kb, n = kes(b, False, klasor)
-                    if kb: ikinci = b; q['two'] = foto_yaz(b, klasor, kb); break
-                    dene.append((s['t'], 'yuvarlak kesim ' + ' '.join(n)))
-                if not ikinci: break
+            if s.get('tablo') and a.get('insan') is None: a['insan'], a['kafa'] = insanlar(kes, a['im'], a['yuzler'])
+            q['man'] = foto_yaz(a, klasor, kesik, tepe)
             if not q.get('tint'): q.pop('tint', None)
-            ad = f'kart{len(dene)}-{len(kart)}-{si}'; u = ciz([(ad, q)], klasor).get(ad, 'CIZILMEDI')
-            if u: dene.append((s['t'], u[:160])); say(s['t'], 'kapi:', re.sub(r'[^\w .:,-]', '', u)[:80]); continue
+            if s.get('carpi') and os.path.exists(f'{KOK}/kart/arma/{a_}-beyaz.png') and (lambda c: c and int(c[1:3], 16) > 1.6 * max(int(c[3:5], 16), int(c[5:7], 16)))(renk(a_)): q['crest'] = a_ + '-beyaz'   # a red X on a red crest: the white crest
+            for ikinci in A[1][:4] if iki else [None]:
+                if iki:
+                    kb, n = kes(ikinci, False, klasor)
+                    if not kb: dene.append((s['t'], 'yuvarlak kesim ' + ' '.join(n))); continue
+                    q['two'] = foto_yaz(ikinci, klasor, kb)
+                ad, u = cizdir(q, f'kart{len(dene)}-{len(kart)}-{si}', klasor)
+                if 'TERS SAC' in u and not kesik and u.count('|') < 2:      # the space above him was filled with his own hair, mirrored: fill it with the empty ground instead
+                    kesik, n = kes(a, False, klasor)
+                    if kesik: q['man'] = foto_yaz(a, klasor, kesik, tepe); ad, u = cizdir(q, ad + 'z', klasor)
+                if not u and a['yuz'] and s['t'] != 'yer' and olcu.get(ad, {}).get('anafoto'):
+                    pay = kes.logoda(a, [float(v) for v in olcu[ad]['anafoto'].split(',')]); u = 'LOGO ADAMDA %.2f' % pay if pay > .015 else u   # no face, hand or arm under our logo
+                if not u: break
+                dene.append((s['t'], u[:160])); say(s['t'], 'kapi:', re.sub(r'[^\w .:,-]', '', u)[:80])
+                if not re.search('YUVARLAK (BOS|KAFA|KAFADA)|KUCUK YUVARLAK|kucuk foto', u): u = 'ana'; break   # the main man's photo is the trouble: next main photo
+            else: continue
+            if u: continue
             im = cv2.imread(f'{klasor}/{ad}.png'); im = cv2.resize(im, (1080, 1350), interpolation=cv2.INTER_AREA) if im.shape[1] != 1080 else im; y = f'{klasor}/{ad}.jpg'; cv2.imwrite(y, im, [1, 93]); say(s['t'], 'cizildi')
-            kart.append(dict(sira=si, t=s['t'], jpg=y, spec=s, foto=[dict(u=x['p']['u'], b=x['p'].get('b'), d=x['d'], kim=x['kim']) for x in (a, ikinci) if x]))
+            kart.append(dict(sira=si, t=s['t'], jpg=y, spec=s, olcu=olcu.get(ad), foto=[dict(u=x['p']['u'], b=x['p'].get('b'), d=x['d'], kim=x['kim']) for x in (a, ikinci) if x]))
     return dict(ok=bool(kart), neden='' if kart else 'hicbir kart kapidan gecmedi', kart=kart, dene=dene, elenen=neden)
 
 def main():
