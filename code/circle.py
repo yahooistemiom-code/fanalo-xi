@@ -15,8 +15,8 @@ BOX_TOP = 0.72 * H                     # top of the score box
 WORDS = r'reacts?|reacting|dejected|looks on|look on|disappoint\w*|frustrat\w*|despair\w*|after conceding|looks dejected|stands dejected|rues'
 NEAR = False                            # a quote card (owner, 24 Dec 2026: Vinicius in front, Bernardo Silva speaks from the circle): the main man may stand closer and larger
 DARK = (10, 10, 20)
-FC = False                              # Fanalo FC full-time card (Derin, 26 Dec 2026): ring 41-44 % of the card, lavender behind him, only hair and forehead come out, his body fills the ring
-FC_SIZES, LAV, OUT = (950, 920, 890), (179, 161, 242), 0.09
+FC = False                              # Fanalo FC full-time card (Derin, 26 Dec 2026): the real photo stands in the ring, never a coloured ground; the ring stands at the height of his head, 36-42 % of the card; only hair and forehead come out
+FC_SIZES, OUT = (900, 860, 820, 780), 0.09
 _sess = None
 
 def get(url, timeout=25):
@@ -129,27 +129,25 @@ def disc(d, ss=4):
     m = Image.new('L', (d * ss, d * ss), 0); ImageDraw.Draw(m).ellipse((0, 0, d * ss - 1, d * ss - 1), fill=255); return m.resize((d, d), Image.LANCZOS)
 
 def fc_stand(m, hx, top, hh, D, front, cx, cy):
-    """how he stands in the lavender ring: (scale, shift, how far his hair comes out) with his body all along the lower arc, or None. m: his own cut-out in photo pixels, front: the main man's cut-out on the card, who may not cover his face"""
+    """how he stands in the ring: (scale, shift, how far his hair comes out) with his photo filling the whole ring, or why not. m: his own cut-out in photo pixels, front: the main man's cut-out on the card, who may not cover his face"""
     h, w = m.shape; best = None
-    for sh in (0.55, 0.52, 0.58, 0.61, 0.49, 0.64, 0.68, 0.72):
+    for sh in (0.48, 0.45, 0.51, 0.42, 0.54, 0.57, 0.60):
         s = sh * D / hh
         if s > 2.65: continue
         for up, dx in [(u, x) for u in (OUT, 0.12, 0.06) for x in (0, 0.03, -0.03, 0.06, -0.06, 0.09, -0.09, 0.12, -0.12)]:
             hole = side = 0; hid = tot = 0
             for i in range(140):
                 a = i * 2.39996; u = np.sqrt((i + 0.5) / 140); x = int(cx + dx * D + 0.47 * sh * D * u * np.cos(a)); y = int(cy - (0.5 + up) * D + (0.5 + 0.5 * u * np.sin(a)) * sh * D); tot += 1; hid += 0 <= x < W and 0 <= y < H and front[y, x] > 110
-            for i in range(46):
-                g = 20 + 140 * i / 45; a = np.deg2rad(g)
-                for R in (0.497, 0.47):
-                    x = int(hx + (np.cos(a) * R - dx) * D / s); y = int(top + (0.5 + up + np.sin(a) * R) * D / s)
-                    if not (0 <= x < w and 0 <= y < h and m[y, x] > 127):
-                        if 35 <= g <= 145: hole += 1
-                        else: side += 1
+            for i in range(48):      # the photo reaches the ring all round, with a little to spare
+                a = np.deg2rad(i * 7.5); x = hx + (np.cos(a) * 0.505 - dx) * D / s; y = top + (0.5 + up + np.sin(a) * 0.505) * D / s
+                hole += not (0 <= x < w and 0 <= y < h)
+            for g in range(45, 136, 9):      # his own body, not an empty stand, in the middle of the lower arc
+                a = np.deg2rad(g); x = int(hx + (np.cos(a) * 0.45 - dx) * D / s); y = int(top + (0.5 + up + np.sin(a) * 0.45) * D / s); side += not (0 <= x < w and 0 <= y < h and m[y, x] > 127)
             if hid / tot > 0.02: hole += 1000
-            c = hole * 100 + side * 0.12 + abs(sh - 0.55) * 14 + abs(dx) * 8 + abs(up - OUT) * 12
+            c = hole * 100 + side * 0.25 + abs(sh - 0.48) * 14 + abs(dx) * 8 + abs(up - OUT) * 12
             if best is None or c < best[0]: best = (c, s, dx, hole, up)
     if best is None: return 'the photo is too small'
-    return ('the main man covers his face' if best[3] >= 1000 else 'his body does not fill the ring (%d)' % best[3]) if best[3] else (best[1], best[2], best[4])
+    return ('the main man covers his face' if best[3] >= 1000 else 'his photo does not fill the ring (%d)' % best[3]) if best[3] else (best[1], best[2], best[4])
 
 def place(M, D=D, side='', ylo=0.0, yhi=1.0, over=0.10, head=None):
     """circle centre: tucked a little behind the scorer (about 10%, never over 18% hidden), its middle never hidden, high up in a corner, clear of the mark and the score box"""
@@ -178,6 +176,7 @@ def place(M, D=D, side='', ylo=0.0, yhi=1.0, over=0.10, head=None):
                 if not 24 <= der <= 180: continue
             if f > (0.24 if head else 0.18): continue                                     # mostly in the open: never squeezed between heads
             cost = abs(f - over) * 6 + c * 40 + cy / H * 2.0 + min(cx, W - cx) / W * 1.6 + (0.3 if cx < W / 2 else 0)   # high up, out in a corner (right preferred), like the reference cards
+            if head: cost += max(0, cy - (ht + 0.55 * hh)) / H * 9      # beside his head, not beside his shoulder
             if best is None or cost < best[0]: best = (cost, cx, cy, float(f), float(c))
     return best
 
@@ -467,11 +466,11 @@ def layout(src, notes):
         # a team-mate cut in half at the left or right edge looks careless: such a frame costs points
         ms = np.asarray(Mz.resize((216, 270))) > 120; ga, gb = hp['a'] / W * 216, hp['b'] / W * 216
         cutoff = max(float(ms[20:190, :10].mean()) if ga > 14 else 0.0, float(ms[20:190, -10:].mean()) if gb < 202 else 0.0)
-        ideal = 920 if FC else min(DMAX, max(DMIN, 1.62 * hhr * H)); hc = tpr + hhr / 2
+        ideal = 880 if FC else min(DMAX, max(DMIN, 1.62 * hhr * H)); hc = tpr + hhr / 2
         if near_ok: hc = min(hc, 0.24)
         if NEAR: ideal = 900
         for d in (FC_SIZES if FC else (940, 880) + SIZES if NEAR else SIZES):
-            r0 = place(Mz, d, src.get('side') or '', max(0.12, hc - 0.10), min(0.40, hc + (0.18 if FC else 0.14)), head=(hp['hx'], hp['top'], hp['hh']) if FC else None)
+            r0 = place(Mz, d, src.get('side') or '', max(0.12, hc - 0.10), min(0.40, hc + (0.12 if FC else 0.14)), head=(hp['hx'], hp['top'], hp['hh']) if FC else None)
             if not r0: miss('no circle spot (x %.2f z %.2f)' % (hxr, z), 1); continue
             if r0[4] > 0.004 or r0[3] > 0.30: miss('scorer covers the circle', 2); continue
             lay = cutoff * 9 + abs(hxr - (0.42 if near_ok and hhr > 0.22 else 0.48)) * 4 + abs(hhr - (0.24 if NEAR else 0.165)) * (3 if near_ok else 12) + abs(tpr - 0.11) * 3 + abs(z - 1) * 1.2 + abs(d - ideal) / ideal * 3 + r0[0]   # open the frame only as far as needed
@@ -541,6 +540,8 @@ def build(job):
             sil = silhouette(fm, q, rw, rh, ox, oy); bt = bitten(sil, silhouette(rm, q, rw, rh, ox, oy), cx, cy, D, hh * s)
             w = pops(sil, cx, cy, D, ox + hx * s, oy + (top + hh / 2) * s, hh * s) or ('a part of him is cut off by the edge of the photo' if sawn(sil, cx, cy, D, ox, oy, rw) else 'the ring would run over his head (%.2f)' % bt if bt > 0.045 else '')
             if w: notes.append('head cannot come out cleanly, ' + w + ': ' + cap[:40]); continue
+            oc = others_in_circle(rm, q, cx, cy, ox, oy, s, D); w = 'another person in the ring (%.3f)' % oc if oc > 0.003 else framed(rp, (cx - D / 2 - ox) / s, (cy - D / 2 - oy) / s, D / s)      # the real ground is seen now
+            if w: notes.append(w + ': ' + cap[:40]); continue
             got = True; break
         s = max((0.42 if within else SHARE) * D / hh, D / rp.width, D / rp.height)
         if s > 2.65: notes.append('reaction photo too small (x%.1f): %s' % (s, cap[:40])); continue   # a blown-up face is soft
@@ -578,11 +579,10 @@ def build(job):
     ring = Image.new('L', (W, H), 0); ring.paste(disc(D + 2 * RING), (int(cx - D / 2 - RING), int(cy - D / 2 - RING)))
     layer = Image.composite(Image.new('RGBA', (W, H), (255, 255, 255, 255)), layer, ring)
     inside = Image.new('L', (W, H), 0); inside.paste(disc(D), (int(cx - D / 2), int(cy - D / 2)))
-    if FC: ins = Image.new('RGBA', (W, H), LAV + (255,)); man = Image.new('RGBA', (W, H), (0, 0, 0, 0)); man.paste(clean.convert('RGBA').resize((rw, rh), Image.LANCZOS), (ox, oy)); man.putalpha(sil); photo_in = Image.alpha_composite(ins, man)
-    layer = Image.composite(photo_in if FC else photo, layer, inside)
+    layer = Image.composite(photo, layer, inside)
     up = Image.new('L', (W, H), 0); ImageDraw.Draw(up).rectangle((0, 0, W, int(cy - 0.12 * D)), fill=255)
     pop = Image.new('RGBA', (W, H), (0, 0, 0, 0)); pop.paste(clean.resize((rw, rh), Image.LANCZOS), (ox, oy))
-    head = pop if FC else Image.composite(photo, pop, inside); head.putalpha(ImageChops.multiply(sil, up)); layer = Image.alpha_composite(layer, head)      # his whole head and hair, exactly as cut out
+    head = Image.composite(photo, pop, inside); head.putalpha(ImageChops.multiply(sil, up)); layer = Image.alpha_composite(layer, head)      # his whole head and hair, exactly as cut out
     # the scorer stays in front: cut him out of the circle layer
     seen = layer; MF, CF = front(ph.crop(box).resize((W, H), Image.LANCZOS).convert('RGB'), M, cx, cy, D, notes)
     if CF is None: a = ImageChops.multiply(layer.getchannel('A'), ImageChops.invert(MF)); layer = layer.copy()

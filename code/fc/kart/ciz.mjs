@@ -13,6 +13,7 @@ export async function draw(files, { par = 3, scale = 2, wait = 20000 } = {}) {
     await cmd('Emulation.setDeviceMetricsOverride', { width: 1080, height: 1350, deviceScaleFactor: scale, mobile: false }, s);
     for (let job; (job = todo.shift());) {
       const [f, i] = job, t0 = Date.now(); let r = {};
+      const boy = /<meta name="boy" content="(\d+)x(\d+)">/.exec(readFileSync(f, 'utf8')) ?? [0, 1080, 1350]; await cmd('Emulation.setDeviceMetricsOverride', { width: +boy[1], height: +boy[2], deviceScaleFactor: scale, mobile: false }, s);
       await cmd('Page.navigate', { url: 'file://' + encodeURI(path.resolve(f)) }, s);
       const js = async e => (await cmd('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true }, s)).result?.value;
       while (Date.now() - t0 < wait) { r = JSON.parse(await js(`JSON.stringify({u:location.href,ok:document.body?.dataset.ready,uyari:document.title,golge:document.querySelector('[data-shade]')?.dataset.sonuc,tavan:document.body?.dataset.tavan,armaust:document.body?.dataset.armaust,tabloYer:document.body?.dataset.tabloYer,orta:document.body?.dataset.orta,yuvarlak:document.body?.dataset.yuvarlak,arma:document.body?.dataset.arma,yaziIzi:document.body?.dataset.yaziIzi,anafoto:document.body?.dataset.anafoto,logoAdam:document.body?.dataset.logoAdam,satir:document.body?.dataset.satir})`) || '{}'); if (r.ok && r.u !== 'about:blank') break; await new Promise(z => setTimeout(z, 25)); }

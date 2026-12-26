@@ -18,7 +18,7 @@ const cell = (n, t, { size, col = '#fff', w, lab = 40 }) => `<div style="flex:no
 const info = (s, size = 42) => s.by ? by(s.by[0], s.by[1], { size }) : '';
 // where the camera stands: the photo must reach the very bottom of the card, so the shirt is behind the words.
 // order: wanted size and head height -> lower the head (only into real space the file has above it, at most `drop`) -> move closer, at most `max` times
-const stand = (f, { cx = YER.solo[0], top = YER.solo[1], face = YER.solo[2], low = 1352, max = 1.8, keep = false, drop = YER.solo[3], pay = 0 } = {}) => {
+export const stand = (f, { cx = YER.solo[0], top = YER.solo[1], face = YER.solo[2], low = 1352, max = 1.8, keep = false, drop = YER.solo[3], pay = 0 } = {}) => {
   const hx = f.kafa_x ?? f.yuz[0] + f.yuz[2] / 2, ht = f.kafa_ust ?? f.yuz[1] - f.yuz[3] * .35, w = f.yuz[2];
   let k = Math.max(Math.min(face / w, Math.max(1.6, .86 * face / w)), cx / hx, (1080 - cx) / (f.w - hx)), t; if (pay) k = Math.max(k, Math.min(1.12 * k, Math.max((cx + pay) / hx, (1080 - cx + pay) / (f.w - hx)))); const end = Math.max(k, face * max / w);
   for (;; k *= 1.01) { const hi = keep ? top : Math.max(Math.min(drop, ht * k), 58), lo = keep ? top : Math.min(top, hi); t = Math.min(hi, Math.max(lo, low - (f.h - ht) * k)); if ((f.h - ht) * k + t >= low || k * 1.01 > end) break; }
@@ -28,7 +28,7 @@ const solo = (f, o = {}) => stand(f, o);
 // one man, and when the story is not about football the thing it is about in the ring beside him
 const konulu = (s, o = {}, yer) => { const f = s.man; if (!s.konu) return photo(f, solo(f, yer), o); const p = stand(f, { ...yere('duo', s.yan), max: 1.25 }); return photo(f, p, o) + konuYuvarlak(s.konu, { yan: s.yan }) + man(f, p); };
 // the circle rule (Derin, 25 Dec): the ring stands behind his hair and ear. Where exactly is measured on the page (yer.mjs); here only where the main man stands
-const yere = (t, yan) => { const y = YER[t]; return { cx: yan === 'sol' ? 1080 - y[0] : y[0], top: y[1], face: y[2], ...(y[3] ? { drop: y[3] } : { keep: true }), ...(['duo', 'arma'].includes(t) ? { pay: 150 } : {}) }; };   // pay: the photo reaches a little further than the card, so the group can slide to the middle (yer.mjs ortala)
+export const yere = (t, yan) => { const y = YER[t]; return { cx: yan === 'sol' ? 1080 - y[0] : y[0], top: y[1], face: y[2], ...(y[3] ? { drop: y[3] } : { keep: true }), ...(['duo', 'arma'].includes(t) ? { pay: 150 } : {}) }; };   // pay: the photo reaches a little further than the card, so the group can slide to the middle (yer.mjs ortala)
 const duo = (f, g, { dim = 1, govde = false, yan = 'sag' } = {}) => { const p = stand(f, { ...yere('duo', yan), max: 1.25 });
   return photo(f, p, { dim }) + circle(g, { govde, yan }) + man(f, p, `filter:brightness(${dim}) saturate(1.08) contrast(1.04);`); };
 const shade = autoShade();

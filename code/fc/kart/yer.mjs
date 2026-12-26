@@ -26,14 +26,14 @@ export function yuvarlakIci(o, img) {
   const q = 36 / o.yuz[2], w = Math.max(8, Math.round(o.w * q)), h = Math.max(8, Math.round(o.h * q)), c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, w, h);
   const d = x.getImageData(0, 0, w, h).data, A = new Uint8Array(w * h); for (let i = 0; i < A.length; i++) A[i] = d[i * 4 + 3];
   const yuz = o.yuz.map(v => v * q), [fx, fy, fw, fh] = yuz, hx = fx + fw / 2, kas = fy + .34 * fh, T = kafaParca(A, w, h, yuz, kas), r0 = 1 - (o.halka + 2) / 250, V = [];
-  const dolu = (X, Y) => { const a = Math.round(X), b = Math.round(Y); return a >= 0 && b >= 0 && a < w && b < h && (o.govde || A[b * w + a] > 127); };
-  for (const F of o.govde ? [.46, .43, .5, .54, .58] : [.72, .78, .84, .9, .96, .66, .6]) for (const up of [.15, .11, .19, .07, .23]) for (const sh of [0, .06, -.06, .12, -.12]) {
+  const dolu = (X, Y) => { const a = Math.round(X), b = Math.round(Y); return a >= 0 && b >= 0 && a < w && b < h && (o.govde || o.gercek || A[b * w + a] > 127); };
+  for (const F of o.govde ? [.46, .43, .5, .54, .58] : o.gercek ? [.52, .48, .56, .44, .6, .64] : [.72, .78, .84, .9, .96, .66, .6]) for (const up of [.15, .11, .19, .07, .23]) for (const sh of [0, .06, -.06, .12, -.12]) {
     const s = F / fw, X = gx => (gx - hx) * s + sh, Y = gy => (gy - T.ust) * s - 1 - up, geri = (a, b) => [(a - sh) / s + hx, (b + 1 + up) / s + T.ust]; let iyi = true;
     for (const [gx, gy] of [[hx - .6 * fw, kas], [hx + .6 * fw, kas], [hx - .6 * fw, fy + .7 * fh], [hx + .6 * fw, fy + .7 * fh], [hx - .35 * fw, fy + 1.05 * fh], [hx + .35 * fw, fy + 1.05 * fh], [T.sol[T.son], kas], [T.sag[T.son], kas]]) if (Math.hypot(X(gx), Y(gy)) > r0) iyi = false;   // face, ears and chin stay inside; only hair and forehead come out
     if (!iyi) continue;
     let bos = 0, yan = 0; const n = 45; for (let i = 0; i <= n; i++) { const a = (20 + 140 * i / n) / 57.2958; for (const R of [r0, r0 - .05]) if (!dolu(...geri(Math.cos(a) * R, Math.sin(a) * R))) { const der = 20 + 140 * i / n; if (der >= 35 && der <= 145) bos++; else yan++; } }   // he fills the whole lower arc
-    if (o.govde) for (let i = 0; i < 24; i++) { const a = i * 15 / 57.2958, [gx, gy] = geri(Math.cos(a) * r0, Math.sin(a) * r0); if (gx < 0 || gy < 0 || gx > w - 1 || gy > h - 1) bos++; }
-    V.push({ F, up, sh, bos, yan, bedel: bos * 100 + yan * .12 + Math.abs(F - (o.govde ? .46 : .72)) * 5 + Math.abs(up - .15) * 5 + Math.abs(sh) * 4 });
+    if (o.govde || o.gercek) for (let i = 0; i < 24; i++) { const a = i * 15 / 57.2958, [gx, gy] = geri(Math.cos(a) * r0, Math.sin(a) * r0); if (gx < 0 || gy < 0 || gx > w - 1 || gy > h - 1) bos++; }
+    V.push({ F, up, sh, bos, yan, bedel: bos * 100 + yan * .12 + Math.abs(F - (o.govde ? .46 : o.gercek ? .52 : .72)) * 5 + Math.abs(up - .15) * 5 + Math.abs(sh) * 4 });
   }
   V.sort((a, b) => a.bedel - b.bedel); const v = V[0] ?? null;
   // only his hair and forehead may lie over the ring: a mask of the head piece, a little wider for loose hair, without anything else (hand, hood, coat)
@@ -49,11 +49,11 @@ export function yuvarlakYeri(o, ic, M, ana, yazi) {
   for (let i = 0; i < 40; i++) B.push([((i % 8 / 7 - .5) * 1.5) * v.F + v.sh, (fy + (1.02 + (i / 8 | 0) * .09) * fh - T.ust) * v.F / fw - 1 - v.up]);
   for (let y = T.ust; y <= T.son; y += 3) for (const x of [T.sol[y], (T.sol[y] + T.sag[y]) / 2, T.sag[y]]) if (T.sol[y] >= 0) Y2.push([(x - hx) * v.F / fw + v.sh, (y - T.ust) * v.F / fw - 1 - v.up]);
   const ort = (L, cx, cy, r) => { let n = 0; for (const [a, b] of L) { const X = Math.round((cx + a * r) / 4), Y = Math.round((cy + b * r) / 4); if (X >= 0 && Y >= 0 && X < 270 && Y < 338 && M[Y * 270 + X] > 127) n++; } return n / L.length; };
-  const hedef = (ay + .86 * ah) * 4, buyuk = YARICAP[0], enaz = (o.govde ? .34 : .47) * aw * 4 / v.F, not = q => { son[q] = (son[q] ?? 0) + 1; };
+  const hedef = (ay + (o.gercek ? .56 : .86) * ah) * 4, RR = o.gercek ? [224, 216, 208, 200, 194] : YARICAP, buyuk = RR[0], enaz = (o.govde ? .34 : o.gercek ? .38 : .47) * aw * 4 / v.F, not = q => { son[q] = (son[q] ?? 0) + 1; };
   if (enaz > buyuk) return { en, son: { 'ana yuz cok buyuk': 1 } };
-  for (const r of YARICAP) { if (r < enaz) continue;
+  for (const r of RR) { if (r < enaz) continue;
     if (v.F * r / o.yuz[2] > 1.62) { not('kucuk foto'); continue; }
-    for (let cy = Math.max(100 + (1 + v.up) * r, hedef - 150); cy <= Math.min(yazi - 22 - r, hedef + 190); cy += 10) for (let d = 0; d < 34; d++) {
+    for (let cy = Math.max((o.gercek ? 60 : 100) + (1 + v.up) * r, hedef - 150); cy <= Math.min(yazi - 22 - r, hedef + 190); cy += 10) for (let d = 0; d < 34; d++) {
       const cx = sag ? 1080 - 26 - r - d * 12 : 26 + r + d * 12; let der = -999; if (sag ? cx < (ax + aw) * 4 : cx > ax * 4) break;
       for (let y = Math.max(0, Math.round(ay + .3 * ah)); y <= K.son; y++) { if (K.sag[y] < 0) continue; const f = y * 4 - cy; if (Math.abs(f) >= r) continue; const u = Math.sqrt(r * r - f * f); der = Math.max(der, sag ? K.sag[y] * 4 + 4 - (cx - u) : cx + u - K.sol[y] * 4); }
       if (der < 12) { not('kafaya degmiyor'); continue; }                                    // it must start BEHIND his hair or ear
@@ -62,7 +62,7 @@ export function yuvarlakYeri(o, ic, M, ana, yazi) {
       let gor = 0, dol = 0, t = 0; for (let i = 0; i < 60; i++) { const a = i * 6 / 57.2958, X = Math.round((cx + Math.cos(a) * r) / 4), Y = Math.round((cy + Math.sin(a) * r) / 4); if (!(X >= 0 && Y >= 0 && X < 270 && Y < 338 && M[Y * 270 + X] > 127)) gor++; for (const u of [.35, .7]) { t++; const X = Math.round((cx + Math.cos(a) * r * u) / 4), Y = Math.round((cy + Math.sin(a) * r * u) / 4); if (X >= 0 && Y >= 0 && X < 270 && Y < 338 && M[Y * 270 + X] > 127) dol++; } }
       if (gor < 39) { not('halka gizli'); continue; } if (dol / t > (o.govde ? .16 : .27)) { not('govdesi kapali'); continue; } if (o.govde) { let n = 0, k = 0; for (let a = 45; a <= 135; a += 9) for (const u of [.15, .35, .55, .75, .9]) { n++; const X = Math.round((cx + Math.cos(a / 57.2958) * r * u) / 4), Y = Math.round((cy + Math.sin(a / 57.2958) * r * u) / 4); if (X >= 0 && Y >= 0 && X < 270 && Y < 338 && M[Y * 270 + X] > 127) k++; } if (k / n > .06) { not('gogsu kapali'); continue; } } /* the body is the news: chest and belly stay free */ const bk = ort(B, cx, cy, r); if (bk > .22) { not('boynu kapali'); continue; }
       if (der > 78) { not('cok arkada'); continue; }
-      const bedel = (236 - r) / 40 + Math.abs(cy - hedef) / 90 + Math.max(0, der - 40) / 25 + Math.max(0, 26 - der) / 30 + 5 * dol / t + 4 * bk + 25 * yk + (60 - gor) / 40 + sk * 6 + Math.max(0, 140 - (cy - (1 + v.up) * r)) / 40 + sapma(sag ? 1 : -1, sag ? cx + r : cx - r, (ax + aw / 2) * 4, D) / 45;
+      const bedel = (buyuk - r) / 40 + (o.gercek ? Math.max(0, cy - hedef) / 32 + Math.max(0, hedef - cy) / 90 : Math.abs(cy - hedef) / 90) + Math.max(0, der - 40) / 25 + Math.max(0, 26 - der) / 30 + 5 * dol / t + 4 * bk + 25 * yk + (60 - gor) / 40 + sk * 6 + (o.gercek ? 0 : Math.max(0, 140 - (cy - (1 + v.up) * r)) / 40) + sapma(sag ? 1 : -1, sag ? cx + r : cx - r, (ax + aw / 2) * 4, D) / 45;
       if (!en || bedel < en.bedel) en = { r, cx, cy, der, yk, sk, bk, dol: dol / t, gor: gor / 60, bedel };
     }
   }
@@ -89,7 +89,7 @@ export function yuvarlakKur(e, ana, yazi) {
   const { r, cx, cy } = en, v = ic.v, s = v.F * r / o.yuz[2], hx = o.yuz[0] + o.yuz[2] / 2, l = r + v.sh * r - hx * s, t = -v.up * r - ic.T.ust / ic.q * s;
   Object.assign(e.style, { left: cx - r + 'px', top: cy - r + 'px', width: 2 * r + 'px', height: 2 * r + 'px', visibility: 'visible' }); for (const m of I) Object.assign(m.style, { left: l + 'px', top: t + 'px', width: o.w * s + 'px' });
   const u = e.querySelector('.ust'), p = I.at(-1); p.style.webkitMaskImage = `url(${ic.maske})`; p.style.webkitMaskSize = '100% 100%'; u.style.visibility = 'visible';
-  const tepe = Math.round(cy - (1 + v.up) * r); if (tepe < 90) uy.push('KAFA TASIYOR ' + tepe); e.dataset.yuz = [l + o.yuz[0] * s, t + o.yuz[1] * s, o.yuz[2] * s, o.yuz[3] * s].map(Math.round);
+  const tepe = Math.round(cy - (1 + v.up) * r); if (tepe < (o.gercek ? 52 : 90)) uy.push('KAFA TASIYOR ' + tepe); e.dataset.yuz = [l + o.yuz[0] * s, t + o.yuz[1] * s, o.yuz[2] * s, o.yuz[3] * s].map(Math.round);
   document.body.dataset.yuvarlak = JSON.stringify({ r, cap: +(r / 5.4).toFixed(1), adamKay: d, cx: Math.round(cx), cy: Math.round(cy), tepe, cikan: +(v.up).toFixed(2), yuz: v.F, kay: v.sh, altBos: v.bos, yanBos: v.yan, arkada: Math.round(en.der), yuzKapali: +en.yk.toFixed(3), gorunen: +en.gor.toFixed(2), govdeKapali: +en.dol.toFixed(2), boyunKapali: +en.bk.toFixed(2), oran: +(v.F * r / ana[2]).toFixed(2), kas: Math.round(cy - r + t + (o.yuz[1] + .34 * o.yuz[3]) * s) });
   return uy;
 }
