@@ -11,7 +11,7 @@ MODEL = os.environ.setdefault('FC_MODEL', KOK + '/model'); T0 = time.time(); UA 
 SURE, YES, GAP, OTHER, LOW = .50, .42, .05, .50, .30           # face likeness: arsiv/arastirma/foto-yuz (61,621 wrong pairs, none over SURE)
 DAIRE = 230                                                    # radius of the circle on the 1080 card (41-44 % of its width, YARICAP in yer.mjs)
 BUYUT = 1.62                                                   # a photo is enlarged at most this much on the 1080 card
-TEK_ADAM = {'temiz', 'soz', 'uc', 'takim', 'liste', 'form', 'kalan', 'sezon', 'tablo'}   # old-look cards with one man alone: he as a whole stands in the middle
+TEK_ADAM = {'temiz', 'soz', 'uc', 'takim', 'liste', 'form', 'kalan', 'sezon', 'tablo', 'cift'}   # old-look cards with one man alone: he as a whole stands in the middle
 KESIK_MAN = {'kiyas', 'duello', 'haber', 'arma', 'kelimeArka', 'rekor', 'ikiAn'}   # templates where something stands behind him
 TAM = {'kiyas', 'arma', 'kelimeArka', 'rekor'}                 # ... and the photo behind him is darker or tinted: the whole body is cut
 YER = {k: tuple(v) for k, v in json.load(open(next(p for p in (KOK + '/kart/yer.json', KOK + '/../kart/yer.json') if os.path.exists(p)))).items() if k != '_'}   # one table for the page and this filter
@@ -415,7 +415,7 @@ def calis(J, klasor):
                 if t['kesik']: dene.append((s['t'], 'kafa ustten kesik')); continue
             if s.get('tablo') and a.get('insan') is None: a['insan'], a['kafa'] = insanlar(kes, a['im'], a['yuzler'])
             q['man'] = foto_yaz(a, klasor, kesik, tepe)
-            if s.get('klasik') and s['t'] in TEK_ADAM and not iki and not s.get('crest') and not s.get('konu') and a['yuz'] and a['kim'] != 'yer' and not a.get('yuzler'):
+            if s.get('klasik') and s['t'] in TEK_ADAM and (s['t'] == 'cift' or not iki and not s.get('crest')) and not s.get('konu') and a['yuz'] and a['kim'] != 'yer' and not a.get('yuzler'):
                 cx = kes.ortasi(a, klasik_yer(s), tepe)
                 if cx: q['yer'] = dict(cx=cx)
             if not q.get('tint'): q.pop('tint', None)
@@ -423,7 +423,7 @@ def calis(J, klasor):
             elif s.get('carpi') and not s.get('klasik') and os.path.exists(f'{KOK}/kart/arma/{a_}-beyaz.png') and (lambda c: c and int(c[1:3], 16) > 1.6 * max(int(c[3:5], 16), int(c[5:7], 16)))(renk(a_)): q['crest'] = a_ + '-beyaz'   # a red X on a red crest: the white crest
             for ikinci in A[1][:4] if iki else [None]:
                 if iki:
-                    if s['t'] == 'cift': t2 = kes.tepe(ikinci); kb, n = None if t2['kesik'] else True, ['kafa ustten kesik']; q['two'] = foto_yaz(ikinci, klasor, None, t2['kafa_ustu'])
+                    if s['t'] == 'cift': t2 = kes.tepe(ikinci); kb, n = None if t2['kesik'] else True, ['kafa ustten kesik']; q['two'] = foto_yaz(ikinci, klasor, None, t2['kafa_ustu']); cx2 = None if t2['kesik'] or not ikinci['yuz'] else kes.ortasi(ikinci, klasik_yer(s, True), t2['kafa_ustu']); q['yer2'] = dict(cx=cx2) if cx2 else {}   # in a two-photo post each man stands alone in his photo (Rashford's body hung to the right, 26 Dec)
                     else:
                         kb, n = kes(ikinci, s['t'] == 'duello', klasor)
                         if kb: q['two'] = foto_yaz(ikinci, klasor, kb)
