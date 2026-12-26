@@ -11,7 +11,7 @@ MODEL = os.environ.setdefault('FC_MODEL', KOK + '/model'); T0 = time.time(); UA 
 SURE, YES, GAP, OTHER, LOW = .50, .42, .05, .50, .30           # face likeness: arsiv/arastirma/foto-yuz (61,621 wrong pairs, none over SURE)
 DAIRE = 230                                                    # radius of the circle on the 1080 card (41-44 % of its width, YARICAP in yer.mjs)
 BUYUT = 1.62                                                   # a photo is enlarged at most this much on the 1080 card
-TEK_ADAM = {'temiz', 'soz', 'uc', 'takim', 'liste', 'form', 'kalan', 'sezon'}   # old-look cards with one man alone: he as a whole stands in the middle
+TEK_ADAM = {'temiz', 'soz', 'uc', 'takim', 'liste', 'form', 'kalan', 'sezon', 'tablo'}   # old-look cards with one man alone: he as a whole stands in the middle
 KESIK_MAN = {'kiyas', 'duello', 'haber', 'arma', 'kelimeArka', 'rekor', 'ikiAn'}   # templates where something stands behind him
 TAM = {'kiyas', 'arma', 'kelimeArka', 'rekor'}                 # ... and the photo behind him is darker or tinted: the whole body is cut
 YER = {k: tuple(v) for k, v in json.load(open(next(p for p in (KOK + '/kart/yer.json', KOK + '/../kart/yer.json') if os.path.exists(p)))).items() if k != '_'}   # one table for the page and this filter
