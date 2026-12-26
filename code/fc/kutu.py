@@ -105,6 +105,20 @@ def isik_sira(A, daire=False):
         r = (a.get('isik') or m) / m; a['puan'] -= (90 if daire else 60) * max(0, (1. if daire else .9) - r)
         if r >= alt: o.append(a)
     return o
+def tablo_yeri(W, H, k, f, G):
+    """table card: can his face stand near the middle (750 of 1080, or 330) with the 424 px table beside it and no other face under it? Same rules as tabloYeri on the page; his shoulders are guessed from the face (measured on 12 photos, 26 Dec), the page measures them exactly"""
+    for z in (1, .94, .88, .82):
+        K = k * z
+        if W * K < 1080 or f['h'] * K < 118: continue
+        for hedef, x0, x1 in ((750, 42, 494), (330, 586, 1038)):
+            fx = (f['x'] + f['w'] / 2) * K; l = min(0, max(1080 - W * K, hedef - fx)); t = min(0, 350 - (f['y'] + f['h'] / 2) * K)
+            if abs(fx + l - hedef) > 100 or l + (f['x'] - .3 * f['w']) * K < 40 or l + (f['x'] + 1.3 * f['w']) * K > 1040: continue
+            c, b = fx + l, 1.45 * f['w'] * K
+            if (min(x1 - 14, c + b) - max(x0 + 14, c - b)) / 424 > .25: continue
+            if not any(l + (g['x'] + 1.25 * g['w']) * K > x0 and l + (g['x'] - .25 * g['w']) * K < x1 and t + (g['y'] + 1.1 * g['h']) * K > 580 and t + (g['y'] - .5 * g['h']) * K < 960 for g in G): return True
+    return False
+
+
 def olc(b, i, kim, yasak, yer, govde=False):
     """one downloaded photo -> measured candidate or the reason it fell"""
     import foto
@@ -132,7 +146,7 @@ def olc(b, i, kim, yasak, yer, govde=False):
         if y1 * k - (H * k - 1350) > 940: return None, 'yuzler yazinin altinda'
         l, t = min(0, max(1080 - W * k, 540 - orta * k)), min(0, max(1350 - H * k, (350 if yer == 'tablo' else 470) - (y0 + y1) / 2 * k))   # same sum as yer in sablon.mjs
         if yer != 'tablo' and any(l + (f['x'] - .15 * f['w']) * k < 158 and l + (f['x'] + 1.15 * f['w']) * k > 48 and t + (f['y'] - .5 * f['h']) * k < 156 and t + (f['y'] + f['h']) * k > 46 for f in G): return None, 'logonun altinda kafa'
-        return dict(im=im, d=d, yuzler=[[int(f[q]) for q in 'xywh'] for f in F], hepsi=[[int(f[q]) for q in 'xywh'] for f in G if f['h'] * k > 34 and (f in F or f.get('sharp', 1) > .1)], yuz=[int(x0), int(y0), int(x1 - x0), int(y1 - y0)], orta=round(orta, 1), puan=60 + 6 * min(6, len(F)) + 10 * min(1, W / 2000) - 20 * kesik_, k=k, kim='yer'), ''
+        return dict(im=im, d=d, yuzler=[[int(f[q]) for q in 'xywh'] for f in F], hepsi=[[int(f[q]) for q in 'xywh'] for f in G if f['h'] * k > 34 and (f in F or f.get('sharp', 1) > .1)], yuz=[int(x0), int(y0), int(x1 - x0), int(y1 - y0)], orta=round(orta, 1), puan=60 + (0 if yer == 'tablo' else 6 * min(6, len(F))) + 10 * min(1, W / 2000) - 20 * kesik_ - (60 if yer == 'tablo' and not tablo_yeri(W, H, k, max(F, key=lambda f: f['h']), G) else 0) - (8 * (len(G) - 1) if yer == 'tablo' else 0), k=k, kim='yer'), ''
     if yer is None:                                            # a place, not a man: a wide clean picture
         if any(f['h'] > .16 * H for f in m['faces']) or m['text'] or m['seam'][0] > .62 or m['flat'] > .5: return None, 'yer fotosu degil'
         k = max(1080 / W, 1350 / H); return (None, 'kucuk') if k > BUYUT else (dict(im=im, d=d, yuz=None, puan=60 + 10 * min(1, W / 2000), k=k, kim='yer'), '')
