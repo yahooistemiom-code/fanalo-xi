@@ -374,7 +374,7 @@ def calis(J, klasor):
         P = [];
         for i, L in enumerate(A):
             if L: y = f'{klasor}/pafta{i}.jpg'; n = pafta(L, y); P.append(dict(kisi=i, n=n, jpg=base64.b64encode(open(y, 'rb').read()).decode(), bilgi=[dict(no=j + 1, baslik=(a['p'].get('b') or '')[:110], kim=a['kim'], d=a['d']) for j, a in enumerate(L[:n])]))
-        with Saat('bakis'): c = yolla(J['donus'], dict(asama='secim', no=J.get('no'), paftalar=P))
+        with Saat('bakis'): c = yolla(J['donus'], dict(asama='secim', no=J.get('no'), paftalar=P), 125)   # on a busy hour the choice comes at the third try
         if not c or 'sira' not in c: return dict(ok=False, neden='secim cevabi yok', elenen=neden)
         A = [[L[n - 1] for n in (c['sira'][i] if i < len(c['sira']) else []) if 0 < n <= len(L)] for i, L in enumerate(A)]; say('secim', [len(x) for x in A])
         if not A[0]: return dict(ok=False, neden='bakis hicbir fotoyu begenmedi', elenen=neden)
@@ -385,7 +385,7 @@ def calis(J, klasor):
         if iki and (len(A) < 2 or not A[1]): dene.append((s['t'], 'ikinci kisinin fotosu yok')); continue
         for a in A[0][:5]:
             if s['t'] == 'cift' and (s.get('olay') or s.get('konu')) and a['kim'] not in ('yes', 'maybe'): dene.append((s['t'], 'yuzu taninmadi')); continue   # a police car or a court only beside a face we are sure of
-            if len(kart) >= J.get('adet', 1) or time.time() - T0 > J.get('sure', 150) or J.get('her') and any(k['sira'] == si for k in kart): break   # her = one card of each template (tests)
+            if len(kart) >= J.get('adet', 1) or time.time() - T0 - max(0, sure.get('bakis', 0) - 12) > J.get('sure', 150) or J.get('her') and any(k['sira'] == si for k in kart): break   # her = one card of each template (tests)
             q = {**s}; a_ = s.get('crest') or (s.get('lose') or {}).get('crest')
             if not s.get('klasik'): q.setdefault('tint', GRI if s.get('carpi') else renk(a_) if a_ and s['t'] != 'yer' else '#3a0a18' if s['t'] == 'kelimeArka' else None)
             tam = s['t'] in ('arma', 'duello') if s.get('klasik') else s['t'] in TAM; tam = tam or (s['t'] == 'soz' and bool(s.get('crest'))); kesik = None; tepe = None
