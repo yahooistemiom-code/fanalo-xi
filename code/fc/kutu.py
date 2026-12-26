@@ -32,6 +32,7 @@ def eski_kulup(slug):
     return b
 SURE, YES, GAP, OTHER, LOW = .50, .42, .05, .50, .30           # face likeness: arsiv/arastirma/foto-yuz (61,621 wrong pairs, none over SURE)
 DAIRE = 230                                                    # radius of the circle on the 1080 card (41-44 % of its width, YARICAP in yer.mjs)
+NET_IYI = 1.25                                                 # the big man: while a photo this sharp is there, a softer one is not even offered. What passes in the small ring is not good enough for the whole card (Maresca, 26 Dec)
 NETLIK = 1.8                                                   # real pixels: no photo on any card is softer than this (Chris Wood, 26 Dec). Every photo Derin approved needs less than 1.6
 KENAR = (60, 40)                                               # with words, without: a lone man's middle (head and body) at most this many px from the middle of the card, or another photo is taken. The 13 photos Derin approved: 42 and 14
 BUYUT = 1.62                                                   # a photo is enlarged at most this much on the 1080 card
@@ -259,7 +260,14 @@ def olc_klasik(im, m, f, yuz, d, y, yuzu, isik, kim_ne):
     ce = t + (yuz[1] + yuz[3] * 1.45 - ht) * k + yuz[3] * k
     p = yuzu - 60 * max(0, beyaz - .12) + 100 - 30 * max(0, kafa / y['face'] - 1) - (40 if y['bos'] else 22) * max(0, need - 1) - 16 * min(1, f['yaw']) + 8 * min(1, f.get('sharp', 0) / .6) + dict(yes=14, maybe=0).get(kim_ne, -8)
     if not y['bos']: p -= min(14, max(0, ce - 860) * .05) + 22 * el_payi(im, yuz, k, l, ustu)
-    return dict(im=im, d=d, yuz=yuz, puan=p, k=k, t=t, kim=kim_ne, isik=isik), ''
+    return dict(im=im, d=d, yuz=yuz, puan=p, k=k, t=t, kim=kim_ne, isik=isik, net=round(float(need), 2)), ''
+
+def net_once(iyi, neden=None):
+    """the big photo: sharp ones only, as long as there is one of him we are sure of"""
+    if not any(a.get('net') and a['net'] <= NET_IYI and a['kim'] == 'yes' for a in iyi): return iyi
+    kal = [a for a in iyi if a.get('net') is None or a['net'] <= NET_IYI]
+    if neden is not None: neden['buyuk fotoya yumusak'] = neden.get('buyuk fotoya yumusak', 0) + len(iyi) - len(kal)
+    return kal
 
 # ---- one picture with numbered choices: one cheap look instead of fifteen
 def pafta(A, yol):
@@ -409,6 +417,7 @@ def calis(J, klasor):
                 if iyi: break
                 y2 = yer_sec(k)
                 if y2 != yer and isinstance(y2, Yer): neden, yer = {}, y2; iyi = ayikla(B, L, i, yer); K = K[j:] if iyi else K; say('yer degisti', k['t'], len(iyi))
+        if eski and not i: iyi = net_once(iyi, neden)
         n = len(iyi); iyi = sorted(isik_sira(iyi, i > 0), key=lambda a: -a['puan']); neden['yuzu karanlik'] = neden.get('yuzu karanlik', 0) + n - len(iyi)
         iyi.sort(key=lambda a: -a['p'].get('on', 0))                # stable: the wished-for kind first, then by quality
         A.append(iyi); say(f'kisi {i}: {len(iyi)} uygun', json.dumps(neden, ensure_ascii=False))
@@ -416,7 +425,7 @@ def calis(J, klasor):
     if J.get('bakis') and J.get('donus'):                      # which photo: kit, mood, watermark, season. One picture per person
         P = [];
         for i, L in enumerate(A):
-            if L: y = f'{klasor}/pafta{i}.jpg'; n = pafta(L, y); P.append(dict(kisi=i, n=n, jpg=base64.b64encode(open(y, 'rb').read()).decode(), bilgi=[dict(no=j + 1, baslik=(a['p'].get('b') or '')[:110], kim=a['kim'], d=a['d']) for j, a in enumerate(L[:n])]))
+            if L: y = f'{klasor}/pafta{i}.jpg'; n = pafta(L, y); P.append(dict(kisi=i, n=n, jpg=base64.b64encode(open(y, 'rb').read()).decode(), bilgi=[dict(no=j + 1, baslik=(a['p'].get('b') or '')[:110], kim=a['kim'], d=a['d'], net=a.get('net')) for j, a in enumerate(L[:n])]))
         with Saat('bakis'): c = yolla(J['donus'], dict(asama='secim', no=J.get('no'), paftalar=P), 125)   # on a busy hour the choice comes at the third try
         if not c or 'sira' not in c: return dict(ok=False, neden='secim cevabi yok', elenen=neden)
         A = [[L[n - 1] for n in (c['sira'][i] if i < len(c['sira']) else []) if 0 < n <= len(L)] for i, L in enumerate(A)]; say('secim', [len(x) for x in A])
