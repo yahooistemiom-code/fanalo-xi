@@ -302,7 +302,7 @@ class Kes:
         i = L[min(P.shape[0] - 1, max(0, int((yy + h / 2 - y0) * k / 4))), min(P.shape[1] - 1, max(0, int((hx - x0) * k / 4)))]
         if not i: return None
         kol = (L == i).sum(0); orta = (kol * np.arange(len(kol))).sum() / max(1, kol.sum()) * 4 + max(0., l)      # his middle on the card
-        f = y['cx'] - orta; d = .62 * f + (.6 * (abs(f) - 150) * (1 if f > 0 else -1) if abs(f) > 150 else 0); d = max(-150., min(210., d));      # a man who leans far out goes further (Bruno Fernandes bent forward: "hala biraz daha sagda", 26 Dec); to the left less, our logo stands there
+        f = y['cx'] - orta; d = (.9 if y.get('bos') else .62) * f + (.6 * (abs(f) - 150) * (1 if f > 0 else -1) if abs(f) > 150 else 0); d = max(-150., min(210., d));      # a man who leans far out goes further (Bruno Fernandes bent forward: "hala biraz daha sagda", 26 Dec); to the left less, our logo stands there. A photo without words has nothing to make room for: there his body counts almost fully (Maguire, 26 Dec)
         d = min(d, -l) if d > 0 else max(d, 1080 - W * k - l) if d < 0 else 0      # never past the edge of the photo, never bigger for it
         return round(y['cx'] + d, 1) if abs(d) >= 14 else None
     def logoda(s, a, yer):
@@ -414,13 +414,17 @@ def calis(J, klasor):
         if len(kart) >= J.get('adet', 1): break
         iki = s.get('two') is not None
         if iki and (len(A) < 2 or not A[1]): dene.append((s['t'], 'ikinci kisinin fotosu yok')); continue
+        s0 = s
         for a in A[0][:5]:
+            s = s0
             if s['t'] == 'cift' and (s.get('olay') or s.get('konu')) and a['kim'] not in ('yes', 'maybe'): dene.append((s['t'], 'yuzu taninmadi')); continue   # a police car or a court only beside a face we are sure of
             if len(kart) >= J.get('adet', 1) or time.time() - T0 - max(0, sure.get('bakis', 0) - 12) > J.get('sure', 150) or J.get('her') and any(k['sira'] == si for k in kart): break   # her = one card of each template (tests)
+            tekan = bool(s.get('klasik') and s.get('an') and s['t'] in ('temiz', 'cift') and len(a.get('yuzler') or []) == 1 and len(a.get('hepsi') or [0]) == 1)   # a club story whose photo shows one man alone: he is framed like any single man, head and body in the middle (Maguire hung to the right, 26 Dec)
+            if tekan: s, a = {k: v for k, v in s.items() if k != 'an'}, {**a, 'yuzler': None, 'hepsi': None}
             q = {**s}; a_ = s.get('crest') or (s.get('lose') or {}).get('crest')
             if not s.get('klasik'): q.setdefault('tint', GRI if s.get('carpi') else renk(a_) if a_ and s['t'] != 'yer' else '#3a0a18' if s['t'] == 'kelimeArka' else None)
             tam = s['t'] in ('arma', 'duello') if s.get('klasik') else s['t'] in TAM; tam = tam or (s['t'] == 'soz' and bool(s.get('crest'))); kesik = None; tepe = None
-            if s['t'] == 'yer' or not a['yuz'] or a['kim'] == 'yer': pass
+            if s['t'] == 'yer' or not a['yuz'] or a['kim'] == 'yer' and not tekan: pass
             elif tam or s.get('konu') or (iki and s['t'] != 'cift' if s.get('klasik') else s['t'] in KESIK_MAN or iki):
                 kesik, n = kes(a, tam, klasor)
                 if not kesik: dene.append((s['t'], 'kesim ' + ' '.join(n))); continue
@@ -429,7 +433,7 @@ def calis(J, klasor):
                 if t['kesik']: dene.append((s['t'], 'kafa ustten kesik')); continue
             if s.get('tablo') and a.get('insan') is None: a['insan'], a['kafa'] = insanlar(kes, a['im'], a['yuzler'])
             q['man'] = foto_yaz(a, klasor, kesik, tepe)
-            if s.get('klasik') and s['t'] in TEK_ADAM and (s['t'] == 'cift' or not iki and not s.get('crest')) and not s.get('konu') and a['yuz'] and a['kim'] != 'yer' and not a.get('yuzler'):
+            if s.get('klasik') and s['t'] in TEK_ADAM and (s['t'] == 'cift' or not iki and not s.get('crest')) and not s.get('konu') and a['yuz'] and (a['kim'] != 'yer' or tekan) and not a.get('yuzler'):
                 cx = kes.ortasi(a, klasik_yer(s), tepe)
                 if cx: q['yer'] = dict(cx=cx)
             if not q.get('tint'): q.pop('tint', None)
@@ -462,7 +466,7 @@ def calis(J, klasor):
             (y, im), ek = al(ad), {}; say(s['t'], 'cizildi')
             if s['t'] == 'cift':                               # one post, two photos. bak = both beside each other, only for the last look
                 y2, im2 = eski(ad + '-2') if s.get('crest') and not iki else al(ad + '-2'); b = f'{klasor}/{ad}-bak.jpg'; cv2.imwrite(b, cv2.resize(np.hstack([im, np.full((1350, 24, 3), 255, 'u1'), im2]), None, fx=.6, fy=.6, interpolation=cv2.INTER_AREA), [1, 86]); ek = dict(jpg2=y2, bak=b)
-            kart.append(dict(sira=si, t=s['t'], jpg=y, **ek, spec={k: v for k, v in s.items() if k != 'klasik'}, olcu=olcu.get(ad), foto=[dict(u=x['p']['u'], b=x['p'].get('b'), d=x['d'], kim=x['kim']) for x in (a, ikinci) if x]))
+            kart.append(dict(sira=si, t=s['t'], jpg=y, **ek, spec={k: v for k, v in s0.items() if k != 'klasik'}, olcu=olcu.get(ad), foto=[dict(u=x['p']['u'], b=x['p'].get('b'), d=x['d'], kim=x['kim']) for x in (a, ikinci) if x]))
     return dict(ok=bool(kart), neden='' if kart else 'hicbir kart kapidan gecmedi', kart=kart, dene=dene, elenen=neden)
 
 def main():
