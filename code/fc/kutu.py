@@ -372,6 +372,7 @@ def cizdir(q, ad, klasor):
     """draws the card; when only the place is the trouble, once more with the man on the other side or on a neutral ground"""
     u = ciz([(ad, q)], klasor).get(ad, 'CIZILMEDI')
     for sart, deg in (('YUVARLAK YERI YOK|ARMA YERI YOK|ARMA KAPALI|COK SOLDA', dict(yan='sol')), ('ARMA SILIK', dict(beyaz=1) if q.get('klasik') else dict(tint=GRI))):
+        if 'beyaz' in deg and q.get('beyaz') == 1: continue      # already the white crest: another photo, not the same card again
         if u and re.search(sart, u): ad2 = ad + list(deg)[0]; u2 = ciz([(ad2, {**q, **deg})], klasor).get(ad2, 'CIZILMEDI'); ad, u = (ad2, u2) if not u2 else (ad, u)
     return ad, u
 def calis(J, klasor):
