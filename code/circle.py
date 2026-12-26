@@ -15,6 +15,8 @@ BOX_TOP = 0.72 * H                     # top of the score box
 WORDS = r'reacts?|reacting|dejected|looks on|look on|disappoint\w*|frustrat\w*|despair\w*|after conceding|looks dejected|stands dejected|rues'
 NEAR = False                            # a quote card (owner, 24 Dec 2026: Vinicius in front, Bernardo Silva speaks from the circle): the main man may stand closer and larger
 DARK = (10, 10, 20)
+FC = False                              # Fanalo FC full-time card (Derin, 26 Dec 2026): ring 41-44 % of the card, lavender behind him, only hair and forehead come out, his body fills the ring
+FC_SIZES, LAV, OUT = (950, 920, 890), (179, 161, 242), 0.09
 _sess = None
 
 def get(url, timeout=25):
@@ -23,6 +25,47 @@ def get(url, timeout=25):
 def load(src):
     if os.path.exists(src): return Image.open(src).convert('RGB')
     return Image.open(io.BytesIO(get(src))).convert('RGB')
+
+def main_head(ph, box, given):
+    """the main man's head (middle x, top of the hair, height) in photo pixels: the box n8n's look marked on the shown frame, else a face found there. His outline alone is wrong as soon as an arm is up"""
+    try:
+        x0, y0, x1, y1 = box; bw, bh = x1 - x0, y1 - y0
+        if isinstance(given, (list, tuple)) and len(given) == 4:
+            a, b, c, d = [float(v) / 1000 for v in given]; hh, hw = (c - a) * bh, (d - b) * bw
+            if hh > 0.05 * bh and 0.45 < hw / hh < 1.5: return x0 + (b + d) / 2 * bw, y0 + a * bh, hh
+        import cv2
+        g = cv2.cvtColor(np.asarray(ph.crop(box)), cv2.COLOR_RGB2GRAY); k = 900 / max(g.shape); g = cv2.resize(g, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
+        for n in ('frontalface_default', 'profileface'):
+            cc = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_%s.xml' % n)
+            for flip in ((False, True) if n == 'profileface' else (False,)):
+                fs = cc.detectMultiScale(g[:, ::-1] if flip else g, 1.06, 7, minSize=(60, 60))
+                if len(fs):
+                    x, y, w, h = [v / k for v in max(fs, key=lambda q: q[2] * q[3])]
+                    if flip: x = bw - x - w
+                    return x0 + x + w / 2, y0 + max(0, y - 0.28 * h), 1.40 * h
+    except Exception: pass
+    return None
+
+def true_head(m, hx, top, hh):
+    """his head measured on his own cut-out: the face box of a man who looks aside is only half his head. Returns middle x, top of the hair, height (the chin stays where it was found)"""
+    h, w = m.shape; chin = top + hh; x0, x1 = int(max(0, hx - 0.75 * hh)), int(min(w, hx + 0.75 * hh)); y0 = int(max(0, top - 0.45 * hh)); on = m[y0:int(min(h, chin)), x0:x1] > 127
+    if on.shape[0] < 20 or on.shape[1] < 20: return hx, top, hh
+    c = int(np.clip(hx - x0, 0, on.shape[1] - 1)); L, R, T = [], [], None
+    for y in range(on.shape[0] - 1, -1, -1):
+        r = on[y]; k = c
+        if not r[k]:
+            near = np.where(r)[0]
+            if not len(near) or abs(near - c).min() > 0.30 * hh: break
+            k = near[abs(near - c).argmin()]
+        a = b = k
+        while a > 0 and r[a - 1]: a -= 1
+        while b < len(r) - 1 and r[b + 1]: b += 1
+        T = y
+        if y0 + y < chin - 0.25 * hh and b - a > 0.1 * hh: L.append(a); R.append(b)
+    if T is None or len(L) < 10: return hx, top, hh
+    a, b = np.percentile(L, 30), np.percentile(R, 70); nt = y0 + T
+    if not 0.45 * hh < b - a < 1.15 * hh or not 0.75 * hh < chin - nt < 1.45 * hh: return hx, top, hh      # a hand or a neighbour hangs on his head: keep the face box
+    return x0 + (a + b) / 2, float(nt), float(chin - nt)
 
 def longer(ph):
     """a close portrait leaves no room for the words: the photo runs out into the dark ground of the quote card below his chest (as on the approved cards), so the frame may be taller than the photo"""
@@ -34,7 +77,28 @@ def finished(card, layer, xy):
     """the whole picture in one JPEG, for a frame that is taller than the photo (n8n can only crop the photo itself)"""
     im = card.convert('RGB').copy(); im.paste(layer, xy, layer); b = io.BytesIO(); im.save(b, 'JPEG', quality=93); return base64.b64encode(b.getvalue()).decode()
 
+_fc = None
+MODEL = ('birefnet-lite-1024.onnx', 'https://raw.githubusercontent.com/yahooistemiom-code/fanalo-xi/1481b85530a8baa1133af001411e736ba34ae61b/birefnet-lite-1024.onnx', '5e21883af4fbd61da34d6e43bcc556628ecfdd1ecc6d047191ca64b3a14b0bc6')
+
+def fc_cut(img):
+    """the cut-out model of the new Fanalo FC cards (BiRefNet lite, MIT; code/fc/modeller.json): the old one left holes in some faces"""
+    global _fc
+    import cv2, hashlib, onnxruntime as ort
+    if _fc is None:
+        d = os.environ.get('FC_MODEL') or os.path.expanduser('~/.u2net'); p = os.path.join(d, MODEL[0])
+        if not os.path.exists(p):
+            b = get(MODEL[1], 90)
+            if hashlib.sha256(b).hexdigest() != MODEL[2]: raise ValueError('model file is not the expected one')
+            os.makedirs(d, exist_ok=True); open(p, 'wb').write(b)
+        o = ort.SessionOptions(); o.intra_op_num_threads = min(4, os.cpu_count() or 2); o.enable_cpu_mem_arena = o.enable_mem_pattern = False
+        _fc = ort.InferenceSession(p, o, providers=['CPUExecutionProvider'])
+    rgb = np.asarray(img.convert('RGB')).astype(np.float32) / 255; q = _fc.get_inputs()[0]; n = q.shape[-1]
+    x = (cv2.resize(rgb, (n, n), interpolation=cv2.INTER_AREA if max(rgb.shape) > n else cv2.INTER_CUBIC) - np.float32([.485, .456, .406])) / np.float32([.229, .224, .225])
+    a = np.clip(cv2.resize(_fc.run(None, {q.name: x.transpose(2, 0, 1)[None]})[0][0, 0], (rgb.shape[1], rgb.shape[0]), interpolation=cv2.INTER_CUBIC), 0, 1)
+    return Image.fromarray((a * 255).astype(np.uint8))
+
 def cut(img):
+    if FC: return fc_cut(img)
     global _sess
     from rembg import new_session, remove
     if _sess is None: _sess = new_session('isnet-general-use')
@@ -64,21 +128,55 @@ def person(mk, at_x=None):
 def disc(d, ss=4):
     m = Image.new('L', (d * ss, d * ss), 0); ImageDraw.Draw(m).ellipse((0, 0, d * ss - 1, d * ss - 1), fill=255); return m.resize((d, d), Image.LANCZOS)
 
-def place(M, D=D, side='', ylo=0.0, yhi=1.0, over=0.10):
+def fc_stand(m, hx, top, hh, D, front, cx, cy):
+    """how he stands in the lavender ring: (scale, shift, how far his hair comes out) with his body all along the lower arc, or None. m: his own cut-out in photo pixels, front: the main man's cut-out on the card, who may not cover his face"""
+    h, w = m.shape; best = None
+    for sh in (0.55, 0.52, 0.58, 0.61, 0.49, 0.64, 0.68, 0.72):
+        s = sh * D / hh
+        if s > 2.65: continue
+        for up, dx in [(u, x) for u in (OUT, 0.12, 0.06) for x in (0, 0.03, -0.03, 0.06, -0.06, 0.09, -0.09, 0.12, -0.12)]:
+            hole = side = 0; hid = tot = 0
+            for i in range(140):
+                a = i * 2.39996; u = np.sqrt((i + 0.5) / 140); x = int(cx + dx * D + 0.47 * sh * D * u * np.cos(a)); y = int(cy - (0.5 + up) * D + (0.5 + 0.5 * u * np.sin(a)) * sh * D); tot += 1; hid += 0 <= x < W and 0 <= y < H and front[y, x] > 110
+            for i in range(46):
+                g = 20 + 140 * i / 45; a = np.deg2rad(g)
+                for R in (0.497, 0.47):
+                    x = int(hx + (np.cos(a) * R - dx) * D / s); y = int(top + (0.5 + up + np.sin(a) * R) * D / s)
+                    if not (0 <= x < w and 0 <= y < h and m[y, x] > 127):
+                        if 35 <= g <= 145: hole += 1
+                        else: side += 1
+            if hid / tot > 0.02: hole += 1000
+            c = hole * 100 + side * 0.12 + abs(sh - 0.55) * 14 + abs(dx) * 8 + abs(up - OUT) * 12
+            if best is None or c < best[0]: best = (c, s, dx, hole, up)
+    if best is None: return 'the photo is too small'
+    return ('the main man covers his face' if best[3] >= 1000 else 'his body does not fill the ring (%d)' % best[3]) if best[3] else (best[1], best[2], best[4])
+
+def place(M, D=D, side='', ylo=0.0, yhi=1.0, over=0.10, head=None):
     """circle centre: tucked a little behind the scorer (about 10%, never over 18% hidden), its middle never hidden, high up in a corner, clear of the mark and the score box"""
     k = 12; sm = np.asarray(M.resize((W // k, H // k))) > 100; sh, sw = sm.shape; r = D / 2 / k
     yy, xx = np.mgrid[-int(r):int(r) + 1, -int(r):int(r) + 1]; dd = xx * xx + yy * yy; full = dd <= r * r; core = dd <= (0.62 * r) ** 2
-    best = None
-    for cy in range(int(D / 2 + 150), int(BOX_TOP - 70 - D / 2), 24):
+    best = None; edge = []
+    if head:      # the outline of his head: the ring starts behind his hair or ear, as on the new cards
+        hx, ht, hh = head; c = int(np.clip(hx / k, 0, sw - 1)); lim = 0.75 * hh / k
+        for Y in range(int(max(0, (ht + 0.05 * hh) / k)), int(min(sh, (ht + 0.75 * hh) / k))):
+            a = b = c
+            if not sm[Y, c]: continue
+            while a > 0 and sm[Y, a - 1] and c - a < lim: a -= 1
+            while b < sw - 1 and sm[Y, b + 1] and b - c < lim: b += 1
+            edge.append((Y * k, a * k, (b + 1) * k))
+    for cy in range(int(D / 2 + (OUT * D + 100 if FC else 150)), int(BOX_TOP - 70 - D / 2), 24):
         if not (ylo * H <= cy <= yhi * H): continue
-        for cx in range(int(D / 2 + 70), int(W - D / 2 - 70), 24):
+        for cx in range(int(D / 2 + (52 if FC else 70)), int(W - D / 2 - (52 if FC else 70)) + 1, 24):
             if (side == 'left' and cx > W / 2) or (side == 'right' and cx < W / 2): continue   # only the corner the check found calm and empty
             if not (cx + D / 2 < MARK[0] or cx - D / 2 > MARK[2] or cy + D / 2 < MARK[1] or cy - D / 2 > MARK[3]): continue
             X, Y = int(cx / k), int(cy / k); y0, x0 = Y - int(r), X - int(r)
             if y0 < 0 or x0 < 0 or y0 + full.shape[0] > sh or x0 + full.shape[1] > sw: continue
             win = sm[y0:y0 + full.shape[0], x0:x0 + full.shape[1]]
             f = (win & full).sum() / full.sum(); c = (win & core).sum() / full.sum()
-            if f > 0.18: continue                                     # mostly in the open: never squeezed between heads
+            if head:
+                R = D / 2 + RING; der = max([(e - (cx - np.sqrt(R * R - (y - cy) ** 2)) if cx > hx else cx + np.sqrt(R * R - (y - cy) ** 2) - l) for y, l, e in edge if abs(y - cy) < R] or [-999])
+                if not 24 <= der <= 180: continue
+            if f > (0.24 if head else 0.18): continue                                     # mostly in the open: never squeezed between heads
             cost = abs(f - over) * 6 + c * 40 + cy / H * 2.0 + min(cx, W - cx) / W * 1.6 + (0.3 if cx < W / 2 else 0)   # high up, out in a corner (right preferred), like the reference cards
             if best is None or cost < best[0]: best = (cost, cx, cy, float(f), float(c))
     return best
@@ -133,7 +231,7 @@ def find_reaction(job, notes):
             im = load(url); mk = cut(im); hd = head_box(heads.get(url), im, mk); p = person(mk, hd[0] + hd[2] / 2 if hd else None)
             if p: p['head'] = hd
             if not p: notes.append('no person: ' + cap[:40]); continue
-            if (not hd and p['share'] < 0.62) or p['wfrac'] > (0.95 if NEAR and hd else 0.7 if SHARE > 0.35 else 0.85) or p['hh'] < im.height * 0.07 or p['top'] < 2:
+            if (not hd and p['share'] < 0.62) or p['wfrac'] > (0.99 if FC and hd else 0.95 if NEAR and hd else 0.7 if SHARE > 0.35 else 0.85) or p['hh'] < im.height * 0.07 or p['top'] < 2:
                 notes.append('not one clear person (share %.2f, width %.2f, head %d): %s' % (p['share'], p['wfrac'], p['hh'], cap[:40])); continue
             yield im, mk, p, cap
         except Exception as e: notes.append('reaction failed: ' + str(e)[:80])
@@ -204,10 +302,11 @@ def fine_head(rp, rm, hx, top, hh, notes):
         sd = np.sqrt(np.maximum(cv2.blur(g * g, (kw, kw)) - cv2.blur(g, (kw, kw)) ** 2, 0))
         flat = (np.abs(sm - bgc).max(-1) < 22) & (sd < 9) & (sure == 0) & (((xx - hx) / (0.42 * hh)) ** 2 + ((yy - cy) / (0.47 * hh)) ** 2 > 1); reach = cv2.connectedComponents((flat | (far0 == 0)).astype(np.uint8))[1]
         tri[flat & np.isin(reach, np.unique(reach[far0 == 0]))] = 0.0
-        rgb = np.asarray(c).astype(np.float64) / 255; al = np.clip(estimate_alpha_cf(cv2.GaussianBlur(rgb, (0, 0), 0.9), tri), 0, 1)
+        rgb = np.asarray(c).astype(np.float64) / 255; al = np.zeros(tri.shape) if FC else np.clip(estimate_alpha_cf(cv2.GaussianBlur(rgb, (0, 0), 0.9), tri), 0, 1)
         # a background as dark as his hair: colours cannot tell them apart there, so the cut-out decides (a dark rest beside dark hair is not seen)
         lum = np.array([0.299, 0.587, 0.114]); dk = np.clip((135 - bgc @ lum) / 25, 0, 1) * np.clip((115 - sm @ lum) / 25, 0, 1)
         al = np.maximum(al, np.clip((a / 255.0 - 0.15) / 0.85, 0, 1) * dk)
+        if FC: al = np.clip((a / 255.0 - 0.04) / 0.92, 0, 1)      # the new model's own edge, as on the new cards
         fg = estimate_foreground_ml(rgb, al)
         m2 = al * 255.0; far[y0:y1, x0:x1] = part * (1 - w) + m2 * w
         ph = np.asarray(rp).astype(np.float64).copy(); ph[y0:y1, x0:x1] = np.clip(fg, 0, 1) * 255
@@ -238,7 +337,8 @@ def front(card, M, cx, cy, D, notes):
         tri = np.full(m0.shape, 0.5); tri[sure > 0] = 1.0; tri[far | (flat & np.isin(lab, np.unique(lab[far])))] = 0.0
         if not (tri == 1).any() or not (tri == 0).any(): return M, None
         rgb = rgb8.astype(np.float64) / 255; soft = cv2.GaussianBlur(rgb, (0, 0), 0.8); big = max(tri.shape)
-        if big > 1250:      # a crest asks for a much wider area than a circle: worked out at a smaller size, otherwise it takes minutes
+        if FC: al = near / 255.0 * (some > 0)
+        elif big > 1250:      # a crest asks for a much wider area than a circle: worked out at a smaller size, otherwise it takes minutes
             k = 900 / big; sz = (int(tri.shape[1] * k), int(tri.shape[0] * k)); al = cv2.resize(estimate_alpha_cf(cv2.resize(soft, sz, interpolation=cv2.INTER_AREA), cv2.resize(tri, sz, interpolation=cv2.INTER_NEAREST)), tri.shape[::-1], interpolation=cv2.INTER_CUBIC); al[tri == 1] = 1; al[tri == 0] = 0
         else: al = estimate_alpha_cf(soft, tri)
         al = np.clip(al, 0, 1)
@@ -322,7 +422,7 @@ def layout(src, notes):
         if w > ph.width * 1.004 or h > ph.height * 1.004: break
         w = min(w, ph.width); h = min(h, ph.height)      # n8n rounds the photo's size: a full-height crop can be half a pixel too tall
         y = min(max(0, c0['y'] - (h - c0['h']) * 0.10), ph.height - h)
-        for sh in (0, 0.16, -0.16, 0.26, -0.26):
+        for sh in ((0, 0.08, -0.08, 0.16, -0.16, 0.26, -0.26) if FC else (0, 0.16, -0.16, 0.26, -0.26)):
             x = c0['x'] + c0['w'] / 2 - w / 2 + sh * w
             if x < 0 or x + w > ph.width: continue
             bx = tuple(int(round(v)) for v in (x, y, x + w, y + h))
@@ -343,6 +443,7 @@ def layout(src, notes):
     # owner rule, 21 Dec 2026 (measured on the approved circle cards): the scorer's head sits near the middle (43-53% across), its height
     # is about 15-18% of the card, its top 6-16% down; the circle (about a third of the card wide) is beside his head, at its height.
     # Every frame is scored against that layout and the closest wins; a frame with the scorer pushed to an edge or blown up is never used.
+    MH = main_head(ph, box, src.get('head')) if FC else None
     tight = False; best = None; by = {}; why = 'no room for the circle'; seen = {}
     def miss(k, v):
         if k not in seen or v < seen[k][0]: seen[k] = (v, k)
@@ -351,23 +452,26 @@ def layout(src, notes):
         if z < 1 and not tight and not NEAR:      # the second round gets its own cut-out, so cards that fitted before stay exactly as they were
             tight = True; bl = (min(o[1][0] for o in near), min(o[1][1] for o in near), max(o[1][2] for o in near), max(o[1][3] for o in near)); ML = cut(ph.crop(bl))
         Mz = ML.crop((b[0] - bl[0], b[1] - bl[1], b[2] - bl[0], b[3] - bl[1])).resize((W, H), Image.LANCZOS).filter(ImageFilter.GaussianBlur(1))
-        hp = person(Mz)
+        at = None
+        if FC and MH: at = ((MH[0] - b[0]) / (b[2] - b[0]) * W, (MH[1] - b[1]) / (b[3] - b[1]) * H, MH[2] / (b[3] - b[1]) * H)
+        hp = person(Mz, at[0] if at else None)
         if not hp: continue
+        if at: at = true_head(np.asarray(Mz), *at); hp.update(hx=at[0], top=at[1], hh=at[2])
         hxr, hhr, tpr = hp['hx'] / W, hp['hh'] / H, hp['top'] / H
         near_ok = (SHARE < 0.35 or NEAR and 0.025 <= tpr and tpr + hhr <= 0.60) and 0.24 <= hxr <= 0.62 and 0.11 <= hhr <= 0.80 and 0.0 <= tpr <= 0.22      # his own old picture (owner, 23 Dec 2026, Klopp): a close portrait is welcome too, he may stand a little to the left
         if NEAR and tpr < 0.025 and hp['top'] < 60: miss('his head would touch the top edge', 3); continue
-        if not near_ok and (not (0.34 <= hxr <= 0.62) or not (0.11 <= hhr <= 0.22) or not (0.04 <= tpr <= 0.22)):
+        if not near_ok and (not ((0.38 if FC and src.get('side') == 'left' else 0.34) <= hxr <= (0.66 if FC and src.get('side') == 'left' else 0.62)) or not (0.11 <= hhr <= (0.36 if FC else 0.22)) or not ((0.015 if FC else 0.04) <= tpr <= 0.22)):
             miss('layout x %.2f head %.2f top %.2f z %.2f' % (hxr, hhr, tpr, z), abs(hxr - 0.48) + abs(hhr - 0.165)); continue
         # owner rule, 21 Dec 2026: the circle is not one fixed size. It follows the scorer: about 1.6 times his head, never under 620 (29% of the
         # card width) and never over 820 (38%); its middle stays near the height of his head, on the free side.
         # a team-mate cut in half at the left or right edge looks careless: such a frame costs points
         ms = np.asarray(Mz.resize((216, 270))) > 120; ga, gb = hp['a'] / W * 216, hp['b'] / W * 216
         cutoff = max(float(ms[20:190, :10].mean()) if ga > 14 else 0.0, float(ms[20:190, -10:].mean()) if gb < 202 else 0.0)
-        ideal = min(DMAX, max(DMIN, 1.62 * hhr * H)); hc = tpr + hhr / 2
+        ideal = 920 if FC else min(DMAX, max(DMIN, 1.62 * hhr * H)); hc = tpr + hhr / 2
         if near_ok: hc = min(hc, 0.24)
         if NEAR: ideal = 900
-        for d in ((940, 880) + SIZES if NEAR else SIZES):
-            r0 = place(Mz, d, src.get('side') or '', max(0.12, hc - 0.10), min(0.40, hc + 0.14))
+        for d in (FC_SIZES if FC else (940, 880) + SIZES if NEAR else SIZES):
+            r0 = place(Mz, d, src.get('side') or '', max(0.12, hc - 0.10), min(0.40, hc + (0.18 if FC else 0.14)), head=(hp['hx'], hp['top'], hp['hh']) if FC else None)
             if not r0: miss('no circle spot (x %.2f z %.2f)' % (hxr, z), 1); continue
             if r0[4] > 0.004 or r0[3] > 0.30: miss('scorer covers the circle', 2); continue
             lay = cutoff * 9 + abs(hxr - (0.42 if near_ok and hhr > 0.22 else 0.48)) * 4 + abs(hhr - (0.24 if NEAR else 0.165)) * (3 if near_ok else 12) + abs(tpr - 0.11) * 3 + abs(z - 1) * 1.2 + abs(d - ideal) / ideal * 3 + r0[0]   # open the frame only as far as needed
@@ -390,14 +494,14 @@ def grown(use, side, hh, rp):
     return None
 
 def build(job):
-    global D, SHARE, NEAR
-    NEAR = job.get('near') is True
+    global D, SHARE, NEAR, FC
+    NEAR = job.get('near') is True; FC = job.get('stil') == 'fc'
     try: SHARE = min(0.52 if NEAR else 0.40, max(0.22, float(job.get('share') or (0.50 if NEAR else 0.40))))
     except (TypeError, ValueError): SHARE = 0.40
     notes = []
     # the main photo first, then up to three other photos the card accepted: the first one that fits the circle layout is used (owner, 21 Dec 2026)
-    opts = [dict(photo=job['photo'], crop=job['crop'], pw=job.get('pw'), side=job.get('side') or '')]
-    opts += [dict(photo=a['photo'], crop=a['crop'], pw=a.get('pw'), side=a.get('side') or '') for a in (job.get('alts') or [])[:3]
+    opts = [dict(photo=job['photo'], crop=job['crop'], pw=job.get('pw'), side=job.get('side') or '', head=job.get('head'))]
+    opts += [dict(photo=a['photo'], crop=a['crop'], pw=a.get('pw'), side=a.get('side') or '', head=a.get('head')) for a in (job.get('alts') or [])[:3]
              if isinstance(a, dict) and re.match(r'https://', str(a.get('photo') or '')) and isinstance(a.get('crop'), dict)]
     if NEAR and job.get('words') is True: opts += [dict(o, long=True) for o in opts]
     L = None; pick = 0; whys = []
@@ -423,12 +527,21 @@ def build(job):
         fb = q.get('head') or face_box(rp, q)
         hh, hx, top = (fb[3] * 1.45, fb[0] + fb[2] / 2, fb[1] - 0.30 * fb[3]) if fb else (q['hh'], q['hx'], q['top'])
         # the circle also follows the quality of this photo: the largest size at which his face is not enlarged more than 2.6 times
-        fit = [d for d in sorted(L['by'], reverse=True) if max(SHARE * d / hh, d / rp.width, d / rp.height) <= 2.65]
+        fit = [d for d in sorted(L['by'], reverse=True) if (0.49 * d / hh if FC else max(SHARE * d / hh, d / rp.width, d / rp.height)) <= 2.65]
         use = L['best'] if D0 in fit else L['by'][fit[0]] if fit else L['by'][min(L['by'])]
         if big_try:
             use = grown(use, src.get('side') or '', hh, rp)
             if not use: continue      # no room or no need: the next round draws the size as before
         _, r0, M, box, D, z, hxr, hhr = use; cost, cx, cy, f, core = r0
+        if FC:
+            hx, top, hh = true_head(np.asarray(rm), hx, top, hh); fm, clean = fine_head(rp, rm, hx, top, hh, notes); own = np.asarray(fm).copy(); own[:, :max(0, int(q['a'] - 6))] = 0; own[:, int(q['b'] + 6):] = 0
+            st = fc_stand(own, hx, top, hh, D, np.asarray(M), cx, cy)
+            if isinstance(st, str): notes.append(st + ' (head %d px): ' % hh + cap[:40]); continue
+            s, dx, up_ = st; rw, rh = int(rp.width * s), int(rp.height * s); ox = int(cx + dx * D - hx * s); oy = int(cy - (0.5 + up_) * D - top * s)
+            sil = silhouette(fm, q, rw, rh, ox, oy); bt = bitten(sil, silhouette(rm, q, rw, rh, ox, oy), cx, cy, D, hh * s)
+            w = pops(sil, cx, cy, D, ox + hx * s, oy + (top + hh / 2) * s, hh * s) or ('a part of him is cut off by the edge of the photo' if sawn(sil, cx, cy, D, ox, oy, rw) else 'the ring would run over his head (%.2f)' % bt if bt > 0.045 else '')
+            if w: notes.append('head cannot come out cleanly, ' + w + ': ' + cap[:40]); continue
+            got = True; break
         s = max((0.42 if within else SHARE) * D / hh, D / rp.width, D / rp.height)
         if s > 2.65: notes.append('reaction photo too small (x%.1f): %s' % (s, cap[:40])); continue   # a blown-up face is soft
         rw, rh = int(rp.width * s), int(rp.height * s)
@@ -465,10 +578,11 @@ def build(job):
     ring = Image.new('L', (W, H), 0); ring.paste(disc(D + 2 * RING), (int(cx - D / 2 - RING), int(cy - D / 2 - RING)))
     layer = Image.composite(Image.new('RGBA', (W, H), (255, 255, 255, 255)), layer, ring)
     inside = Image.new('L', (W, H), 0); inside.paste(disc(D), (int(cx - D / 2), int(cy - D / 2)))
-    layer = Image.composite(photo, layer, inside)
+    if FC: ins = Image.new('RGBA', (W, H), LAV + (255,)); man = Image.new('RGBA', (W, H), (0, 0, 0, 0)); man.paste(clean.convert('RGBA').resize((rw, rh), Image.LANCZOS), (ox, oy)); man.putalpha(sil); photo_in = Image.alpha_composite(ins, man)
+    layer = Image.composite(photo_in if FC else photo, layer, inside)
     up = Image.new('L', (W, H), 0); ImageDraw.Draw(up).rectangle((0, 0, W, int(cy - 0.12 * D)), fill=255)
     pop = Image.new('RGBA', (W, H), (0, 0, 0, 0)); pop.paste(clean.resize((rw, rh), Image.LANCZOS), (ox, oy))
-    head = Image.composite(photo, pop, inside); head.putalpha(ImageChops.multiply(sil, up)); layer = Image.alpha_composite(layer, head)      # his whole head and hair, exactly as cut out
+    head = pop if FC else Image.composite(photo, pop, inside); head.putalpha(ImageChops.multiply(sil, up)); layer = Image.alpha_composite(layer, head)      # his whole head and hair, exactly as cut out
     # the scorer stays in front: cut him out of the circle layer
     seen = layer; MF, CF = front(ph.crop(box).resize((W, H), Image.LANCZOS).convert('RGB'), M, cx, cy, D, notes)
     if CF is None: a = ImageChops.multiply(layer.getchannel('A'), ImageChops.invert(MF)); layer = layer.copy()

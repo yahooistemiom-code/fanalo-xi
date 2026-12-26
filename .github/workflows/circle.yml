@@ -19,7 +19,8 @@ jobs:
           path: |
             ~/.cache/pip
             ~/.u2net
-          key: circle-v1
+          key: circle-v2
+          restore-keys: circle-v1
       - run: pip install -q "rembg[cpu]" pillow numpy "opencv-python-headless<5"
       - name: draw
         run: python code/circle.py
