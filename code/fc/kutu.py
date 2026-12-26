@@ -8,6 +8,20 @@ import base64, concurrent.futures as cf, json, os, re, subprocess, sys, tempfile
 import numpy as np, cv2
 KOK = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, KOK)
 MODEL = os.environ.setdefault('FC_MODEL', KOK + '/model'); T0 = time.time(); UA = {'User-Agent': 'FanaloMatchDesk/1.0', 'Accept': 'image/jpeg,image/png,image/webp,*/*'}
+ESKI, ESKI_URL = {}, 'https://raw.githubusercontent.com/yahooistemiom-code/fanalo-xi/main/crest/%s.jpg'   # the 565 approved club and country photos
+def eski_kulup(slug):
+    """the approved photo of a club or country as it is, or None. Two tries, a whole 1080x1350 JPEG or nothing"""
+    if not slug: return None
+    if slug in ESKI: return ESKI[slug]
+    k = json.load(open(next(p for p in (KOK + '/kart/kulup.json', KOK + '/../kart/kulup.json') if os.path.exists(p)))).get(slug); b = None
+    for sn in (6, 12) if k else ():
+        try:
+            with urllib.request.urlopen(urllib.request.Request(ESKI_URL % k['id'], headers=UA), timeout=sn) as r: b = r.read()
+            im = cv2.imdecode(np.frombuffer(b, 'u1'), 1)
+            if im is not None and im.shape[:2] == (1350, 1080) and b[:2] == b'\xff\xd8' and b.rstrip(b'\0')[-2:] == b'\xff\xd9': ESKI[slug] = b; return b
+        except Exception: pass
+        b = None
+    return b
 SURE, YES, GAP, OTHER, LOW = .50, .42, .05, .50, .30           # face likeness: arsiv/arastirma/foto-yuz (61,621 wrong pairs, none over SURE)
 DAIRE = 230                                                    # radius of the circle on the 1080 card (41-44 % of its width, YARICAP in yer.mjs)
 BUYUT = 1.62                                                   # a photo is enlarged at most this much on the 1080 card
@@ -441,9 +455,13 @@ def calis(J, klasor):
             if u: continue
             def al(n):
                 im = cv2.imread(f'{klasor}/{n}.png'); im = cv2.resize(im, (1080, 1350), interpolation=cv2.INTER_AREA) if im.shape[1] != 1080 else im; y = f'{klasor}/{n}.jpg'; cv2.imwrite(y, im, [1, 93]); return y, im
+            def eski(n):                                       # the club's photo is the old desk's own file, byte for byte (Derin, 26 Dec); drawn again only if it cannot be had
+                b = eski_kulup(s.get('crest'))
+                if not b: return al(n)
+                y = f'{klasor}/{n}.jpg'; open(y, 'wb').write(b); return y, cv2.imread(y)
             (y, im), ek = al(ad), {}; say(s['t'], 'cizildi')
             if s['t'] == 'cift':                               # one post, two photos. bak = both beside each other, only for the last look
-                y2, im2 = al(ad + '-2'); b = f'{klasor}/{ad}-bak.jpg'; cv2.imwrite(b, cv2.resize(np.hstack([im, np.full((1350, 24, 3), 255, 'u1'), im2]), None, fx=.6, fy=.6, interpolation=cv2.INTER_AREA), [1, 86]); ek = dict(jpg2=y2, bak=b)
+                y2, im2 = eski(ad + '-2') if s.get('crest') and not iki else al(ad + '-2'); b = f'{klasor}/{ad}-bak.jpg'; cv2.imwrite(b, cv2.resize(np.hstack([im, np.full((1350, 24, 3), 255, 'u1'), im2]), None, fx=.6, fy=.6, interpolation=cv2.INTER_AREA), [1, 86]); ek = dict(jpg2=y2, bak=b)
             kart.append(dict(sira=si, t=s['t'], jpg=y, **ek, spec={k: v for k, v in s.items() if k != 'klasik'}, olcu=olcu.get(ad), foto=[dict(u=x['p']['u'], b=x['p'].get('b'), d=x['d'], kim=x['kim']) for x in (a, ikinci) if x]))
     return dict(ok=bool(kart), neden='' if kart else 'hicbir kart kapidan gecmedi', kart=kart, dene=dene, elenen=neden)
 
