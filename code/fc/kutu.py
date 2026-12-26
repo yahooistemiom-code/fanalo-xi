@@ -11,6 +11,7 @@ MODEL = os.environ.setdefault('FC_MODEL', KOK + '/model'); T0 = time.time(); UA 
 SURE, YES, GAP, OTHER, LOW = .50, .42, .05, .50, .30           # face likeness: arsiv/arastirma/foto-yuz (61,621 wrong pairs, none over SURE)
 DAIRE = 230                                                    # radius of the circle on the 1080 card (41-44 % of its width, YARICAP in yer.mjs)
 BUYUT = 1.62                                                   # a photo is enlarged at most this much on the 1080 card
+TEK_ADAM = {'temiz', 'soz', 'uc', 'takim', 'liste', 'form', 'kalan', 'sezon'}   # old-look cards with one man alone: he as a whole stands in the middle
 KESIK_MAN = {'kiyas', 'duello', 'haber', 'arma', 'kelimeArka', 'rekor', 'ikiAn'}   # templates where something stands behind him
 TAM = {'kiyas', 'arma', 'kelimeArka', 'rekor'}                 # ... and the photo behind him is darker or tinted: the whole body is cut
 YER = {k: tuple(v) for k, v in json.load(open(next(p for p in (KOK + '/kart/yer.json', KOK + '/../kart/yer.json') if os.path.exists(p)))).items() if k != '_'}   # one table for the page and this filter
@@ -272,12 +273,27 @@ class Kes:
                     c, lab = cv2.connectedComponents((al > .5).astype('u1')); hx, hy = int(a['yuz'][0] + a['yuz'][2] / 2), int(a['yuz'][1] + a['yuz'][3] / 2); keep = cv2.dilate((lab == lab[hy, hx]).astype('u1'), np.ones((25, 25), 'u1')); al = al * keep if lab[hy, hx] else al
                 rgb[y0:y1, x0:x1] = near[..., :3]; p = f"{klasor}/kesik-{a['d']}-{int(tam)}.png"; cv2.imwrite(p, np.dstack([rgb, (al.clip(0, 1) * 255).astype('u1')]), [cv2.IMWRITE_PNG_COMPRESSION, 1]); out = dict(kesik=p, kafa=r.kafa)
         s.hafiza[key] = (out, r.neden); return s.hafiza[key]
-    def logoda(s, a, yer):
-        """share of our logo's place (card x 50-154, y 48-153) that lies on his body. yer = left, top, width of the photo on the card"""
+    def govde(s, a):
+        """every person in the photo as a mask, once per photo"""
         from kesim import Kesici
         if 'govde' not in a:
             with Saat('kesim'): s.k = s.k or Kesici(MODEL, S); a['govde'] = s.k.alfa(cv2.cvtColor(a['im'], cv2.COLOR_BGR2RGB).astype('f4') / 255) > .5
-        H, W = a['govde'].shape; k = yer[2] / W; x0, x1, y0, y1 = [int(round(v)) for v in ((50 - yer[0]) / k, (154 - yer[0]) / k, (48 - yer[1]) / k, (153 - yer[1]) / k)]; p = a['govde'][max(0, y0):max(0, min(H, y1)), max(0, x0):max(0, min(W, x1))]
+        return a['govde']
+    def ortasi(s, a, y, tepe=None):
+        """where the middle of the card should lie on his face, so that he as a whole (head AND body) stands in the middle (Derin, 26 Dec: Bellingham's head was in the middle, his body leaned out to the right). -> cx for stand(), None = already fine"""
+        M = s.govde(a); H, W = M.shape; x, yy, w, h = a['yuz']; hx = x + w / 2; k, t, _ = dur_klasik(W, H, a['yuz'], y, tepe); ht = tepe if tepe is not None else yy - .35 * h; l = y['cx'] - hx * k; ust = t - ht * k
+        y0, y1 = int(max(0, ht)), int(min(H, (905 - ust) / k)); x0, x1 = int(max(0, -l / k)), int(min(W, (1080 - l) / k))
+        if y1 - y0 < 20 or x1 - x0 < 20: return None
+        P = M[y0:y1, x0:x1].astype('u1'); P = cv2.resize(P, (max(8, int((x1 - x0) * k / 4)), max(8, int((y1 - y0) * k / 4))), interpolation=cv2.INTER_NEAREST); n, L = cv2.connectedComponents(P)
+        i = L[min(P.shape[0] - 1, max(0, int((yy + h / 2 - y0) * k / 4))), min(P.shape[1] - 1, max(0, int((hx - x0) * k / 4)))]
+        if not i: return None
+        kol = (L == i).sum(0); orta = (kol * np.arange(len(kol))).sum() / max(1, kol.sum()) * 4 + max(0., l)      # his middle on the card
+        d = max(-95., min(95., -.62 * (orta - y['cx']))); d = min(d, -l) if d > 0 else max(d, 1080 - W * k - l) if d < 0 else 0      # never past the edge of the photo, never bigger for it
+        return round(y['cx'] + d, 1) if abs(d) >= 14 else None
+    def logoda(s, a, yer):
+        """share of our logo's place (card x 50-154, y 48-153) that lies on his body. yer = left, top, width of the photo on the card"""
+        from kesim import Kesici
+        H, W = s.govde(a).shape; k = yer[2] / W; x0, x1, y0, y1 = [int(round(v)) for v in ((50 - yer[0]) / k, (154 - yer[0]) / k, (48 - yer[1]) / k, (153 - yer[1]) / k)]; p = a['govde'][max(0, y0):max(0, min(H, y1)), max(0, x0):max(0, min(W, x1))]
         return float(p.sum()) / max(1, (x1 - x0) * (y1 - y0))
     def tepe(s, a):
         from kesim import Kesici
@@ -398,6 +414,9 @@ def calis(J, klasor):
                 if t['kesik']: dene.append((s['t'], 'kafa ustten kesik')); continue
             if s.get('tablo') and a.get('insan') is None: a['insan'], a['kafa'] = insanlar(kes, a['im'], a['yuzler'])
             q['man'] = foto_yaz(a, klasor, kesik, tepe)
+            if s.get('klasik') and s['t'] in TEK_ADAM and not iki and not s.get('crest') and not s.get('konu') and a['yuz'] and a['kim'] != 'yer' and not a.get('yuzler'):
+                cx = kes.ortasi(a, klasik_yer(s), tepe)
+                if cx: q['yer'] = dict(cx=cx)
             if not q.get('tint'): q.pop('tint', None)
             if s.get('klasik') and s.get('carpi') and os.path.exists(f'{KOK}/kart/arma/{a_}-beyaz.png') and (lambda c: c and int(c[1:3], 16) > 1.6 * max(int(c[3:5], 16), int(c[5:7], 16)))(renk(a_)): q['beyaz'] = 1   # a red X on a red crest: the white crest
             elif s.get('carpi') and not s.get('klasik') and os.path.exists(f'{KOK}/kart/arma/{a_}-beyaz.png') and (lambda c: c and int(c[1:3], 16) > 1.6 * max(int(c[3:5], 16), int(c[5:7], 16)))(renk(a_)): q['crest'] = a_ + '-beyaz'   # a red X on a red crest: the white crest
