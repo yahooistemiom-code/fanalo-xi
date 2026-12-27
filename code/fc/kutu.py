@@ -30,6 +30,7 @@ def eski_kulup(slug):
         except Exception: pass
         b = None
     return b
+TANI = .363                                                    # proof photos only: the face model's own published limit for "the same man"; old photos of legends stay below YES, and here the title names him too
 SURE, YES, GAP, OTHER, LOW = .50, .42, .05, .50, .30           # face likeness: arsiv/arastirma/foto-yuz (61,621 wrong pairs, none over SURE)
 DAIRE = 230                                                    # radius of the circle on the 1080 card (41-44 % of its width, YARICAP in yer.mjs)
 NET_IYI = .9                                                 # the big man: while a photo this sharp is there, a softer one is not even offered. What passes in the small ring is not good enough for the whole card (Maresca, 26 Dec: refused at 1.17, liked at 0.76)
@@ -281,7 +282,8 @@ def pafta(A, yol):
     n = min(8, len(A)); hu = []
     for i, a in enumerate(A[:n]):
         im, H, W = a['im'], *a['im'].shape[:2]
-        if a['yuz']: k = 384 / 1080 * a['k']; hx = a['yuz'][0] + a['yuz'][2] / 2; x0 = min(max(0, hx - 192 / k), max(0, W - 384 / k)); y0 = min(max(0, a['yuz'][1] - .6 * a['yuz'][3]), max(0, H - 480 / k))
+        if a.get('kare'): x0, y0, k = a['kare'][0], a['kare'][1], 384 / a['kare'][2]   # exactly the crop that will be posted
+        elif a['yuz']: k = 384 / 1080 * a['k']; hx = a['yuz'][0] + a['yuz'][2] / 2; x0 = min(max(0, hx - 192 / k), max(0, W - 384 / k)); y0 = min(max(0, a['yuz'][1] - .6 * a['yuz'][3]), max(0, H - 480 / k))
         else: k = max(384 / W, 480 / H); x0, y0 = (W - 384 / k) / 2, (H - 480 / k) / 2
         c = cv2.warpAffine(im, np.float32([[k, 0, -x0 * k], [0, k, -y0 * k]]), (384, 480), flags=cv2.INTER_AREA); cv2.rectangle(c, (0, 0), (58, 50), (0, 0, 0), -1); cv2.putText(c, str(i + 1), (12, 38), 0, 1.2, (0, 255, 255), 3); hu.append(c)
     while len(hu) % 4: hu.append(np.zeros((480, 384, 3), 'u1'))
@@ -516,6 +518,78 @@ def calis(J, klasor):
             kart.append(dict(sira=si, t=s['t'], jpg=y, **ek, spec={k: 'haber-foto' if k == 'konu' and '/' in str(v) else v for k, v in s0.items() if k != 'klasik'}, olcu=olcu.get(ad), foto=[dict(u=x['p']['u'], b=x['p'].get('b'), d=x['d'], kim=x['kim']) for x in (a, ikinci) if x]))
     return dict(ok=bool(kart), neden='' if kart else 'hicbir kart kapidan gecmedi', kart=kart, dene=dene, elenen=neden)
 
+def olc_kanit(b, cift, kim, yasak):
+    """a proof photo: TWO named men in one picture -> the 4:5 crop with both whole, or why not. The title already names both; here at least one face must be known to us and the other may not be somebody else we know"""
+    import foto
+    im = foto.open_image(b)
+    if im is None: return None, 'acilmadi'
+    if min(im.shape[:2]) < 420: return None, 'kucuk'
+    if max(im.shape[:2]) > 3000: k = 3000 / max(im.shape[:2]); im = cv2.resize(im, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
+    H, W = im.shape[:2]; m = foto.measure(im); d = dhash(im)
+    F = [f for f in m['faces'] if 'vec' in f and f['h'] >= 40 and f['score'] >= .6]
+    if len(F) < 2: return None, 'iki yuz yok'
+    if m['text'] or m['seam'][0] > .62: return None, 'yazi ya da kolaj'
+    en = max(f['h'] for f in F); B = [f for f in F if f['h'] >= .45 * en]
+    if len(B) < 2: return None, 'iki yuz yok'
+    if len(B) > 4: return None, 'kalabalik'
+    def ben(i, f): return float((kim.ben[i] @ f['vec']).max()) if len(kim.ben[i]) else 0.
+    S = [[ben(i, f) for f in B] for i in cift]; n = len(B)
+    (p, q) = max(((x, y) for x in range(n) for y in range(n) if x != y), key=lambda z: S[0][z[0]] + S[1][z[1]] + .1 * (B[z[0]]['h'] + B[z[1]]['h']) / en)
+    s0, s1 = S[0][p], S[1][q]
+    if max(s0, s1) < TANI: return None, 'ikisi de taninmadi'      # nobody we know: the title alone proves nothing
+    for i, f, s in ((cift[0], B[p], s0), (cift[1], B[q], s1)):    # the one we did not recognise: surely another known man?
+        o = float((kim.baska[i] @ f['vec']).max()) if len(kim.baska[i]) else 0.
+        if s < TANI and o >= OTHER or o > s + .1 and o >= YES: return None, 'baska kisi'
+    f, g = B[p], B[q]; uc = [h for h in B if h is not f and h is not g and h['h'] > .8 * min(f['h'], g['h'])]
+    if any(h.get('sharp', 1) < .08 for h in (f, g)): return None, 'bulanik'
+    x0, x1 = min(h['x'] - .4 * h['w'] for h in (f, g)), max(h['x'] + 1.4 * h['w'] for h in (f, g)); y0, y1 = min(h['y'] - .5 * h['h'] for h in (f, g)), max(h['y'] + h['h'] * 1.3 for h in (f, g))
+    if y0 < -.15 * en or x0 < -.3 * en or x1 > W + .3 * en: return None, 'kafa kesik'
+    en_cok = min(H, W * 1.25); hc = min(en_cok, max((x1 - x0) / .86 * 1.25, (y1 - y0) / .5, 3.6 * en, 1350 / 1.15))   # as close as the two men allow, never enlarged for nothing
+    if x1 - x0 > .8 * hc * .99: return None, 'yan yana sigmiyor'
+    if y1 - y0 > .72 * hc: return None, 'boylar uymuyor'
+    wc = .8 * hc; kx = min(max(0, (x0 + x1) / 2 - wc / 2), W - wc); ky = min(max(0, y0 - .08 * hc), H - hc)
+    cx = (x0 + x1) / 2
+    if abs(cx - kx - wc / 2) > .05 * wc:                          # the two men belong in the middle (Derin, 27 Dec: "bu ortalama isini cok iyi yapman lazim"): the photo ends too early on one side -> closer, or another photo
+        wc = 2 * min(cx, W - cx); hc = wc / .8
+        if x1 - x0 > wc * .99 or y1 - y0 > .72 * hc or hc < 3 * en: return None, 'ortalanamiyor'
+        kx = min(max(0, cx - wc / 2), W - wc); ky = min(max(0, y0 - .08 * hc), H - hc)
+    if x0 < kx - .25 * en or x1 > kx + wc + .25 * en: return None, 'yan yana sigmiyor'
+    k = 1350 / hc; net = round(k / max(.3, min(1, m['real'])), 2)
+    if k > 2: return None, 'kucuk'
+    kesik = sum(1 for h in m['faces'] if h['h'] > .5 * en and h['score'] > .75 and (h['x'] < kx < h['x'] + h['w'] or h['x'] < kx + wc < h['x'] + h['w'])); d += iz(im, [f[z] for z in 'xywh'])
+    if any(ayni_foto(d, y) for y in yasak): return None, 'daha once kullanildi'
+    return dict(im=im, d=d, yuz=[int(x0), int(y0), int(x1 - x0), int(y1 - y0)], kare=[float(kx), float(ky), float(wc), float(hc)], k=k, net=net, puan=100 + 14 * ((s0 >= TANI) + (s1 >= TANI)) - 12 * len(uc) - 14 * kesik - 18 * max(0, net - .8) - 8 * (f['yaw'] + g['yaw']) + 40 * min(.3, en / hc), kim='yes' if min(s0, s1) >= TANI else 'maybe', benzer=[round(s0, 2), round(s1, 2)]), ''
+
+def kanit(J, klasor):
+    """one post, two proof photos (Maldini with Maradona, Maldini with Ronaldo): nothing is drawn, nothing is written on them, no logo: only the right crop of two real photos"""
+    neden = {}; tur = J.get('tur', 1); A = []
+    with Saat('kimlik'): kim = Kimlik(J['kisi'])
+    say('yuzler', [len(b) for b in kim.ben])
+    for i, L in enumerate(J['foto']):
+        with Saat('indir'): B = hepsini_indir([p['u'] for p in L[:48]], tur > 1)
+        iyi = []; n0 = {}
+        with Saat('olcum'): R = [olc_kanit(b, J['kanit'][i], kim, J.get('yasak') or []) if b else (None, 'inmedi') for b in B]
+        for (a, n), p in sorted(((r, p) for r, p in zip(R, L)), key=lambda x: -(x[0][0]['puan'] if x[0][0] else -999)):
+            if not a: n0[n] = n0.get(n, 0) + 1; continue
+            if a['net'] > 1.4: n0['yumusak'] = n0.get('yumusak', 0) + 1; continue
+            if any(ayni_foto(a['d'], b['d'], 8) for b in iyi): n0['ayni foto'] = n0.get('ayni foto', 0) + 1; continue
+            a['p'] = p; iyi.append(a)
+        A.append(iyi); neden[f'foto{i + 1}'] = n0; say(f'foto {i + 1}: {len(L)} adres, {sum(b is not None for b in B)} indi, {len(iyi)} uygun', json.dumps(n0, ensure_ascii=False))
+    if len(A) < 2 or not A[0] or not A[1]: return dict(ok=False, neden='kanit fotosu eksik', elenen=neden)
+    if J.get('bakis') and J.get('donus'):
+        P = []
+        for i, L in enumerate(A): y = f'{klasor}/pafta{i}.jpg'; n = pafta(L, y); P.append(dict(kisi=i, n=n, jpg=base64.b64encode(open(y, 'rb').read()).decode(), bilgi=[dict(no=j + 1, baslik=(a['p'].get('b') or '')[:110], kim=a['kim'], d=a['d'], net=a.get('net')) for j, a in enumerate(L[:n])]))
+        with Saat('bakis'): c = yolla(J['donus'], dict(asama='secim', no=J.get('no'), paftalar=P), 125)
+        if not c or 'sira' not in c: return dict(ok=False, neden='secim cevabi yok', elenen=neden)
+        A = [[L[n - 1] for n in (c['sira'][i] if i < len(c['sira']) else []) if 0 < n <= len(L)] for i, L in enumerate(A)]; say('secim', [len(x) for x in A])
+        if not A[0] or not A[1]: return dict(ok=False, neden='bakis kanit fotosunu begenmedi', elenen=neden)
+    a = A[0][0]; b = next((x for x in A[1] if not ayni_foto(a['d'], x['d'], 8)), None)
+    if not b: return dict(ok=False, neden='iki foto ayni', elenen=neden)
+    def kes_(x, ad):
+        kx, ky, wc, hc = x['kare']; k = 1080 / wc; im = x['im'][int(ky):int(np.ceil(ky + hc)), int(kx):int(np.ceil(kx + wc))]; im = cv2.resize(im, (1080, 1350), interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_LANCZOS4); y = f'{klasor}/{ad}.jpg'; cv2.imwrite(y, im, [1, 94]); return y, im
+    (y1, i1), (y2, i2) = kes_(a, 'kanit-1'), kes_(b, 'kanit-2'); bak = f'{klasor}/kanit-bak.jpg'; cv2.imwrite(bak, cv2.resize(np.hstack([i1, np.full((1350, 24, 3), 255, 'u1'), i2]), None, fx=.6, fy=.6, interpolation=cv2.INTER_AREA), [1, 88])
+    return dict(ok=True, neden='', kart=[dict(sira=0, t='kanit', jpg=y1, jpg2=y2, bak=bak, spec=J['kart'][0], foto=[dict(u=x['p']['u'], b=x['p'].get('b'), d=x['d'], kim=x['kim'], net=x['net'], benzer=x['benzer']) for x in (a, b)])], elenen=neden)
+
 def meydan(J, klasor):
     """the challenge the desk made by itself: asks for the portraits, draws, one warning = no card"""
     k = J['meydan']; P = J.get('portre') or (yolla(J['donus'], dict(asama='portre', no=J.get('no')), 90) or {}).get('portre') or {}
@@ -535,7 +609,7 @@ def main():
     if len(sys.argv) > 1: J = json.load(open(sys.argv[1]))
     else: J = json.loads(json.load(open(os.environ['GITHUB_EVENT_PATH']))['inputs']['is'])
     klasor = sys.argv[2] if len(sys.argv) > 2 else tempfile.mkdtemp(); os.makedirs(klasor, exist_ok=True); klasor = os.path.abspath(klasor)
-    try: r = meydan(J, klasor) if J.get('meydan') else calis(J, klasor)
+    try: r = meydan(J, klasor) if J.get('meydan') else kanit(J, klasor) if J.get('kanit') else calis(J, klasor)
     except Exception as e: r = dict(ok=False, neden='kutu hatasi ' + type(e).__name__); print(re.sub(r'https?://\S+', '[adres]', traceback.format_exc()))
     r.update(asama='bitti', no=J.get('no'), sure={**sure, 'toplam': round(time.time() - T0, 1)}); say('bitti', r['ok'], r['neden'], json.dumps(r['sure']))
     if J.get('donus'):
