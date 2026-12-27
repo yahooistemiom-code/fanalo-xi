@@ -516,11 +516,26 @@ def calis(J, klasor):
             kart.append(dict(sira=si, t=s['t'], jpg=y, **ek, spec={k: 'haber-foto' if k == 'konu' and '/' in str(v) else v for k, v in s0.items() if k != 'klasik'}, olcu=olcu.get(ad), foto=[dict(u=x['p']['u'], b=x['p'].get('b'), d=x['d'], kim=x['kim']) for x in (a, ikinci) if x]))
     return dict(ok=bool(kart), neden='' if kart else 'hicbir kart kapidan gecmedi', kart=kart, dene=dene, elenen=neden)
 
+def meydan(J, klasor):
+    """the challenge the desk made by itself: asks for the portraits, draws, one warning = no card"""
+    k = J['meydan']; P = J.get('portre') or (yolla(J['donus'], dict(asama='portre', no=J.get('no')), 90) or {}).get('portre') or {}
+    if any(a not in P for a in k['portre']): return dict(ok=False, neden='portre gelmedi')
+    kok = f'{klasor}/portre'
+    for a in k['portre']:
+        if not re.fullmatch(r'[a-z0-9-]+/[a-z0-9-]+', a): return dict(ok=False, neden='portre adi')
+        os.makedirs(f'{kok}/{a.split("/")[0]}', exist_ok=True); open(f'{kok}/{a}.png', 'wb').write(base64.b64decode(P[a]))
+    json.dump(k, open(f'{klasor}/meydan.json', 'w')); d = os.path.dirname(os.path.abspath(__file__)) + '/kart/meydan-ciz.mjs'
+    with Saat('ciz'): r = subprocess.run(['node', d, f'{klasor}/meydan.json', klasor], capture_output=True, text=True, timeout=90, env={**os.environ, 'PORTRE': kok})
+    try: u = json.loads(r.stdout.strip().split('\n')[-1])['uyari']
+    except Exception: u = 'CIZILMEDI'
+    if u: return dict(ok=False, neden=('cizim: ' + u)[:200])
+    im = cv2.resize(cv2.imread(f'{klasor}/meydan.png'), (1080, 1350), interpolation=cv2.INTER_AREA); y = f'{klasor}/meydan.jpg'; cv2.imwrite(y, im, [1, 94]); return dict(ok=True, neden='', kart=[dict(sira=0, t='meydan', jpg=y)])
+
 def main():
     if len(sys.argv) > 1: J = json.load(open(sys.argv[1]))
     else: J = json.loads(json.load(open(os.environ['GITHUB_EVENT_PATH']))['inputs']['is'])
     klasor = sys.argv[2] if len(sys.argv) > 2 else tempfile.mkdtemp(); os.makedirs(klasor, exist_ok=True); klasor = os.path.abspath(klasor)
-    try: r = calis(J, klasor)
+    try: r = meydan(J, klasor) if J.get('meydan') else calis(J, klasor)
     except Exception as e: r = dict(ok=False, neden='kutu hatasi ' + type(e).__name__); print(re.sub(r'https?://\S+', '[adres]', traceback.format_exc()))
     r.update(asama='bitti', no=J.get('no'), sure={**sure, 'toplam': round(time.time() - T0, 1)}); say('bitti', r['ok'], r['neden'], json.dumps(r['sure']))
     if J.get('donus'):
