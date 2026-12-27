@@ -219,7 +219,7 @@ def olc(b, i, kim, yasak, yer, govde=False, gercek=False):
     # closed eyes alone throw nothing out: a strong photo with a natural face may pass (Derin about Endrick, 25 Dec night). Ugly, blurred or comic faces are seen by the photo choice and the last look
     yuzu = -10 * (goz is not None and goz[0] < .5 and f['yaw'] < .5) - 14 * max(0, .62 - f.get('denge', 1)) / .3   # one eye shut; half of the face in the dark
     if yer == 'daire':                                         # same sum as yuvarlakIci() in yer.mjs: head width .72 r (.46 when his body is the news), the body must reach the bottom of the ring and its sides
-        F, son = (.46, 1.2) if govde else (.52, 1.25) if gercek else (.72, 1.33); DAIRE = 224 if gercek else globals()['DAIRE']; k0 = F * DAIRE / yuz[2]; az = 2.12 * DAIRE / max(1, H - (yuz[1] - .30 * yuz[3])); k = max(k0, az); need = k / max(.3, f.get('real', 1) if f['h'] > 90 else m['real']); hx = yuz[0] + yuz[2] / 2
+        F, son = (.46, 1.2) if govde else (.52, 1.25) if gercek else (.72, 1.33); DAIRE = 216 if gercek else globals()['DAIRE']; k0 = F * DAIRE / yuz[2]; az = 2.12 * DAIRE / max(1, H - (yuz[1] - .30 * yuz[3])); k = max(k0, az); need = k / max(.3, f.get('real', 1) if f['h'] > 90 else m['real']); hx = yuz[0] + yuz[2] / 2
         if az > son * k0: return None, 'altta foto kalmiyor'
         if min(hx, W - hx) * k0 * son < (.9 if gercek else .66) * DAIRE: return None, 'yanda foto kalmiyor'   # with the real ground the photo itself must reach the ring's edge
         if k > BUYUT: return None, 'kucuk'
