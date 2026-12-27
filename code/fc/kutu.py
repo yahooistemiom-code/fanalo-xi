@@ -558,7 +558,25 @@ def olc_kanit(b, cift, kim, yasak):
     if k > 2: return None, 'kucuk'
     kesik = sum(1 for h in m['faces'] if h['h'] > .5 * en and h['score'] > .75 and (h['x'] < kx < h['x'] + h['w'] or h['x'] < kx + wc < h['x'] + h['w'])); d += iz(im, [f[z] for z in 'xywh'])
     if any(ayni_foto(d, y) for y in yasak): return None, 'daha once kullanildi'
-    return dict(im=im, d=d, yuz=[int(x0), int(y0), int(x1 - x0), int(y1 - y0)], kare=[float(kx), float(ky), float(wc), float(hc)], k=k, net=net, puan=100 + 14 * ((s0 >= TANI) + (s1 >= TANI)) - 12 * len(uc) - 14 * kesik - 18 * max(0, net - .8) - 8 * (f['yaw'] + g['yaw']) + 40 * min(.3, en / hc), kim='yes' if min(s0, s1) >= TANI else 'maybe', benzer=[round(s0, 2), round(s1, 2)]), ''
+    return dict(im=im, d=d, iki=[[float(h[z]) for z in 'xywh'] for h in (f, g)], en=float(en), yuz=[int(x0), int(y0), int(x1 - x0), int(y1 - y0)], kare=[float(kx), float(ky), float(wc), float(hc)], k=k, net=net, puan=100 + 14 * ((s0 >= TANI) + (s1 >= TANI)) - 12 * len(uc) - 14 * kesik - 18 * max(0, net - .8) - 8 * (f['yaw'] + g['yaw']) + 40 * min(.3, en / hc), kim='yes' if min(s0, s1) >= TANI else 'maybe', benzer=[round(s0, 2), round(s1, 2)]), ''
+
+def ortala_cift(a, M):
+    """the finished crop: heads WITH their hair, and the bodies, in the middle. The face box alone is not enough: in profile the hair hangs far behind it (Messi and Henry, 27 Dec: 8 % to the left). M = mask of the people. -> what is left, as a part of the width; the crop in a['kare'] is moved, or made closer when the photo ends on one side"""
+    H, W = M.shape; kx, ky, wc, hc = a['kare']; U = []
+    for x, y, w, h in a['iki']:
+        B = M[int(max(0, y - .1 * h)):int(max(1, y + .55 * h))]; dolu = B.mean(0) > .45   # head rows only, the shoulders do not count
+        c = int(min(W - 1, max(0, x + w / 2))); s, e = c, c; lim = 1.25 * w
+        while s > 0 and c - s < lim and dolu[s - 1]: s -= 1
+        while e < W - 1 and e - c < lim and dolu[e + 1]: e += 1
+        U.append((min(s, x), max(e, x + w)))
+    x0, x1 = min(u[0] for u in U), max(u[1] for u in U); kafa = (x0 + x1) / 2
+    G = M[int(min(H - 1, max(y + h for _, y, _, h in a['iki']))):int(ky + hc), int(kx):int(kx + wc)].sum(0).astype('f8'); govde = kx + float((G * np.arange(len(G))).sum() / G.sum()) if G.size and G.sum() > .05 * wc * hc else kafa
+    cx = kafa + max(-.06 * wc, min(.06 * wc, .4 * (govde - kafa)))
+    en_cok = 2 * min(cx, W - cx)
+    if wc > en_cok: orta = ky + .08 * hc; wc = en_cok; hc = wc / .8; ky = min(max(0, orta - .08 * hc), H - hc)
+    kx = min(max(0, cx - wc / 2), W - wc); y0, yb = min(y - .4 * h for _, y, _, h in a['iki']), max(y + 1.15 * h for _, y, _, h in a['iki'])
+    if x0 < kx or x1 > kx + wc or yb > ky + hc or y0 < ky - .1 * a['en'] or 1350 / hc > 2.05: return 1.
+    a['kare'] = [float(kx), float(ky), float(wc), float(hc)]; a['k'] = 1350 / hc; return round(abs(cx - kx - wc / 2) / wc, 3)
 
 def kanit(J, klasor):
     """one post, two proof photos (Maldini with Maradona, Maldini with Ronaldo): nothing is drawn, nothing is written on them, no logo: only the right crop of two real photos"""
@@ -583,12 +601,20 @@ def kanit(J, klasor):
         if not c or 'sira' not in c: return dict(ok=False, neden='secim cevabi yok', elenen=neden)
         A = [[L[n - 1] for n in (c['sira'][i] if i < len(c['sira']) else []) if 0 < n <= len(L)] for i, L in enumerate(A)]; say('secim', [len(x) for x in A])
         if not A[0] or not A[1]: return dict(ok=False, neden='bakis kanit fotosunu begenmedi', elenen=neden)
-    a = A[0][0]; b = next((x for x in A[1] if not ayni_foto(a['d'], x['d'], 8)), None)
-    if not b: return dict(ok=False, neden='iki foto ayni', elenen=neden)
+    from kesim import Kesici
+    kes = Kesici(MODEL, S)
+    def ortali(L, atla=None):
+        for x in L[:4]:
+            if atla is not None and ayni_foto(atla['d'], x['d'], 8): continue
+            with Saat('kesim'): kay = ortala_cift(x, kes.alfa(cv2.cvtColor(x['im'], cv2.COLOR_BGR2RGB).astype('f4') / 255) > .5)
+            say('ortalama', kay, x['kare'])
+            if kay <= .03: x['kayik'] = kay; return x
+    a = ortali(A[0]); b = ortali(A[1], a) if a else None
+    if not a or not b: return dict(ok=False, neden='iki adam ortalanamadi ya da iki foto ayni', elenen=neden)
     def kes_(x, ad):
         kx, ky, wc, hc = x['kare']; k = 1080 / wc; im = x['im'][int(ky):int(np.ceil(ky + hc)), int(kx):int(np.ceil(kx + wc))]; im = cv2.resize(im, (1080, 1350), interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_LANCZOS4); y = f'{klasor}/{ad}.jpg'; cv2.imwrite(y, im, [1, 94]); return y, im
     (y1, i1), (y2, i2) = kes_(a, 'kanit-1'), kes_(b, 'kanit-2'); bak = f'{klasor}/kanit-bak.jpg'; cv2.imwrite(bak, cv2.resize(np.hstack([i1, np.full((1350, 24, 3), 255, 'u1'), i2]), None, fx=.6, fy=.6, interpolation=cv2.INTER_AREA), [1, 88])
-    return dict(ok=True, neden='', kart=[dict(sira=0, t='kanit', jpg=y1, jpg2=y2, bak=bak, spec=J['kart'][0], foto=[dict(u=x['p']['u'], b=x['p'].get('b'), d=x['d'], kim=x['kim'], net=x['net'], benzer=x['benzer']) for x in (a, b)])], elenen=neden)
+    return dict(ok=True, neden='', kart=[dict(sira=0, t='kanit', jpg=y1, jpg2=y2, bak=bak, spec=J['kart'][0], foto=[dict(u=x['p']['u'], b=x['p'].get('b'), d=x['d'], kim=x['kim'], net=x['net'], benzer=x['benzer'], kayik=x['kayik']) for x in (a, b)])], elenen=neden)
 
 def meydan(J, klasor):
     """the challenge the desk made by itself: asks for the portraits, draws, one warning = no card"""
