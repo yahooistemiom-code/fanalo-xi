@@ -89,7 +89,7 @@ export const T = {
 const RENKLI = new Set(['kiyas', 'cubuk', 'duello', 'deger', 'rakam', 'rekor', 'uc', 'ikiAn', 'liste', 'kelimeArka']);
 export function renk(s) {
   if (!s.lines) return s; const duz = s.lines.map(l => l.replaceAll('**', '')); if (RENKLI.has(s.t)) return { ...s, lines: duz };
-  const n = x => x.trim().split(/\s+/).filter(Boolean).length, kisa = x => x && n(x) <= 3 && n(x) < n(duz.join(' ')), koy = v => { const i = duz.findIndex(l => (' ' + l.toLowerCase() + ' ').search(new RegExp('(?<![\\p{L}\\d])' + v.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\d])', 'u')) >= 0); if (i < 0) return null; const a = duz[i].toLowerCase().indexOf(v.toLowerCase()); return duz.map((l, j) => j === i ? l.slice(0, a) + '**' + l.slice(a, a + v.length) + '**' + l.slice(a + v.length) : l); };
+  const n = x => x.trim().split(/\s+/).filter(Boolean).length, kisa = x => x && n(x) <= 3 && n(x) < n(duz.join(' ')), koy = v => { const R = new RegExp('(?<![\\p{L}\\d])' + v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\d])', 'iu'), i = duz.findIndex(l => R.test(l)); if (i < 0) return null; const a = R.exec(duz[i]).index /* never in l.toLowerCase(): "İ" grows there and the colour moves by one letter */; return duz.map((l, j) => j === i ? l.slice(0, a) + '**' + l.slice(a, a + v.length) + '**' + l.slice(a + v.length) : l); };
   const aday = [s.vurgu, ...s.lines.flatMap(l => [...l.matchAll(/\*\*([^*]+)\*\*/g)].map(m => m[1]))].map(x => String(x ?? '').trim().replace(/[.,;:]$/, '')).filter(kisa); for (const v of aday) { const L = koy(v); if (L) return { ...s, lines: L }; }
   return { ...s, lines: duz };
 }
