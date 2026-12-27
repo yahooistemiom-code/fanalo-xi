@@ -386,6 +386,14 @@ def ciz(isler, klasor):
     if not out: say('cizim hatasi', re.sub(r'\S*/\S*', '[yol]', r.stderr[-300:]))
     return out
 
+def konu_foto(k, klasor, ad='konu-foto'):
+    """the ring shows a real photo of THIS story (Weah with his Ballon d'Or), not one from the shelf. k = {u: address, kes: [middle x, middle y, side], all as parts of its width}. The square is never enlarged: the ring is at most 472 px wide"""
+    b = indir(k['u']); im = cv2.imdecode(np.frombuffer(b, 'u1'), 1) if b else None
+    if im is None: return None, 'konu fotosu inmedi'
+    H, W = im.shape[:2]; cx, cy, en = [v * W for v in k['kes']]; en = min(en, W, H); x = int(min(max(0, cx - en / 2), W - en)); y = int(min(max(0, cy - en / 2), H - en)); q = im[y:y + int(en), x:x + int(en)]
+    if q.shape[0] < 480: return None, f'konu fotosu kucuk {q.shape[0]}'
+    p = f'{klasor}/{ad}.jpg'; cv2.imwrite(p, cv2.resize(q, (960, 960), interpolation=cv2.INTER_AREA) if q.shape[0] > 960 else q, [1, 95]); return p, ''
+
 olcu = {}
 def cizdir(q, ad, klasor):
     """draws the card; when only the place is the trouble, once more with the man on the other side or on a neutral ground"""
@@ -430,7 +438,15 @@ def calis(J, klasor):
         if not c or 'sira' not in c: return dict(ok=False, neden='secim cevabi yok', elenen=neden)
         A = [[L[n - 1] for n in (c['sira'][i] if i < len(c['sira']) else []) if 0 < n <= len(L)] for i, L in enumerate(A)]; say('secim', [len(x) for x in A])
         if not A[0]: return dict(ok=False, neden='bakis hicbir fotoyu begenmedi', elenen=neden)
-    kes, kart, dene = Kes(), [], []
+    kes, kart, dene = Kes(), [], []; hazir = []
+    for i, s in enumerate(K):                                  # its own photo for the ring; when it does not come: the shelf photo, or this card is left out
+        if s.get('konuFoto'):
+            p, n = konu_foto(s['konuFoto'], klasor, f'konu-foto{i}'); s = {k: v for k, v in s.items() if k != 'konuFoto'}
+            if n: dene.append((s['t'], n))
+            if p: s['konu'] = p
+            elif not s.get('konu'): continue
+        hazir.append(s)
+    K = hazir
     for si, s in enumerate(K):                                 # best template first; every try is another photo
         if len(kart) >= J.get('adet', 1): break
         iki = s.get('two') is not None
@@ -488,7 +504,7 @@ def calis(J, klasor):
             (y, im), ek = al(ad), {}; say(s['t'], 'cizildi')
             if s['t'] == 'cift':                               # one post, two photos. bak = both beside each other, only for the last look
                 y2, im2 = eski(ad + '-2') if s.get('crest') and not iki else al(ad + '-2'); b = f'{klasor}/{ad}-bak.jpg'; cv2.imwrite(b, cv2.resize(np.hstack([im, np.full((1350, 24, 3), 255, 'u1'), im2]), None, fx=.6, fy=.6, interpolation=cv2.INTER_AREA), [1, 86]); ek = dict(jpg2=y2, bak=b)
-            kart.append(dict(sira=si, t=s['t'], jpg=y, **ek, spec={k: v for k, v in s0.items() if k != 'klasik'}, olcu=olcu.get(ad), foto=[dict(u=x['p']['u'], b=x['p'].get('b'), d=x['d'], kim=x['kim']) for x in (a, ikinci) if x]))
+            kart.append(dict(sira=si, t=s['t'], jpg=y, **ek, spec={k: 'haber-foto' if k == 'konu' and '/' in str(v) else v for k, v in s0.items() if k != 'klasik'}, olcu=olcu.get(ad), foto=[dict(u=x['p']['u'], b=x['p'].get('b'), d=x['d'], kim=x['kim']) for x in (a, ikinci) if x]))
     return dict(ok=bool(kart), neden='' if kart else 'hicbir kart kapidan gecmedi', kart=kart, dene=dene, elenen=neden)
 
 def main():
