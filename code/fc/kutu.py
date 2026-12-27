@@ -71,7 +71,12 @@ class Saat:
     def __exit__(s, *a): sure[s.ad] = round(sure.get(s.ad, 0) + time.time() - s.t, 1)
 
 inmeyen = {}                                                   # why pictures did not come: {'403': 2, 'buyuk': 1}
+def espn_yedek(u):
+    """the full size of a photo of today comes to ESPN's server only hours later (27 Dec: every photo of the day answered 404); the cut that the page itself shows is there at once"""
+    m = re.search(r'espncdn\.com/combiner/i\?img=(/photo/\d{4}/\d{4}/r\d+)\.jpg', u); return f'https://a.espncdn.com{m[1]}_1296x729_16-9.jpg' if m else None
 def indir(u, en_cok=22e6, sn=9):
+    b = indir_(u, en_cok, sn); y = None if b else espn_yedek(u); return b or (indir_(y, en_cok, sn) if y else None)
+def indir_(u, en_cok=22e6, sn=9):
     try:
         with urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=sn) as r:
             b = r.read(int(en_cok) + 1); n = '' if 9000 < len(b) <= en_cok else 'buyuk' if len(b) > en_cok else 'kucuk'
@@ -446,6 +451,9 @@ def calis(J, klasor):
         with Saat('olcum'): R = [olc(b, i, kim, J.get('yasak') or [], yer, bool(ikili_.get('body')), eski) if b else (None, 'inmedi') for b in B]
         iyi = []
         for (a, n), p in sorted(((r, p) for r, p in zip(R, L)), key=lambda x: -(x[0][0]['puan'] if x[0][0] else -999)):
+            if not a and p.get('gol') and duz_yer is not None:      # the goal itself, but no room for the ring or the crest beside him: it can still go out as a clean photo
+                a, n2 = olc(bayt[p['u']], i, kim, J.get('yasak') or [], duz_yer, False, eski) if p['u'] in bayt else (None, n)
+                if a: a['duz'] = True
             if not a: neden[n] = neden.get(n, 0) + 1; continue
             if any(ayni_foto(a['d'], b['d'], 8) for b in iyi): neden['ayni foto'] = neden.get('ayni foto', 0) + 1; continue
             a['p'] = p; iyi.append(a)
@@ -454,6 +462,7 @@ def calis(J, klasor):
         L = L[:72 if tur > 1 else 36]
         with Saat('indir'): B = hepsini_indir([p['u'] for p in L], tur > 1)
         yer = yer_sec(ilk) if not i else klasik_yer(ikili_, True) if eski else 'daire'; say(f'kisi {i}: {len(L)} adres, {sum(b is not None for b in B)} indi', json.dumps(inmeyen))
+        bayt = {p['u']: b for p, b in zip(L, B) if b}; tk = next((k for k in K if k['t'] == 'temiz'), None); duz_yer = yer_sec(tk) if eski and not i and tk and ilk['t'] in ('halka', 'arma') and isinstance(yer, Yer) else None
         iyi = ayikla(B, L, i, yer)
         if eski and not i and isinstance(yer, Yer):            # no photo has room for the first card: measure the same photos for the next ones, down to the plain photo
             for j, k in enumerate(K[1:], 1):
@@ -464,14 +473,17 @@ def calis(J, klasor):
         if isinstance(yer, Yer): iyi = taninan(iyi, neden)
         n = len(iyi); iyi = sorted(isik_sira(iyi, i > 0), key=lambda a: -a['puan']); neden['yuzu karanlik'] = neden.get('yuzu karanlik', 0) + n - len(iyi)
         iyi.sort(key=lambda a: -a['p'].get('on', 0))                # stable: the wished-for kind first, then by quality
+        g = [a for a in iyi if a['p'].get('gol')][:5]; v = {id(a) for a in g}; iyi = g + [a for a in iyi if id(a) not in v] if g else iyi   # photos that point to the goal of today: up to five of them first on the sheet, older ones beside them
         A.append(iyi); say(f'kisi {i}: {len(iyi)} uygun', json.dumps(neden, ensure_ascii=False))
     if not A or not A[0]: return dict(ok=False, neden='uygun foto yok', elenen=neden)
     if J.get('bakis') and J.get('donus'):                      # which photo: kit, mood, watermark, season. One picture per person
         P = [];
         for i, L in enumerate(A):
-            if L: y = f'{klasor}/pafta{i}.jpg'; n = pafta(L, y); P.append(dict(kisi=i, n=n, jpg=base64.b64encode(open(y, 'rb').read()).decode(), bilgi=[dict(no=j + 1, baslik=(a['p'].get('b') or '')[:110], kim=a['kim'], d=a['d'], net=a.get('net')) for j, a in enumerate(L[:n])]))
+            if L: y = f'{klasor}/pafta{i}.jpg'; n = pafta(L, y); P.append(dict(kisi=i, n=n, jpg=base64.b64encode(open(y, 'rb').read()).decode(), bilgi=[dict(no=j + 1, baslik=(a['p'].get('b') or '')[:110], kim=a['kim'], d=a['d'], net=a.get('net'), **({'gol': a['p']['gol']} if a['p'].get('gol') else {})) for j, a in enumerate(L[:n])]))
         with Saat('bakis'): c = yolla(J['donus'], dict(asama='secim', no=J.get('no'), paftalar=P), 125)   # on a busy hour the choice comes at the third try
         if not c or 'sira' not in c: return dict(ok=False, neden='secim cevabi yok', elenen=neden)
+        for n in c.get('gol') or []:
+            if 0 < n <= len(A[0]): A[0][n - 1]['bugun'] = True
         A = [[L[n - 1] for n in (c['sira'][i] if i < len(c['sira']) else []) if 0 < n <= len(L)] for i, L in enumerate(A)]; say('secim', [len(x) for x in A])
         if not A[0]: return dict(ok=False, neden='bakis hicbir fotoyu begenmedi', elenen=neden)
     kes, kart, dene = Kes(), [], []; hazir = []; yuzler_ = portreler((c or {}).get('portre') if J.get('bakis') and J.get('donus') else J.get('portre'), klasor)
@@ -482,16 +494,18 @@ def calis(J, klasor):
             if p: s['konu'] = p
             elif not s.get('konu'): continue
         hazir.append(s)
-    K = hazir
+    K = hazir; TEMIZ_ = ('halka', 'arma', 'temiz', 'cift')
+    if K and K[0]['t'] in TEMIZ_ and any(a.get('bugun') for a in A[0][:5]): K = [{**k, 'yalnizBugun': True} for k in K if k['t'] in TEMIZ_] + K   # today's goal on every kind of card first, only then an older photo of him
     for si, s in enumerate(K):                                 # best template first; every try is another photo
         if len(kart) >= J.get('adet', 1): break
         iki = s.get('two') is not None
         if iki and (len(A) < 2 or not A[1]): dene.append((s['t'], 'ikinci kisinin fotosu yok')); continue
         if s['t'] == 'uclu' and (len(A) < 3 or not A[2]): dene.append((s['t'], 'ucuncu kisinin fotosu yok')); continue
         if s['t'] == 'yaris' and any(r.get('portre') and r['portre'] not in yuzler_ for r in s['rows']): dene.append((s['t'], 'kucuk yuz gelmedi')); continue
-        s0 = s
+        yb = s.get('yalnizBugun'); s0 = {k: v for k, v in s.items() if k != 'yalnizBugun'}
         for a in A[0][:5]:
             s = s0
+            if yb and not a.get('bugun') or a.get('duz') and s['t'] not in ('temiz', 'cift'): continue
             if s['t'] == 'cift' and (s.get('olay') or s.get('konu')) and a['kim'] not in ('yes', 'maybe'): dene.append((s['t'], 'yuzu taninmadi')); continue   # a police car or a court only beside a face we are sure of
             if len(kart) >= J.get('adet', 1) or time.time() - T0 - max(0, sure.get('bakis', 0) - 12) > J.get('sure', 150) or J.get('her') and any(k['sira'] == si for k in kart): break   # her = one card of each template (tests)
             tekan = bool(s.get('klasik') and s.get('an') and s['t'] in ('temiz', 'cift') and len(a.get('yuzler') or []) == 1 and len(a.get('hepsi') or [0]) == 1)   # a club story whose photo shows one man alone: he is framed like any single man, head and body in the middle (Maguire hung to the right, 26 Dec)
