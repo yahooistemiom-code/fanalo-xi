@@ -103,3 +103,5 @@ kulup, olay,
 /** text-free cards: how big his head gets when the photo fills the page. Above 270 px it looks too big (Derin on Yamal and Pochettino, 26 December) */
 const buyukKafa = s => { if (!['temiz', 'halka', 'arma'].includes(s.t) || s.an || s.yerFoto) return ''; const f = s.man, p = stand(f, { ...(s.t === 'temiz' ? {} : { ...yere(s.t === 'arma' ? 'arma' : 'duo', s.yan) }), face: s.t === 'temiz' ? BOY : 185, max: 4, low: 1352 }), y = p.w / f.w * f.yuz[2]; return y > 270 ? `KAFA BUYUK ${Math.round(y)} ` : ''; };
 export const kart = s => TAM[s.t] ? TAM[s.t](s) : M.page(K[s.t](s)).replace('<title>', '<title>' + buyukKafa(s)).replace('</style>', ORTAK + '</style>').replace('.top<836', '.top<770').replace('if(y<830)', 'if(y<765)');
+/** pieces for karakter.mjs (the new character, shown to Derin on 27 December 2026; not live before the yes) */
+export const PARCA = { url, pic, kucuk, ad, sayi, kutu, cizgi, kolon, zemin, G, CSS, ORTAK, SCR, koy, kapla, FIL, kose, yana, RED, GRI, hane, kulup, olay, buyukKafa };

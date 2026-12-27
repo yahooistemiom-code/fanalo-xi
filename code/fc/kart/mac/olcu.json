@@ -1,93 +1,170 @@
 {
 "mac/yamal-1": {
 "cx": 0.4656,
-"ust": 0.1913,
-"cene": 0.54,
-"alt": 0.8494,
+"ust": 0.0419,
+"cene": 0.3907,
+"alt": 0.7001,
 "kulup": "barcelona"
 },
 "mac/yamal-2": {
 "cx": 0.43,
-"ust": 0.1769,
-"cene": 0.5244,
-"alt": 0.835,
+"ust": 0.0419,
+"cene": 0.3894,
+"alt": 0.7003,
 "kulup": "barcelona"
 },
 "mac/pedri-1": {
-"cx": 0.4138,
-"ust": 0.1941,
-"cene": 0.4966,
-"alt": 1.3232,
+"cx": 0.4389,
+"ust": 0.0387,
+"cene": 0.3595,
+"alt": 1.1285,
 "kulup": "barcelona"
 },
 "mac/haaland-5": {
-"cx": 0.5004,
-"ust": 0.1201,
-"cene": 0.3339,
-"alt": 0.7318,
+"cx": 0.5005,
+"ust": 0.0347,
+"cene": 0.3204,
+"alt": 0.8521,
 "kulup": "manchester-city"
 },
 "mac/haaland-7": {
-"cx": 0.3907,
-"ust": 0.0762,
-"cene": 0.3954,
-"alt": 1.0113,
+"cx": 0.4118,
+"ust": 0.0405,
+"cene": 0.3769,
+"alt": 1.0261,
 "kulup": "manchester-city"
 },
 "mac/mbappe-6": {
-"cx": 0.4753,
-"ust": 0.0493,
-"cene": 0.3541,
-"alt": 1.2596,
+"cx": 0.4754,
+"ust": 0.037,
+"cene": 0.3419,
+"alt": 1.0739,
 "kulup": "real-madrid"
 },
 "mac/mbappe-7": {
-"cx": 0.5002,
-"ust": 0.0976,
-"cene": 0.3143,
-"alt": 0.9002,
+"cx": 0.5004,
+"ust": 0.0345,
+"cene": 0.3202,
+"alt": 1.0057,
 "kulup": "real-madrid"
 },
 "mac/yamal-5": {
-"cx": 0.5,
-"ust": 0.0612,
-"cene": 0.2782,
-"alt": 0.8643,
+"cx": 0.5003,
+"ust": 0.0344,
+"cene": 0.3201,
+"alt": 1.0057,
 "kulup": "barcelona"
 },
 "mac/osimhen-3": {
-"cx": 0.5006,
-"ust": 0.1396,
-"cene": 0.3621,
-"alt": 0.9482,
+"cx": 0.5004,
+"ust": 0.0349,
+"cene": 0.3208,
+"alt": 1.0071,
 "kulup": "galatasaray"
 },
 "mac/vinicius-2": {
-"cx": 0.5002,
-"ust": 0.0095,
-"cene": 0.2163,
-"alt": 0.6214,
+"cx": 0.5005,
+"ust": 0.0131,
+"cene": 0.2991,
+"alt": 0.8592,
 "kulup": "real-madrid"
 },
 "mac/bellingham-3": {
-"cx": 0.4098,
-"ust": 0.107,
-"cene": 0.3629,
-"alt": 0.6668,
+"cx": 0.478,
+"ust": 0.036,
+"cene": 0.3345,
+"alt": 0.6888,
 "kulup": "real-madrid"
 },
 "mac/raphinha-3": {
-"cx": 0.5,
-"ust": 0.0785,
-"cene": 0.2848,
-"alt": 0.8705,
+"cx": 0.5004,
+"ust": 0.0345,
+"cene": 0.3202,
+"alt": 1.0057,
 "kulup": "barcelona"
 },
 "mac/kane-2": {
-"cx": 0.554,
-"ust": 0.0503,
-"cene": 0.3078,
-"alt": 0.6669,
+"cx": 0.5029,
+"ust": 0.0346,
+"cene": 0.3218,
+"alt": 0.7222,
 "kulup": "bayern-munich"
+},
+"mac/henry-1": {
+"cx": 0.5004,
+"ust": 0.035,
+"cene": 0.3208,
+"alt": 1.0063,
+"kulup": "arsenal"
+},
+"mac/torres-1": {
+"cx": 0.5,
+"ust": 0.0239,
+"cene": 0.3096,
+"alt": 0.9343,
+"kulup": "liverpool"
+},
+"mac/etoo-1": {
+"cx": 0.5236,
+"ust": 0.0363,
+"cene": 0.3355,
+"alt": 1.0539,
+"kulup": "internazionale"
+},
+"mac/nistelrooy-1": {
+"cx": 0.5,
+"ust": 0.0343,
+"cene": 0.32,
+"alt": 1.0057,
+"kulup": "manchester-united"
+},
+"mac/buffon-1": {
+"cx": 0.5004,
+"ust": 0.0345,
+"cene": 0.3202,
+"alt": 0.9386,
+"kulup": "juventus"
+},
+"mac/robben-1": {
+"cx": 0.5005,
+"ust": 0.0209,
+"cene": 0.3065,
+"alt": 0.9916,
+"kulup": "bayern-munich"
+},
+"mac/messi-1": {
+"cx": 0.4851,
+"ust": 0.0358,
+"cene": 0.3304,
+"alt": 0.8682,
+"kulup": "barcelona"
+},
+"mac/ronaldo-1": {
+"cx": 0.5045,
+"ust": 0.0347,
+"cene": 0.3229,
+"alt": 0.9272,
+"kulup": "al-nassr"
+},
+"mac/pedri-3": {
+"cx": 0.5005,
+"ust": 0.0054,
+"cene": 0.3028,
+"alt": 1.0164,
+"kulup": "barcelona"
+},
+"mac/messi-2": {
+"cx": 0.4851,
+"ust": 0.0358,
+"cene": 0.3304,
+"alt": 0.8682,
+"kulup": "barcelona"
+},
+"mac/pedri-5": {
+"cx": 0.5096,
+"ust": 0.0383,
+"cene": 0.3859,
+"alt": 0.6664,
+"kulup": "barcelona"
 }
 }

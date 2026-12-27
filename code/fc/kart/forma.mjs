@@ -1,6 +1,7 @@
 // The colours a club is known by on the pitch. Used where a card must say WHICH club without a crest ("NO." to Barcelona is blue and claret). Bright enough to stand on a dark ground.
 // [kind, first, second, edge]   cizgi = stripes, duz = one colour, bant = one band in the middle, yarim = two halves
 export const FORMA = {
+  'al-nassr': ['duz', '#F5D90A', '#F5D90A', '#1D3F8F'],
   barcelona: ['cizgi', '#1457B8', '#B3123F', '#F5C518'], 'real-madrid': ['duz', '#FFFFFF', '#FFFFFF', '#E9B93A'], 'atletico-madrid': ['cizgi', '#E0263C', '#FFFFFF', '#1D3F8F'], 'athletic-club': ['cizgi', '#E0263C', '#FFFFFF', '#111111'], 'real-betis': ['cizgi', '#0A9A53', '#FFFFFF', '#0A9A53'], 'real-sociedad': ['cizgi', '#1F66C9', '#FFFFFF', '#1F66C9'], villarreal: ['duz', '#FFE100', '#FFE100', '#0B4EA2'],
   juventus: ['cizgi', '#FFFFFF', '#1B1B1B', '#FFFFFF'], internazionale: ['cizgi', '#1B6FE0', '#0C0C12', '#FFFFFF'], 'ac-milan': ['cizgi', '#E3122A', '#0C0C12', '#FFFFFF'], napoli: ['duz', '#27A5E8', '#27A5E8', '#FFFFFF'], 'as-roma': ['duz', '#A8182F', '#A8182F', '#F5A81C'], atalanta: ['cizgi', '#1E6BD6', '#0C0C12', '#FFFFFF'], lazio: ['duz', '#8FD0F5', '#8FD0F5', '#FFFFFF'],
   'paris-saint-germain': ['bant', '#1D3E86', '#E3122A', '#FFFFFF'], marseille: ['duz', '#FFFFFF', '#FFFFFF', '#2FAEE0'], 'bayern-munich': ['duz', '#E3122A', '#E3122A', '#FFFFFF'], 'borussia-dortmund': ['duz', '#FFE600', '#FFE600', '#1B1B1B'], 'bayer-leverkusen': ['duz', '#E3122A', '#E3122A', '#1B1B1B'],
