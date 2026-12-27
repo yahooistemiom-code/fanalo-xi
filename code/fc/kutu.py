@@ -544,13 +544,15 @@ def olc_kanit(b, cift, kim, yasak):
     if any(h.get('sharp', 1) < .08 for h in (f, g)): return None, 'bulanik'
     x0, x1 = min(h['x'] - .4 * h['w'] for h in (f, g)), max(h['x'] + 1.4 * h['w'] for h in (f, g)); y0, y1 = min(h['y'] - .5 * h['h'] for h in (f, g)), max(h['y'] + h['h'] * 1.3 for h in (f, g))
     if y0 < -.15 * en or x0 < -.3 * en or x1 > W + .3 * en: return None, 'kafa kesik'
-    en_cok = min(H, W * 1.25); hc = min(en_cok, max((x1 - x0) / .86 * 1.25, (y1 - y0) / .5, 3.6 * en, 1350 / 1.15))   # as close as the two men allow, never enlarged for nothing
-    if x1 - x0 > .8 * hc * .99: return None, 'yan yana sigmiyor'
+    ara = (max(f['x'], g['x']) - min(f['x'] + f['w'], g['x'] + g['w'])) / en      # how far apart they stand, in heads
+    ar = 1. if ara > 2.6 and W >= .98 * H else .8                                # wide apart: a square, so that nobody loses half his body at the edge (Modric and Guler, 27 Dec)
+    en_cok = min(H, W / ar); hc = min(en_cok, max((x1 - x0) / .86 / ar, (y1 - y0) / .5, 3.6 * en, 1350 / 1.15))   # as close as the two men allow, never enlarged for nothing
+    if x1 - x0 > ar * hc * .99: return None, 'yan yana sigmiyor'
     if y1 - y0 > .72 * hc: return None, 'boylar uymuyor'
-    wc = .8 * hc; kx = min(max(0, (x0 + x1) / 2 - wc / 2), W - wc); ky = min(max(0, y0 - .08 * hc), H - hc)
+    wc = ar * hc; kx = min(max(0, (x0 + x1) / 2 - wc / 2), W - wc); ky = min(max(0, y0 - .08 * hc), H - hc)
     cx = (x0 + x1) / 2
     if abs(cx - kx - wc / 2) > .05 * wc:                          # the two men belong in the middle (Derin, 27 Dec: "bu ortalama isini cok iyi yapman lazim"): the photo ends too early on one side -> closer, or another photo
-        wc = 2 * min(cx, W - cx); hc = wc / .8
+        wc = 2 * min(cx, W - cx); hc = wc / ar
         if x1 - x0 > wc * .99 or y1 - y0 > .72 * hc or hc < 3 * en: return None, 'ortalanamiyor'
         kx = min(max(0, cx - wc / 2), W - wc); ky = min(max(0, y0 - .08 * hc), H - hc)
     if x0 < kx - .25 * en or x1 > kx + wc + .25 * en: return None, 'yan yana sigmiyor'
@@ -558,7 +560,7 @@ def olc_kanit(b, cift, kim, yasak):
     if k > 2: return None, 'kucuk'
     kesik = sum(1 for h in m['faces'] if h['h'] > .5 * en and h['score'] > .75 and (h['x'] < kx < h['x'] + h['w'] or h['x'] < kx + wc < h['x'] + h['w'])); d += iz(im, [f[z] for z in 'xywh'])
     if any(ayni_foto(d, y) for y in yasak): return None, 'daha once kullanildi'
-    return dict(im=im, d=d, iki=[[float(h[z]) for z in 'xywh'] for h in (f, g)], en=float(en), yuz=[int(x0), int(y0), int(x1 - x0), int(y1 - y0)], kare=[float(kx), float(ky), float(wc), float(hc)], k=k, net=net, puan=100 + 14 * ((s0 >= TANI) + (s1 >= TANI)) - 12 * len(uc) - 14 * kesik - 18 * max(0, net - .8) - 8 * (f['yaw'] + g['yaw']) + 40 * min(.3, en / hc), kim='yes' if min(s0, s1) >= TANI else 'maybe', benzer=[round(s0, 2), round(s1, 2)]), ''
+    return dict(im=im, d=d, ar=ar, iki=[[float(h[z]) for z in 'xywh'] for h in (f, g)], en=float(en), yuz=[int(x0), int(y0), int(x1 - x0), int(y1 - y0)], kare=[float(kx), float(ky), float(wc), float(hc)], k=k, net=net, puan=100 + 14 * ((s0 >= TANI) + (s1 >= TANI)) - 12 * len(uc) - 14 * kesik - 18 * max(0, net - .8) - 7 * max(0, ara - 1.5) - 8 * (f['yaw'] + g['yaw']) + 40 * min(.3, en / hc), kim='yes' if min(s0, s1) >= TANI else 'maybe', benzer=[round(s0, 2), round(s1, 2)]), ''
 
 def ortala_cift(a, M):
     """the finished crop: heads WITH their hair, and the bodies, in the middle. The face box alone is not enough: in profile the hair hangs far behind it (Messi and Henry, 27 Dec: 8 % to the left). M = mask of the people. -> what is left, as a part of the width; the crop in a['kare'] is moved, or made closer when the photo ends on one side"""
@@ -573,7 +575,7 @@ def ortala_cift(a, M):
     G = M[int(min(H - 1, max(y + h for _, y, _, h in a['iki']))):int(ky + hc), int(kx):int(kx + wc)].sum(0).astype('f8'); govde = kx + float((G * np.arange(len(G))).sum() / G.sum()) if G.size and G.sum() > .05 * wc * hc else kafa
     cx = kafa + max(-.06 * wc, min(.06 * wc, .4 * (govde - kafa)))
     en_cok = 2 * min(cx, W - cx)
-    if wc > en_cok: orta = ky + .08 * hc; wc = en_cok; hc = wc / .8; ky = min(max(0, orta - .08 * hc), H - hc)
+    if wc > en_cok: orta = ky + .08 * hc; wc = en_cok; hc = wc / a.get('ar', .8); ky = min(max(0, orta - .08 * hc), H - hc)
     kx = min(max(0, cx - wc / 2), W - wc); y0, yb = min(y - .4 * h for _, y, _, h in a['iki']), max(y + 1.15 * h for _, y, _, h in a['iki'])
     if x0 < kx or x1 > kx + wc or yb > ky + hc or y0 < ky - .1 * a['en'] or 1350 / hc > 2.05: return 1.
     a['kare'] = [float(kx), float(ky), float(wc), float(hc)]; a['k'] = 1350 / hc; return round(abs(cx - kx - wc / 2) / wc, 3)
@@ -612,8 +614,8 @@ def kanit(J, klasor):
     a = ortali(A[0]); b = ortali(A[1], a) if a else None
     if not a or not b: return dict(ok=False, neden='iki adam ortalanamadi ya da iki foto ayni', elenen=neden)
     def kes_(x, ad):
-        kx, ky, wc, hc = x['kare']; k = 1080 / wc; im = x['im'][int(ky):int(np.ceil(ky + hc)), int(kx):int(np.ceil(kx + wc))]; im = cv2.resize(im, (1080, 1350), interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_LANCZOS4); y = f'{klasor}/{ad}.jpg'; cv2.imwrite(y, im, [1, 94]); return y, im
-    (y1, i1), (y2, i2) = kes_(a, 'kanit-1'), kes_(b, 'kanit-2'); bak = f'{klasor}/kanit-bak.jpg'; cv2.imwrite(bak, cv2.resize(np.hstack([i1, np.full((1350, 24, 3), 255, 'u1'), i2]), None, fx=.6, fy=.6, interpolation=cv2.INTER_AREA), [1, 88])
+        kx, ky, wc, hc = x['kare']; k = 1080 / wc; im = x['im'][int(ky):int(np.ceil(ky + hc)), int(kx):int(np.ceil(kx + wc))]; im = cv2.resize(im, (1200, 1200) if x['ar'] == 1 else (1080, 1350), interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_LANCZOS4); y = f'{klasor}/{ad}.jpg'; cv2.imwrite(y, im, [1, 94]); return y, im
+    (y1, i1), (y2, i2) = kes_(a, 'kanit-1'), kes_(b, 'kanit-2'); i1, i2 = [i if i.shape[0] == 1350 else cv2.copyMakeBorder(i, 75, 75, 0, 0, cv2.BORDER_CONSTANT, value=(255, 255, 255)) for i in (i1, i2)]; bak = f'{klasor}/kanit-bak.jpg'; cv2.imwrite(bak, cv2.resize(np.hstack([i1, np.full((1350, 24, 3), 255, 'u1'), i2]), None, fx=.6, fy=.6, interpolation=cv2.INTER_AREA), [1, 88])
     return dict(ok=True, neden='', kart=[dict(sira=0, t='kanit', jpg=y1, jpg2=y2, bak=bak, spec=J['kart'][0], foto=[dict(u=x['p']['u'], b=x['p'].get('b'), d=x['d'], kim=x['kim'], net=x['net'], benzer=x['benzer'], kayik=x['kayik']) for x in (a, b)])], elenen=neden)
 
 def meydan(J, klasor):
