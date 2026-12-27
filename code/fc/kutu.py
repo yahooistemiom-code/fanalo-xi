@@ -74,10 +74,10 @@ def indir(u, en_cok=22e6, sn=9):
             if n: inmeyen[n] = inmeyen.get(n, 0) + 1; return None
             return b
     except Exception as e: n = str(getattr(e, 'code', '') or type(e).__name__); inmeyen[n] = inmeyen.get(n, 0) + 1; return None
-def hepsini_indir(U):
-    """all at once; after 6 s ten pictures are enough, after 13 s we go on with what is here"""
-    ex = cf.ThreadPoolExecutor(36); F = [ex.submit(indir, u) for u in U]; t = time.time(); al = lambda f: f.result() if f.done() else None
-    while not all(f.done() for f in F) and time.time() - t < 13 and not (time.time() - t > 6 and sum(al(f) is not None for f in F) >= 10): time.sleep(.1)
+def hepsini_indir(U, sabir=False):
+    """all at once; after 6 s ten pictures are enough, after 13 s we go on with what is here. sabir = a later round: big files, so wait for them"""
+    ex = cf.ThreadPoolExecutor(36); F = [ex.submit(indir, u, 22e6, 18 if sabir else 9) for u in U]; t = time.time(); al = lambda f: f.result() if f.done() else None
+    while not all(f.done() for f in F) and time.time() - t < (32 if sabir else 13) and not (not sabir and time.time() - t > 6 and sum(al(f) is not None for f in F) >= 10): time.sleep(.1)
     ex.shutdown(wait=False, cancel_futures=True); return [al(f) for f in F]
 def dhash(im):
     g = cv2.resize(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY), (9, 8), interpolation=cv2.INTER_AREA).astype(int); return '%016x' % int(''.join('1' if x else '0' for x in (g[:, 1:] > g[:, :-1]).flatten()), 2)
@@ -194,10 +194,10 @@ def olc(b, i, kim, yasak, yer, govde=False, gercek=False):
         if y1 * k - (H * k - 1350) > (1150 if gercek else 940): return None, 'yuzler yazinin altinda'
         l, t = min(0, max(1080 - W * k, 540 - orta * k)), min(0, max(1350 - H * k, (350 if yer == 'tablo' else 560 if gercek else 470) - (y0 + y1) / 2 * k))   # same sum as yer in sablon.mjs
         if yer != 'tablo' and any(l + (f['x'] - .15 * f['w']) * k < 158 and l + (f['x'] + 1.15 * f['w']) * k > 48 and t + (f['y'] - .5 * f['h']) * k < 156 and t + (f['y'] + f['h']) * k > 46 for f in G): return None, 'logonun altinda kafa'
-        return dict(im=im, d=d, yuzler=[[int(f[q]) for q in 'xywh'] for f in F], hepsi=[[int(f[q]) for q in 'xywh'] for f in G if f['h'] * k > 34 and (f in F or f.get('sharp', 1) > .1)], yuz=[int(x0), int(y0), int(x1 - x0), int(y1 - y0)], orta=round(orta, 1), puan=60 + (0 if yer == 'tablo' else 6 * min(6, len(F))) + 10 * min(1, W / 2000) - 20 * kesik_ - (60 if yer == 'tablo' and not tablo_yeri(W, H, k, max(F, key=lambda f: f['h']), G) else 0) - (8 * (len(G) - 1) if yer == 'tablo' else 0), k=k, kim='yer'), ''
+        return dict(im=im, d=d, yuzler=[[int(f[q]) for q in 'xywh'] for f in F], hepsi=[[int(f[q]) for q in 'xywh'] for f in G if f['h'] * k > 34 and (f in F or f.get('sharp', 1) > .1)], yuz=[int(x0), int(y0), int(x1 - x0), int(y1 - y0)], orta=round(orta, 1), puan=60 + (0 if yer == 'tablo' else 6 * min(6, len(F))) + 10 * min(1, W / 2000) - 20 * kesik_ - (60 if yer == 'tablo' and not tablo_yeri(W, H, k, max(F, key=lambda f: f['h']), G) else 0) - (8 * (len(G) - 1) if yer == 'tablo' else 0), k=k, net=round(k / max(.3, m['real']), 2), kim='yer'), ''
     if yer is None:                                            # a place, not a man: a wide clean picture
         if any(f['h'] > .16 * H for f in m['faces']) or m['text'] or m['seam'][0] > .62 or m['flat'] > .5: return None, 'yer fotosu degil'
-        k = max(1080 / W, 1350 / H); return (None, 'kucuk') if k > BUYUT else (dict(im=im, d=d, yuz=None, puan=60 + 10 * min(1, W / 2000), k=k, kim='yer'), '')
+        k = max(1080 / W, 1350 / H); return (None, 'kucuk') if k > BUYUT else (dict(im=im, d=d, yuz=None, puan=60 + 10 * min(1, W / 2000), k=k, net=round(k / max(.3, m['real']), 2), kim='yer'), '')
     if not m['faces']: return None, 'yuz yok'
     kim_ne, j = kim.sor(m['faces'], i)
     if kim_ne == 'wrong': return None, 'baska kisi'
@@ -262,10 +262,9 @@ def olc_klasik(im, m, f, yuz, d, y, yuzu, isik, kim_ne):
     if not y['bos']: p -= min(14, max(0, ce - 860) * .05) + 22 * el_payi(im, yuz, k, l, ustu)
     return dict(im=im, d=d, yuz=yuz, puan=p, k=k, t=t, kim=kim_ne, isik=isik, net=round(float(need), 2)), ''
 
-def net_once(iyi, neden=None):
-    """the big photo: sharp ones only, as long as there is one of him we are sure of"""
-    if not any(a.get('net') and a['net'] <= NET_IYI and a['kim'] == 'yes' for a in iyi): return iyi
-    kal = [a for a in iyi if a.get('net') is None or a['net'] <= NET_IYI]
+def net_once(iyi, neden=None, sinir=NET_IYI):
+    """the big photo: sharp ones only, WITHOUT exception. None left = the flow searches again, wider (George Weah, 26 Dec: one photo of 34 was left, needed 1.61, and it went out because nothing else was there)"""
+    kal = [a for a in iyi if a.get('net') is None or a['net'] <= sinir]
     if neden is not None: neden['buyuk fotoya yumusak'] = neden.get('buyuk fotoya yumusak', 0) + len(iyi) - len(kal)
     return kal
 
@@ -405,7 +404,7 @@ def cizdir(q, ad, klasor):
 def calis(J, klasor):
     import foto; kisi, neden, kim = J.get('kisi') or [], {}, None
     with Saat('kimlik'): kim = Kimlik(kisi)
-    K = J['kart']; A = []
+    K = J['kart']; A = []; tur = J.get('tur', 1)
     if J.get('klasik'): K = [k if k['t'] == 'deger' else {**k, 'klasik': True} for k in K]   # Hazard's price card stays exactly as it was
     ilk = K[0]; eski = bool(ilk.get('klasik')); ikili_ = next((k for k in K if k.get('two') is not None), ilk)
     def ayikla(B, L, i, yer):
@@ -417,7 +416,8 @@ def calis(J, klasor):
             a['p'] = p; iyi.append(a)
         return iyi
     for i, L in enumerate(J['foto']):
-        with Saat('indir'): B = hepsini_indir([p['u'] for p in L[:36]])
+        L = L[:72 if tur > 1 else 36]
+        with Saat('indir'): B = hepsini_indir([p['u'] for p in L], tur > 1)
         yer = yer_sec(ilk) if not i else klasik_yer(ikili_, True) if eski else 'daire'; say(f'kisi {i}: {len(L)} adres, {sum(b is not None for b in B)} indi', json.dumps(inmeyen))
         iyi = ayikla(B, L, i, yer)
         if eski and not i and isinstance(yer, Yer):            # no photo has room for the first card: measure the same photos for the next ones, down to the plain photo
@@ -425,7 +425,7 @@ def calis(J, klasor):
                 if iyi: break
                 y2 = yer_sec(k)
                 if y2 != yer and isinstance(y2, Yer): neden, yer = {}, y2; iyi = ayikla(B, L, i, yer); K = K[j:] if iyi else K; say('yer degisti', k['t'], len(iyi))
-        if eski and not i: iyi = net_once(iyi, neden)
+        if eski and isinstance(yer, Yer) or yer in ('an', None): iyi = net_once(iyi, neden, 1.3 if tur > 2 and yer in ('an', None) else NET_IYI)   # a crowd or an old cup photo may be a touch softer, but only when two wider searches found none
         n = len(iyi); iyi = sorted(isik_sira(iyi, i > 0), key=lambda a: -a['puan']); neden['yuzu karanlik'] = neden.get('yuzu karanlik', 0) + n - len(iyi)
         iyi.sort(key=lambda a: -a['p'].get('on', 0))                # stable: the wished-for kind first, then by quality
         A.append(iyi); say(f'kisi {i}: {len(iyi)} uygun', json.dumps(neden, ensure_ascii=False))
