@@ -1,6 +1,6 @@
 // WHERE THINGS GO. These functions run inside the card page and measure the real cut-outs of THIS card (hair, ear, shoulder), so the place is found per photo and never fixed.
 // Derin's rules of 25 December 2026, section A (circle), 10/11 (crest beside the head), 14 (table never on a man). If no place obeys them all, the card says so in <title> and the box takes another photo.
-/** the ring is 41-44 % of the card's width, always (Derin, 25 Dec night: 33-37 % was too small, 40 % is what he liked). Radii that are tried */
+/** the ring is 41-44 % of the card's width (Derin, 25 Dec night: 33-37 % was too small, 40 % is what he liked). Radii that are tried */
 export const YARICAP = [236, 232, 228, 224];
 const G = 4;                                                          // 1 grid step = 4 card px
 /** how far he may slide to the middle before the photo ends. yan = side of the ring or crest: 1 right, -1 left */
@@ -49,7 +49,7 @@ export function yuvarlakYeri(o, ic, M, ana, yazi) {
   for (let i = 0; i < 40; i++) B.push([((i % 8 / 7 - .5) * 1.5) * v.F + v.sh, (fy + (1.02 + (i / 8 | 0) * .09) * fh - T.ust) * v.F / fw - 1 - v.up]);
   for (let y = T.ust; y <= T.son; y += 3) for (const x of [T.sol[y], (T.sol[y] + T.sag[y]) / 2, T.sag[y]]) if (T.sol[y] >= 0) Y2.push([(x - hx) * v.F / fw + v.sh, (y - T.ust) * v.F / fw - 1 - v.up]);
   const ort = (L, cx, cy, r) => { let n = 0; for (const [a, b] of L) { const X = Math.round((cx + a * r) / 4), Y = Math.round((cy + b * r) / 4); if (X >= 0 && Y >= 0 && X < 270 && Y < 338 && M[Y * 270 + X] > 127) n++; } return n / L.length; };
-  const hedef = (ay + (o.gercek ? .56 : .86) * ah) * 4, RR = o.gercek ? [224, 216, 208, 200, 194] : YARICAP, buyuk = RR[0], enaz = (o.govde ? .34 : o.gercek ? .38 : .47) * aw * 4 / v.F, not = q => { son[q] = (son[q] ?? 0) + 1; };
+  const hedef = (ay + (o.gercek ? .56 : .86) * ah) * 4, RR = o.gercek ? [236, 230, 224, 216, 208, 200, 194] : YARICAP, buyuk = RR[0], enaz = (o.govde ? .34 : o.gercek ? .38 : .47) * aw * 4 / v.F, not = q => { son[q] = (son[q] ?? 0) + 1; };
   if (enaz > buyuk) return { en, son: { 'ana yuz cok buyuk': 1 } };
   for (const r of RR) { if (r < enaz) continue;
     if (v.F * r / o.yuz[2] > 1.62) { not('kucuk foto'); continue; }
@@ -62,7 +62,7 @@ export function yuvarlakYeri(o, ic, M, ana, yazi) {
       let gor = 0, dol = 0, t = 0; for (let i = 0; i < 60; i++) { const a = i * 6 / 57.2958, X = Math.round((cx + Math.cos(a) * r) / 4), Y = Math.round((cy + Math.sin(a) * r) / 4); if (!(X >= 0 && Y >= 0 && X < 270 && Y < 338 && M[Y * 270 + X] > 127)) gor++; for (const u of [.35, .7]) { t++; const X = Math.round((cx + Math.cos(a) * r * u) / 4), Y = Math.round((cy + Math.sin(a) * r * u) / 4); if (X >= 0 && Y >= 0 && X < 270 && Y < 338 && M[Y * 270 + X] > 127) dol++; } }
       if (gor < 39) { not('halka gizli'); continue; } if (dol / t > (o.govde ? .16 : .27)) { not('govdesi kapali'); continue; } if (o.govde) { let n = 0, k = 0; for (let a = 45; a <= 135; a += 9) for (const u of [.15, .35, .55, .75, .9]) { n++; const X = Math.round((cx + Math.cos(a / 57.2958) * r * u) / 4), Y = Math.round((cy + Math.sin(a / 57.2958) * r * u) / 4); if (X >= 0 && Y >= 0 && X < 270 && Y < 338 && M[Y * 270 + X] > 127) k++; } if (k / n > .06) { not('gogsu kapali'); continue; } } /* the body is the news: chest and belly stay free */ const bk = ort(B, cx, cy, r); if (bk > .22) { not('boynu kapali'); continue; }
       if (der > 78) { not('cok arkada'); continue; }
-      const bedel = (buyuk - r) / 40 + (o.gercek ? Math.max(0, cy - hedef) / 32 + Math.max(0, hedef - cy) / 90 : Math.abs(cy - hedef) / 90) + Math.max(0, der - 40) / 25 + Math.max(0, 26 - der) / 30 + 5 * dol / t + 4 * bk + 25 * yk + (60 - gor) / 40 + sk * 6 + (o.gercek ? 0 : Math.max(0, 140 - (cy - (1 + v.up) * r)) / 40) + sapma(sag ? 1 : -1, sag ? cx + r : cx - r, (ax + aw / 2) * 4, D) / 45;
+      const bedel = (buyuk - r) / (o.gercek ? 14 : 40) /* the ring with the real ground stood at 36-38 % although there was room: size counts more now (Derin, 27 Dec: "yuvarlagi biraz daha buyutme sansi") */ + (o.gercek ? Math.max(0, cy - hedef) / 32 + Math.max(0, hedef - cy) / 90 : Math.abs(cy - hedef) / 90) + Math.max(0, der - 40) / 25 + Math.max(0, 26 - der) / 30 + 5 * dol / t + 4 * bk + 25 * yk + (60 - gor) / 40 + sk * 6 + (o.gercek ? 0 : Math.max(0, 140 - (cy - (1 + v.up) * r)) / 40) + sapma(sag ? 1 : -1, sag ? cx + r : cx - r, (ax + aw / 2) * 4, D) / 45;
       if (!en || bedel < en.bedel) en = { r, cx, cy, der, yk, sk, bk, dol: dol / t, gor: gor / 60, bedel };
     }
   }
