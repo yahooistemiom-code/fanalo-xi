@@ -1,6 +1,6 @@
 // isler.json {name: spec} -> html -> png. Prints one JSON line per card (ciz.mjs). Crests arrive as names ("arsenal") and become files here.
 // klasik: true = the old look (klasik.mjs, Derin 26 December 2026). A 'cift' is ONE post with TWO photos: name.png and name-2.png, their warnings come back as one line
-import fs from 'node:fs'; import path from 'node:path'; import { card } from './sablon.mjs'; import { kart as klasikKart, ikili } from './klasik.mjs'; import { draw } from './ciz.mjs';
+import fs from 'node:fs'; import path from 'node:path'; import { card } from './sablon.mjs'; import { kart as klasikKart, ikili } from './karakter.mjs'; import { draw } from './ciz.mjs';
 const DIR = import.meta.dirname + '/arma/', yok = n => { throw new Error('ARMA YOK ' + n); };
 const arma = n => n == null || String(n).includes('/') ? n : [`${DIR}${n}-beyaz.png`, `${DIR}${n}.png`].find(p => fs.existsSync(p)) ?? yok(n);
 const duzArma = n => { const p = `${DIR}${n}.png`; return String(n).includes('/') ? n : fs.existsSync(p) ? p : yok(n); }; // the table piece is white: there the crest in its own colours, not the white one
@@ -10,9 +10,9 @@ export const hazirla = s => ({ ...s, konu: konu(s.konu), crest: s.carpi ? duzArm
 const KOYU = ['juventus', 'tottenham-hotspur', 'swansea-city', 'derby-county'], RENK = JSON.parse(fs.readFileSync(import.meta.dirname + '/renk.json')), KULUP = JSON.parse(fs.readFileSync(import.meta.dirname + '/kulup.json')), kucukArma = n => KOYU.includes(n) ? arma(n) : duzArma(n);
 const amblem = n => { if (n == null || String(n).includes('/')) return n ?? undefined; const p = `${import.meta.dirname}/amblem/${n}.png`; return fs.existsSync(p) ? p : undefined; };
 export function klasikHazirla(s) {
-  const c = s.crest, o = { ...s, amblem: amblem(s.amblem), konu: konu(s.konu), olay: konu(s.olay), lose: s.lose && { ...s.lose, ...(s.lose.crest ? { crest: kucukArma(s.lose.crest) } : {}) }, maclar: s.maclar?.map(([a, ...r]) => [kucukArma(a), ...r]) };
+  const c = s.crest, o = { ...s, amblem: amblem(s.amblem), konu: konu(s.konu), olay: konu(s.olay), lose: s.lose && { ...s.lose, ...(s.lose.crest ? { crest: kucukArma(s.lose.crest) } : {}) }, maclar: s.maclar?.map(([a, ...r]) => [kucukArma(a), ...r]), yol: s.yol?.map(r => ({ ...r, crest: kucukArma(r.crest) })) };
   if (s.t === 'cift' && c) { if (!KULUP[c] && !RENK[c]) throw new Error('RENK YOK ' + c); return { ...o, crest: KULUP[c] ? duzArma(c) : arma(c), renk: RENK[c], kulup: KULUP[c] }; }   // the club's photo: its crest on its own colour
-  if (c && ['arma', 'soz'].includes(s.t)) { delete o.crest; o.arma = s.beyaz === 1 && s.t === 'arma' || KOYU.includes(c) ? arma(c) : duzArma(c); }
+  if (c && ['arma', 'soz', 'soru'].includes(s.t)) { delete o.crest; o.arma = s.beyaz === 1 && s.t === 'arma' || KOYU.includes(c) ? arma(c) : duzArma(c); }
   if (s.t === 'liste') o.rows = s.rows.map(([a, b, k]) => [a, b, kucukArma(k)]); if (s.t === 'tablo') o.rows = s.rows.map(([n, a, k, ...v]) => [n, a, kucukArma(k), ...v]); return o;
 }
 /** spec -> [html, html of the second photo] */
