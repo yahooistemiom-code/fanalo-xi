@@ -262,6 +262,14 @@ def olc_klasik(im, m, f, yuz, d, y, yuzu, isik, kim_ne):
     if not y['bos']: p -= min(14, max(0, ce - 860) * .05) + 22 * el_payi(im, yuz, k, l, ustu)
     return dict(im=im, d=d, yuz=yuz, puan=p, k=k, t=t, kim=kim_ne, isik=isik, net=round(float(need), 2)), ''
 
+def taninan(iyi, neden=None):
+    """two or more photos where the face IS his: then nobody we could not recognise stays on the sheet (his son Tim Weah stood between George's photos, 26 Dec)"""
+    kal = [a for a in iyi if a.get('kim') in ('yes', 'maybe')]
+    if len(kal) < 2 or len(kal) == len(iyi): return iyi
+    if neden is not None: neden['yuzu taninmadi'] = neden.get('yuzu taninmadi', 0) + len(iyi) - len(kal)
+    return kal
+
+
 def net_once(iyi, neden=None, sinir=NET_IYI):
     """the big photo: sharp ones only, WITHOUT exception. None left = the flow searches again, wider (George Weah, 26 Dec: one photo of 34 was left, needed 1.61, and it went out because nothing else was there)"""
     kal = [a for a in iyi if a.get('net') is None or a['net'] <= sinir]
@@ -426,6 +434,7 @@ def calis(J, klasor):
                 y2 = yer_sec(k)
                 if y2 != yer and isinstance(y2, Yer): neden, yer = {}, y2; iyi = ayikla(B, L, i, yer); K = K[j:] if iyi else K; say('yer degisti', k['t'], len(iyi))
         if eski and isinstance(yer, Yer) or yer in ('an', None): iyi = net_once(iyi, neden, 1.3 if tur > 2 and yer in ('an', None) else NET_IYI)   # a crowd or an old cup photo may be a touch softer, but only when two wider searches found none
+        if isinstance(yer, Yer): iyi = taninan(iyi, neden)
         n = len(iyi); iyi = sorted(isik_sira(iyi, i > 0), key=lambda a: -a['puan']); neden['yuzu karanlik'] = neden.get('yuzu karanlik', 0) + n - len(iyi)
         iyi.sort(key=lambda a: -a['p'].get('on', 0))                # stable: the wished-for kind first, then by quality
         A.append(iyi); say(f'kisi {i}: {len(iyi)} uygun', json.dumps(neden, ensure_ascii=False))
