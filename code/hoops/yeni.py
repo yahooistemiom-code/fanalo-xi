@@ -115,11 +115,12 @@ def sira(a,rest,used):   # the ranking picture: the first man's real photo, his 
         else: text='Most %s in the NBA this season 🔥'%title.lower()
         P=[(m,q,last(q),team(q),'https://a.espncdn.com/i/headshots/nba/players/full/%s.png'%pid(q)) for m,q in C]
         yield dict(key='sira:%s:%s'%(w,day(now().isoformat())),players=[n],photos=[p[1]],imgs=None,html=liste.page(P,*l,title,alone),text=text,faces=[],heroes=[n])
+HOLD={'sira'}   # the new ranking picture waits for the owner's yes; take it out of here then
 KINDS=dict(ogun=ogun,fark=fark,tek=tek,ikili=ikili,sicak=sicak,seri=seri,takim=takim,sira=sira)
 def plan(avoid=(),rest=(),used=(),only=None):   # the kind that rested longest comes first; an anniversary never waits
     R=[];[R.append(x.split(':')[0]) for x in avoid if x.split(':')[0] in KINDS and x.split(':')[0] not in R]
     O=[only] if only else [k for k in KINDS if k not in R]+R[::-1]
     for k in O:
-        if not only and R and k==R[0]: continue
+        if not only and (k in HOLD or (R and k==R[0])): continue
         try: yield from KINDS[k](list(avoid),set(rest),used)
         except Exception as e: print(k,'failed:',type(e).__name__,e)
