@@ -39,36 +39,37 @@ def frame(url,name,ratio=.8,want=(.17,.18,.19,.2,.155,.21,.14,.222,.235,.125,.24
     if M is None: return None,'he does not come off the ground'
     R=[]
     why='does not fit the frame'
-    wide=s/min(h,w/ratio)*1.0005   # the widest picture this photo can give
-    for f in want+((wide,) if .105<=wide<=.27 else ()):
-        Hc=s/f;Wc=Hc*ratio;top=y-.17*Hc
-        if Hc>h or Wc>w or Hc<need: continue
-        if Hc>h or Wc>w or Hc<need: continue
-        t=min(max(0,top),h-Hc);head=(y-.42*s-t)/Hc;x0,x1,g0=sides(M,k_,t,Hc);mid=(x0+x1)/2;whole=x1-x0<=.955*Wc   # Derin, 27 Dec: the WHOLE body stands in the middle, never one arm in and the other one out
-        if not whole: mid=min(max(mid,cx-.09*Wc),cx+.09*Wc)   # a close-up: both arms leave the picture, the same on both sides
-        l=min(max(0,mid-Wc/2),w-Wc);off=abs(l+Wc/2-mid)/Wc;a,z=(x0-l)/Wc,(l+Wc-x1)/Wc   # the air beside him, left and right (below zero = cut)
-        if whole and (min(a,z)<.012 or abs(a-z)>.05): why='not the same air on both sides (%.2f, %.2f)'%(a,z);continue
-        if whole and abs(g0-l-Wc/2)>.09*Wc: why='one arm reaches far out (%.2f)'%((g0-l)/Wc);continue
-        if not whole and (max(a,z)>-.01 or abs(a-z)>.2): why='one arm in, the other one out (%.2f, %.2f)'%(a,z);continue
-        if x0<=2/k_ and l<=2 and whole or x1>=w-2/k_ and l+Wc>=w-2 and whole: why='the photo itself cuts his arm';continue
-        if off>.02 or abs(cx-l-Wc/2)>(.15 if whole else .1)*Wc: why='he would not stand in the middle';continue
-        if head<.03: why='no air above his head';continue
-        if head>.17: why='he would stand too low';continue
-        O=[q for q in F if q is not me[0] and l<q[0][0]+q[0][2]/2<l+Wc and t<q[0][1]+q[0][3]/2<t+Hc]
-        if any(q[0][3]>.62*s for q in O): why='another big face beside him';continue
-        c=cv2.resize(A[int(t):int(t+Hc),int(l):int(l+Wc)],(240,int(240/ratio)),interpolation=cv2.INTER_AREA);e=240/Wc;m=cv2.cvtColor(c,cv2.COLOR_RGB2YCrCb).astype(int);m=((m[...,0]>45)&(m[...,1]>136)&(m[...,1]<180)&(m[...,2]>80)&(m[...,2]<128)).astype('u1')
-        m[:,max(0,int((b[0]-l)*e)-4):int((b[2]-l)*e)+4]=0;r=cv2.connectedComponentsWithStats(m)[2];alien=max([0]+[int(q[4]) for q in r[1:]])/m.size   # the biggest piece of somebody else's skin
-        if alien>.018: why='an arm or body of somebody else (%.3f)'%alien;continue
-        near=max([0]+[(min(q[2],l+Wc)-max(q[0],l))/Wc for q in ALL if q is not b and min(q[3],t+Hc)-max(q[1],t)>.45*(min(b[3],t+Hc)-b[1])])   # a big man beside him, even one without a face in the picture
-        if near>.13: why='another man reaches into the picture (%.2f)'%near;continue
-        spot=corner(A,M,k_,l,t,Wc)   # the emblem always stands top left (Derin, 27 Dec): his hand or a restless ground there = another picture
-        if not spot: why='no calm corner for the emblem';continue
-        im=Image.fromarray(A[int(t):int(t+Hc),int(l):int(l+Wc)]);im.info['spot']=spot;g=(1440,int(1440/ratio))
-        if im.height>g[1]: im=im.resize(g,Image.LANCZOS);im.info['spot']=spot
-        q=min(k,900)/900+.5*(1-abs(f-.18)/.1)-.12*len(O)-2*off-2.5*max(0,hand-.05)
-        q+=.35*whole-1.5*abs(cx-l-Wc/2)/Wc-3*near
-        if q<.6: why='not good enough (%.2f)'%q;continue
-        R.append((q,im))
+    for ratio in ((ratio,) if ratio!=.8 else (.8,1,1.25)):   # a man with wide arms: a square or wide picture keeps both arms in
+        if R: break
+        wide=s/min(h,w/ratio)*1.0005   # the widest picture this photo can give
+        for f in want+((wide,) if .105<=wide<=.27 else ()):
+            Hc=s/f;Wc=Hc*ratio;top=y-.17*Hc
+            if Hc>h or Wc>w or Hc<need: continue
+            t=min(max(0,top),h-Hc);head=(y-.42*s-t)/Hc;x0,x1,g0=sides(M,k_,t,Hc);mid=(x0+x1)/2;whole=x1-x0<=.955*Wc   # Derin, 27 Dec: the WHOLE body stands in the middle, never one arm in and the other one out
+            if not whole: mid=min(max(mid,cx-.09*Wc),cx+.09*Wc)   # a close-up: both arms leave the picture, the same on both sides
+            l=min(max(0,mid-Wc/2),w-Wc);off=abs(l+Wc/2-mid)/Wc;a,z=(x0-l)/Wc,(l+Wc-x1)/Wc   # the air beside him, left and right (below zero = cut)
+            if whole and (min(a,z)<.012 or abs(a-z)>.05): why='not the same air on both sides (%.2f, %.2f)'%(a,z);continue
+            if whole and abs(g0-l-Wc/2)>.09*Wc: why='one arm reaches far out (%.2f)'%((g0-l)/Wc);continue
+            if not whole and (max(a,z)>-.01 or abs(a-z)>.2): why='one arm in, the other one out (%.2f, %.2f)'%(a,z);continue
+            if x0<=2/k_ and l<=2 and whole or x1>=w-2/k_ and l+Wc>=w-2 and whole: why='the photo itself cuts his arm';continue
+            if off>.02 or abs(cx-l-Wc/2)>(.15 if whole else .1)*Wc: why='he would not stand in the middle';continue
+            if head<.03: why='no air above his head';continue
+            if head>.17: why='he would stand too low';continue
+            O=[q for q in F if q is not me[0] and l<q[0][0]+q[0][2]/2<l+Wc and t<q[0][1]+q[0][3]/2<t+Hc]
+            if any(q[0][3]>.62*s for q in O): why='another big face beside him';continue
+            c=cv2.resize(A[int(t):int(t+Hc),int(l):int(l+Wc)],(240,int(240/ratio)),interpolation=cv2.INTER_AREA);e=240/Wc;m=cv2.cvtColor(c,cv2.COLOR_RGB2YCrCb).astype(int);m=((m[...,0]>45)&(m[...,1]>136)&(m[...,1]<180)&(m[...,2]>80)&(m[...,2]<128)).astype('u1')
+            m[:,max(0,int((b[0]-l)*e)-4):int((b[2]-l)*e)+4]=0;r=cv2.connectedComponentsWithStats(m)[2];alien=max([0]+[int(q[4]) for q in r[1:]])/m.size   # the biggest piece of somebody else's skin
+            if alien>.018: why='an arm or body of somebody else (%.3f)'%alien;continue
+            near=max([0]+[(min(q[2],l+Wc)-max(q[0],l))/Wc for q in ALL if q is not b and min(q[3],t+Hc)-max(q[1],t)>.45*(min(b[3],t+Hc)-b[1])])   # a big man beside him, even one without a face in the picture
+            if near>.13: why='another man reaches into the picture (%.2f)'%near;continue
+            spot=corner(A,M,k_,l,t,Wc)   # the emblem always stands top left (Derin, 27 Dec): his hand or a restless ground there = another picture
+            if not spot: why='no calm corner for the emblem';continue
+            im=Image.fromarray(A[int(t):int(t+Hc),int(l):int(l+Wc)]);im.info['spot']=spot;g=(1440,int(1440/ratio))
+            if im.height>g[1]: im=im.resize(g,Image.LANCZOS);im.info['spot']=spot
+            q=min(k,900)/900+.5*(1-abs(f-.18)/.1)-.12*len(O)-2*off-2.5*max(0,hand-.05)
+            q+=.35*whole-1.5*abs(cx-l-Wc/2)/Wc-3*near-{.8:0,1:.1,1.25:.2}.get(ratio,0)
+            if q<.6: why='not good enough (%.2f)'%q;continue
+            R.append((q,im))
     return (max(R,key=lambda v:v[0]),'') if R else (None,why)
 MARK=(54/1080,52/1080,74/1080)   # left, top, width: a little smaller than on the football cards (84), a photo without words needs less (Derin, 27 Dec)
 def corner(A,M,k,l,t,W):   # -> 'white' or 'black', the flat emblem that can be read there without a shadow; '' = none

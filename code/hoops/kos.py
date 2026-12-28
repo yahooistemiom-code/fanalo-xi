@@ -120,12 +120,15 @@ def sheet(jobs):   # test only, nothing is posted: the cards of several jobs sid
                 b=Image.new('RGB',(648,810),'white')
                 for q,i in enumerate(r['imgs']): b.paste(i.resize((321,367),Image.LANCZOS),(q*327,0))
                 im=b
-            I.append(im.resize((648,810),Image.LANCZOS));T.append('%s %ds\n%s'%(r['key'],time.time()-t,r['text']));n+=1
+            I.append(fit_(im,648,810));T.append('%s %ds\n%s'%(r['key'],time.time()-t,r['text']));n+=1
             if n>=j.get('n',1): break
         if not n: T.append('NOTHING %s: %s'%(j,'; '.join(WHY)))
     c=min(4,max(1,len(I)));S=Image.new('RGB',(648*c,810*max(1,-(-len(I)//c))))
     for i,im in enumerate(I): S.paste(im,(648*(i%c),810*(i//c)))
     return dict(ok=True,key='sheet',players=[],photos=[],text='\n\n'.join(T),log=B.getvalue()[-6000:],jpg=jpg(S))
+def fit_(im,w,h):   # whole picture on a grey sheet of this size
+    from PIL import Image
+    im=im.copy();im.thumbnail((w,h));b=Image.new('RGB',(w,h),(60,60,60));b.paste(im,((w-im.width)//2,(h-im.height)//2));return b
 def pool(names):   # test only: every photo that would pass, man by man, one row each
     from PIL import Image,ImageDraw
     import duz,time
@@ -139,7 +142,7 @@ def pool(names):   # test only: every photo that would pass, man by man, one row
                 no=game_photo(p,n);r=None
                 if not no: r,no=duz.frame(p['url'],n)
             except Exception as e: r,no=None,type(e).__name__
-            if r: I.append((r[0],duz.mark(r[1]).resize((200,250)),p['key']))
+            if r: I.append((r[0],fit_(duz.mark(r[1]),200,250),p['key']))
             else: no=re.sub(r'[\d(].*','',no)[:32];why[no]=why.get(no,0)+1
         I.sort(key=lambda x:-x[0]);R.append(I);T.append('%s %d | %s'%(n,len(I),', '.join('%s %d'%(k,v) for k,v in sorted(why.items(),key=lambda x:-x[1])[:4])))
     S=Image.new('RGB',(1800,250*len(R)))
