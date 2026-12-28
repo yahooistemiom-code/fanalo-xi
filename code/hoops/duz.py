@@ -61,10 +61,8 @@ def frame(url,name,ratio=.8,want=(.17,.18,.19,.2,.155,.21,.14,.222,.235,.125,.24
         if alien>.018: why='an arm or body of somebody else (%.3f)'%alien;continue
         near=max([0]+[(min(q[2],l+Wc)-max(q[0],l))/Wc for q in ALL if q is not b and min(q[3],t+Hc)-max(q[1],t)>.45*(min(b[3],t+Hc)-b[1])])   # a big man beside him, even one without a face in the picture
         if near>.13: why='another man reaches into the picture (%.2f)'%near;continue
-        z=.14*Wc;own=[q for q in P if l<(q[0]+q[2])/2<l+Wc];hit=lambda x0:any(min(q[2],x0+z)-max(q[0],x0)>0 and q[1]<t+z and q[3]>t for q in own)   # nobody's hand or head under the emblem
-        spot='left' if not hit(l) else 'right' if not hit(l+Wc-z) else ''
-        if not spot: spot=corner(A,int(l),int(t),int(Wc),int(z),b)
-        if not spot: why='no free corner for the emblem';continue
+        spot=corner(A,M,k_,l,t,Wc)   # the emblem always stands top left (Derin, 27 Dec): his hand or a restless ground there = another picture
+        if not spot: why='no calm corner for the emblem';continue
         im=Image.fromarray(A[int(t):int(t+Hc),int(l):int(l+Wc)]);im.info['spot']=spot;g=(1440,int(1440/ratio))
         if im.height>g[1]: im=im.resize(g,Image.LANCZOS);im.info['spot']=spot
         q=min(k,900)/900+.5*(1-abs(f-.18)/.1)-.12*len(O)-2*off-2.5*max(0,hand-.05)
@@ -72,15 +70,14 @@ def frame(url,name,ratio=.8,want=(.17,.18,.19,.2,.155,.21,.14,.222,.235,.125,.24
         if q<.5: why='not good enough (%.2f)'%q;continue
         R.append((q,im))
     return (max(R,key=lambda v:v[0]),'') if R else (None,why)
-def corner(A,l,t,W,z,b):   # his box reaches both corners (a raised arm): the one without skin in it is free
-    def skin(x0):
-        q=cv2.cvtColor(A[t:t+z,x0:x0+z],cv2.COLOR_RGB2YCrCb).reshape(-1,3).astype(int);return ((q[:,0]>45)&(q[:,1]>136)&(q[:,1]<180)&(q[:,2]>80)&(q[:,2]<128)).mean()
-    s=[(skin(l),'left'),(skin(l+W-z),'right')];return s[0][1] if s[0][0]<.03 else s[1][1] if s[1][0]<.03 else ''
-def mark(im):   # our small emblem, top left (right when his hand is there), readable on light and dark ground
-    side=im.info.get('spot','left');im=im.convert('RGBA');s=int(im.width*.062);m=Image.open(H+'/assets/fanalo_white.png').convert('RGBA');m=m.resize((s,int(s*m.height/m.width)),Image.LANCZOS);x=y=int(im.width*.048);x=im.width-x-s if side=='right' else x
-    from PIL import ImageFilter
-    a=Image.new('L',im.size,0);a.paste(m.split()[3],(x,y));a=a.filter(ImageFilter.GaussianBlur(im.width*.008)).point(lambda v:min(255,int(v*.9)));im.paste(Image.new('RGBA',im.size,(0,0,0,255)),(0,0),a)
-    im.alpha_composite(m,(x,y));return im.convert('RGB')
+MARK=(60/1080,58/1080,84/1080)   # left, top, width: the same place and size as on the football cards
+def corner(A,M,k,l,t,W):   # -> 'white' or 'black', the flat emblem that can be read there without a shadow; '' = none
+    x,y,z=[v*W for v in MARK];p=.18*z;x0,x1,y0,y1=l+x-p,l+x+z+p,t+y-p,t+y+z+p
+    if M[int(y0*k):int(y1*k)+1,int(x0*k):int(x1*k)+1].any(): return ''
+    q=cv2.resize(A[int(y0):int(y1),int(x0):int(x1)],(48,48),interpolation=cv2.INTER_AREA);v=(q@np.array([.2126,.7152,.0722])/255).ravel();a,b=np.percentile(v,[8,92])
+    return 'white' if b<.66 else 'black' if a>.6 else ''
+def mark(im):   # our flat emblem, no shadow
+    im=im.convert('RGBA');x,y,z=[int(v*im.width) for v in MARK];m=Image.open(H+'/assets/fanalo_%s.png'%im.info.get('spot','white')).convert('RGBA');m=m.crop(m.getbbox());m=m.resize((z,int(z*m.height/m.width)),Image.LANCZOS);im.alpha_composite(m,(x,y));return im.convert('RGB')
 def best(name,used=(),old=None,ratio=.8,look=6,logo=True):   # the best of his first good photos -> (picture, photo key)
     R=[]
     for p in photos(name,old,used,40):
