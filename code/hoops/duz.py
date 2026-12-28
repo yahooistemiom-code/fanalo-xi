@@ -74,8 +74,8 @@ MARK=(60/1080,58/1080,84/1080)   # left, top, width: the same place and size as 
 def corner(A,M,k,l,t,W):   # -> 'white' or 'black', the flat emblem that can be read there without a shadow; '' = none
     x,y,z=[v*W for v in MARK];p=.18*z;x0,x1,y0,y1=l+x-p,l+x+z+p,t+y-p,t+y+z+p
     if M[int(y0*k):int(y1*k)+1,int(x0*k):int(x1*k)+1].any(): return ''
-    q=cv2.resize(A[int(y0):int(y1),int(x0):int(x1)],(48,48),interpolation=cv2.INTER_AREA);v=(q@np.array([.2126,.7152,.0722])/255).ravel();a,b=np.percentile(v,[8,92])
-    return 'white' if b<.66 else 'black' if a>.6 else ''
+    q=cv2.resize(A[int(y0):int(y1),int(x0):int(x1)],(48,48),interpolation=cv2.INTER_AREA);v=(q@np.array([.2126,.7152,.0722])/255).ravel();a,b=np.percentile(v,[4,96])
+    return 'white' if b<.52 else 'black' if a>.56 else ''
 def mark(im):   # our flat emblem, no shadow
     im=im.convert('RGBA');x,y,z=[int(v*im.width) for v in MARK];m=Image.open(H+'/assets/fanalo_%s.png'%im.info.get('spot','white')).convert('RGBA');m=m.crop(m.getbbox());m=m.resize((z,int(z*m.height/m.width)),Image.LANCZOS);im.alpha_composite(m,(x,y));return im.convert('RGB')
 def best(name,used=(),old=None,ratio=.8,look=6,logo=True):   # the best of his first good photos -> (picture, photo key)
