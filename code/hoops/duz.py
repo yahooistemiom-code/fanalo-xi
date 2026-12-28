@@ -67,7 +67,7 @@ def frame(url,name,ratio=.8,want=(.17,.18,.19,.2,.155,.21,.14,.222,.235,.125,.24
         if im.height>g[1]: im=im.resize(g,Image.LANCZOS);im.info['spot']=spot
         q=min(k,900)/900+.5*(1-abs(f-.18)/.1)-.12*len(O)-2*off-2.5*max(0,hand-.05)
         q+=.35*whole-1.5*abs(cx-l-Wc/2)/Wc
-        if q<.5: why='not good enough (%.2f)'%q;continue
+        if q<.6: why='not good enough (%.2f)'%q;continue
         R.append((q,im))
     return (max(R,key=lambda v:v[0]),'') if R else (None,why)
 MARK=(60/1080,58/1080,84/1080)   # left, top, width: the same place and size as on the football cards
