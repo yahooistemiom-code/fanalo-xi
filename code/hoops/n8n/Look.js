@@ -13,10 +13,10 @@ if (st.day !== DAY) st = { run, day: DAY, seen: st.seen || null, done: [], big: 
 const H = { 'User-Agent': 'FanaloMatchDesk/1.0' }, get = url => this.helpers.httpRequest({ url, json: true, timeout: 15000, headers: H }), jobs = [], log = [];
 // 1. News. Seen once = never again. One safe source is enough (the owner's word, 27 Dec 2026); the safe ones are ESPN and the five feeds below, nothing else.
 const FEEDS = { realgm: 'https://basketball.realgm.com/rss/wiretap/0/0.xml', athletic: 'https://www.nytimes.com/athletic/rss/nba/', yahoo: 'https://sports.yahoo.com/nba/rss/', cbs: 'https://www.cbssports.com/rss/headlines/nba/', rumors: 'https://www.hoopsrumors.com/feed' };
-const event = /\b(trad(e|es|ed|ing)|acquir\w+|deal|injur\w*|out (for|indefinitely|at least|vs|against|with)|ruled out|will miss|to miss|misses|torn?|tears?|tore|ruptur\w+|fractur\w+|broken|surgery|sprain\w*|strain\w*|sidelined|suspen\w+|ban(ned)?|eject\w*|waiv\w+|sign(s|ed|ing)?|agree\w*|extension|buyout|retir\w+|return(s|ing)?|record|history)\b/i;
+const event = /\b(trad(e|es|ed|ing)|acquir\w+|deal|injur\w*|out (for|indefinitely|at least|vs|against|with)|ruled out|will miss|to miss|misses|torn?|tears?|tore|ruptur\w+|fractur\w+|broken|surgery|sprain\w*|strain\w*|sidelined|MRI|hyperexten\w*|concussion|achilles|ACL|meniscus|carted off|helped off|suspen\w+|ban(ned)?|eject\w*|waiv\w+|sign(s|ed|ing)?|agree\w*|extension|buyout|retir\w+|return(s|ing)?|record|history)\b/i;
 const soft = /\b(could|might|may|rumou?rs?|interest(ed)?|talks|consider\w*|exploring|eyeing|target\w*|mock|rank\w*|grad(es?|ing)|predict\w*|fantasy|betting|odds|picks|preview|how to watch|schedule|podcast|why|what|how|best|top \d+|takeaways|debate|jersey|shoes?|sneakers?|says?|WNBA|college|lawsuit|police|arrest\w*|charged|dies|dead|death)\b/i;
 const softer = /\b(notes|observations|latest|hopes?|wants?|doubtful|questionable|probable|expected|likely|per report|month-by-month|poll|voting|winners|recap|score|salary|details|past|win over|loss to|in (?:a )?(?:win|loss|victory)|leads? \w+ (?:past|to)|\w+n't)\b|\?|:.*:|(?:^|\s)['"‘“]/i;
-const kinds = t => Object.entries({ hurt: /injur|\bout\b|miss|\btor|tear|ruptur|fractur|broken|surgery|sprain|strain|sidelined/i, move: /trad(e|ing)|acquir|\bdeal\b|sign|agree|extension|buyout|waiv/i, ban: /suspen|\bban|eject/i, back: /return/i, mark: /record|history/i, end: /retir/i }).filter(([, r]) => r.test(t)).map(([k]) => k);
+const kinds = t => Object.entries({ hurt: /injur|\bout\b|miss|\btor|tear|ruptur|fractur|broken|surgery|sprain|strain|sidelined|concussion|achilles|\bacl\b|meniscus|carted|helped off/i, scan: /(undergo|have|having|get|getting|for|awaits?|await).{0,20}\bMRI\b|hyperexten/i, result: /\bMRI (results?|shows?|reveals?|confirms?|finds?|comes?|clean|negative)|(clean|negative) MRI|no structural/i, move: /trad(e|ing)|acquir|\bdeal\b|sign|agree|extension|buyout|waiv/i, ban: /suspen|\bban|eject/i, back: /return/i, mark: /record|history/i, end: /retir/i }).filter(([, r]) => r.test(t)).map(([k]) => k);
 const flat = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘]/g, "'").toLowerCase(), last = p => flat(p).replace(/[.,]/g, '').split(' ').filter(x => !/^(jr|sr|ii|iii|iv)$/.test(x)).pop(), named = (t, l) => new RegExp('\\b' + l + '\\b').test(flat(t));
 const ent = t => t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&(apos|rsquo|lsquo);/g, "'").replace(/&nbsp;/g, ' ').replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d)).replace(/&amp;/g, '&');
 const plain = t => ent(ent(String(t || '').replace(/<!\[CDATA\[|\]\]>/g, '')).replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
@@ -67,9 +67,11 @@ try {
       if (!him) { seen.add(x.id); continue; }
       const l = last(him); if (st.out[l]) continue;
       seen.add(x.id);
-      const head = flat(x.title + '. ' + x.text.split(/(?<=[.!?])\s+/).slice(0, 3).join(' ')); if (before.test(head)) { log.push(x.id + ' tells of an earlier day'); continue; }
+      const K = kinds(x.title), hurt = K.some(k => ['hurt', 'scan', 'result'].includes(k)), S = x.text.split(/(?<=[.!?])\s+/);
+      // an injury report always tells on which day he got hurt: there only the first sentence counts, without its side clauses
+      const head = flat(x.title + '. ' + (hurt ? S[0].replace(/, (?:who|which|after|suffered|sustained)\b[^,]*,/g, '') : S.slice(0, 3).join(' '))); if (before.test(head)) { log.push(x.id + ' tells of an earlier day'); continue; }
       // the same man and the same kind of event in any headline of the last 30 hours: not breaking any more
-      const K = kinds(x.title); let old = null;
+      let old = null;
       for (const o of items) { if (o === x || !named(o.title, l) || !good(o.title) || !kinds(o.title).some(k => K.includes(k)) || now - o.at > 30 * 36e5) continue; let t = o.at; if (o.src === 'espn' && now - t < 45 * 6e4) { const h = ((await get('https://content.core.api.espn.com/v1/sports/news/' + o.id)).headlines || [])[0]; if (h && h.originallyPosted) t = Date.parse(h.originallyPosted); } if (now - t > 45 * 6e4) { old = o; break; } }
       if (old) { log.push(x.id + ' was already told: ' + old.id); continue; }
       if ((x.title + x.text).length < 120) continue;

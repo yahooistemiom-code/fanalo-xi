@@ -61,7 +61,7 @@ if (!quote) {
   const said = /\b(announced|officially|official|announces)\b/.test(head) && !/\b(sources?|per report|reportedly|according to|told espn|expected|agreed|agree)\b/.test(head);
   a.caption = '🚨 ' + bold((move || ban) && said ? 'OFFICIAL' : move || ban || long ? 'BREAKING' : 'JUST IN') + ': ' + a.caption.replace(/^BREAKING: /, '');
   // one emoji after the first sentence, chosen by the kind of news
-  const face = trade ? '😳' : move ? '✍️' : ban ? '❌' : /\b(record|history)\b/.test(one) ? '🤯' : /\breturn/.test(one) ? '🔥' : /\b(out|miss|injur\w+|surgery|torn|tore|sprain\w*|strain\w*|fractur\w+|ruptur\w+|sidelined)\b/.test(one) ? '🤕' : '';
+  const face = trade ? '😳' : move ? '✍️' : ban ? '❌' : /\b(record|history)\b/.test(one) ? '🤯' : /\breturn/.test(one) ? '🔥' : /\b(out|miss|injur\w+|surgery|torn|tore|sprain\w*|strain\w*|fractur\w+|ruptur\w+|sidelined|mri|hyperexten\w+|concussion)\b/i.test(one) ? '🤕' : '';
   if (face) a.caption = a.caption.replace(/\.?(\n|$)/, ' ' + face + '$1');
 }
 const news = { id: s.id, ...(s.src ? { src: s.src, link: s.link } : {}), players: P, h1: '', caption: a.caption, ...(quote ? { quote: true } : {}), ...(trade ? { trade } : {}) };
