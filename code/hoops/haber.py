@@ -1,17 +1,26 @@
-# Breaking news: a story ESPN has only just put out. Its age and its words are read again here, right before the drawing.
+# Breaking news: a story ESPN or another safe source has only just put out. Its age and its words are read again here, right before the drawing.
 import re,datetime,unicodedata,html
-from veri import g,teams
+from veri import g,get,teams
 from ortak import *
 import duz
 BIG={'Stephen Curry','LeBron James','Kevin Durant','Kawhi Leonard','Damian Lillard','Jimmy Butler III','Ja Morant','Jaylen Brown','Kyrie Irving','Anthony Davis','Joel Embiid','Paul George','James Harden','Russell Westbrook','Klay Thompson','Draymond Green','Zion Williamson','Trae Young','Tyrese Haliburton','Jayson Tatum','Giannis Antetokounmpo','Luka Doncic','Nikola Jokic','Victor Wembanyama','Shai Gilgeous-Alexander','Devin Booker','Donovan Mitchell','Anthony Edwards','Jalen Brunson','Cooper Flagg'}
 API='https://content.core.api.espn.com/v1/sports/news/'
 flat=lambda t:unicodedata.normalize('NFKD',str(t)).encode('ascii','ignore').decode().lower()
+FEEDS=dict(realgm='https://basketball.realgm.com/rss/wiretap/0/0.xml',athletic='https://www.nytimes.com/athletic/rss/nba/',yahoo='https://sports.yahoo.com/nba/rss/',cbs='https://www.cbssports.com/rss/headlines/nba/',rumors='https://www.hoopsrumors.com/feed')   # the safe ones; an address never comes in with a job
+def feed(src,link):   # the same for a story from one of the other safe sources
+    from email.utils import parsedate_to_datetime as D
+    for x in re.split(r'<item[\s>]',get(FEEDS[src]).decode('utf-8','replace'))[1:]:
+        if link not in x: continue
+        tag=lambda n:(re.findall(r'<%s[^>]*>(.*?)</%s>'%(n,n),x,re.S) or [''])[0]
+        plain=lambda t:re.sub(r'\s+',' ',html.unescape(re.sub('<[^>]+>',' ',html.unescape(re.sub(r'<!\[CDATA\[|\]\]>','',t)))))
+        return (datetime.datetime.now(datetime.timezone.utc)-D(tag('pubDate').strip())).total_seconds()/60,flat(' '.join(plain(tag(n)) for n in('title','description','content:encoded')).replace('’',"'"))
+    raise Exception('the story is not in the feed of %s any more'%src)
 def source(i):   # -> minutes since ESPN FIRST posted it (an edited old story keeps its first time), its words
     h=g(API+str(i))['headlines'][0];t=datetime.datetime.fromisoformat(h['originallyPosted'].replace('Z','+00:00'))
     return (datetime.datetime.now(datetime.timezone.utc)-t).total_seconds()/60,flat(html.unescape(' '.join([h.get('headline') or '',h.get('description') or '',re.sub('<[^>]+>',' ',h.get('story') or '')])).replace('’',"'"))
 def news(n,used=(),limit=90,check=True):
     if check:
-        m,src=source(n['id'])
+        m,src=feed(n['src'],n['link']) if n.get('src') else source(n['id'])
         if m>limit: raise Exception('old news: %d minutes'%m)
         words=' '.join([n['h1'],n.get('h2') or '',n.get('foot') or '',n['caption']]);miss=[x for x in re.findall(r'\d[\d.,]*\d|\d',flat(words)) if x not in src]+[p for p in n['players'] if flat(last(p)) not in src]
         if miss: raise Exception('not in the story: %s'%miss)

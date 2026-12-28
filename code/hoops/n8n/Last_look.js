@@ -8,7 +8,11 @@ if (!x.text || x.text.length > 275 || /#|https?:|@|\?|undefined|null|NaN/.test(x
 if (!(x.size > 80000 && x.size < 4800000)) return no('picture size ' + x.size);
 if (j.job.news) {
   if (Date.now() - j.first > 75 * 6e4) return no('not fresh any more');
-  try { const h = ((await this.helpers.httpRequest({ url: 'https://content.core.api.espn.com/v1/sports/news/' + x.story, json: true, timeout: 15000, headers: H })).headlines || [])[0]; if (!h) return no('the story is gone'); } catch (e) { return no('the story could not be read again'); }
+  const n = j.job.news, who = JSON.parse(x.players || '[]')[0];
+  if (rows.some(r => /^news:/.test(r.k) && Date.now() - Number(r.at) < (n.src ? 12 : 2) * 36e5 && (() => { try { return JSON.parse(r.players)[0] === who; } catch (e) { return false; } })())) return no('he was breaking news a moment ago');
+  const FEEDS = { realgm: 'https://basketball.realgm.com/rss/wiretap/0/0.xml', athletic: 'https://www.nytimes.com/athletic/rss/nba/', yahoo: 'https://sports.yahoo.com/nba/rss/', cbs: 'https://www.cbssports.com/rss/headlines/nba/', rumors: 'https://www.hoopsrumors.com/feed' };
+  if (n.src) { try { if (!FEEDS[n.src] || !n.link || !String(await this.helpers.httpRequest({ url: FEEDS[n.src], timeout: 15000, headers: H })).includes(n.link)) return no('the story is gone'); } catch (e) { return no('the story could not be read again'); } }
+  else try { const h = ((await this.helpers.httpRequest({ url: 'https://content.core.api.espn.com/v1/sports/news/' + x.story, json: true, timeout: 15000, headers: H })).headlines || [])[0]; if (!h) return no('the story is gone'); } catch (e) { return no('the story could not be read again'); }
 }
 if (j.job.day && DateTime.now().setZone('America/New_York').minus({ hours: 6 }).toISODate() !== j.job.day) return no('that was yesterday');
 if (/^ikili:/.test(x.k) !== !!x.two && !x.story) return no('two men need two pictures');

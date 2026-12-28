@@ -11,26 +11,73 @@ if (st.run && st.run !== run && now - Number(row.at) < 14 * 6e4 && !($runIndex =
 st.run = run;
 if (st.day !== DAY) st = { run, day: DAY, seen: st.seen || null, done: [], big: '', star: false, slot: [], news: 0, fresh: 0, next: 0 };
 const H = { 'User-Agent': 'FanaloMatchDesk/1.0' }, get = url => this.helpers.httpRequest({ url, json: true, timeout: 15000, headers: H }), jobs = [], log = [];
-// 1. News. Seen once = never again.
+// 1. News. Seen once = never again. One safe source is enough (the owner's word, 27 Dec 2026); the safe ones are ESPN and the five feeds below, nothing else.
+const FEEDS = { realgm: 'https://basketball.realgm.com/rss/wiretap/0/0.xml', athletic: 'https://www.nytimes.com/athletic/rss/nba/', yahoo: 'https://sports.yahoo.com/nba/rss/', cbs: 'https://www.cbssports.com/rss/headlines/nba/', rumors: 'https://www.hoopsrumors.com/feed' };
+const event = /\b(trad(e|es|ed|ing)|acquir\w+|deal|injur\w*|out (for|indefinitely|at least|vs|against|with)|ruled out|will miss|to miss|misses|torn?|tears?|tore|ruptur\w+|fractur\w+|broken|surgery|sprain\w*|strain\w*|sidelined|suspen\w+|ban(ned)?|eject\w*|waiv\w+|sign(s|ed|ing)?|agree\w*|extension|buyout|retir\w+|return(s|ing)?|record|history)\b/i;
+const soft = /\b(could|might|may|rumou?rs?|interest(ed)?|talks|consider\w*|exploring|eyeing|target\w*|mock|rank\w*|grad(es?|ing)|predict\w*|fantasy|betting|odds|picks|preview|how to watch|schedule|podcast|why|what|how|best|top \d+|takeaways|debate|jersey|shoes?|sneakers?|says?|WNBA|college|lawsuit|police|arrest\w*|charged|dies|dead|death)\b/i;
+const softer = /\b(notes|observations|latest|hopes?|wants?|doubtful|questionable|probable|expected|likely|per report|month-by-month|poll|voting|winners|recap|score|salary|details|past|win over|loss to|in (?:a )?(?:win|loss|victory)|leads? \w+ (?:past|to)|\w+n't)\b|\?|:.*:|(?:^|\s)['"‘“]/i;
+const kinds = t => Object.entries({ hurt: /injur|\bout\b|miss|\btor|tear|ruptur|fractur|broken|surgery|sprain|strain|sidelined/i, move: /trad(e|ing)|acquir|\bdeal\b|sign|agree|extension|buyout|waiv/i, ban: /suspen|\bban|eject/i, back: /return/i, mark: /record|history/i, end: /retir/i }).filter(([, r]) => r.test(t)).map(([k]) => k);
+const flat = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘]/g, "'").toLowerCase(), last = p => flat(p).replace(/[.,]/g, '').split(' ').filter(x => !/^(jr|sr|ii|iii|iv)$/.test(x)).pop(), named = (t, l) => new RegExp('\\b' + l + '\\b').test(flat(t));
+const ent = t => t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&(apos|rsquo|lsquo);/g, "'").replace(/&nbsp;/g, ' ').replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d)).replace(/&amp;/g, '&');
+const plain = t => ent(ent(String(t || '').replace(/<!\[CDATA\[|\]\]>/g, '')).replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+const feed = async src => String(await this.helpers.httpRequest({ url: FEEDS[src], timeout: 10000, headers: H })).split(/<item[\s>]/).slice(1).map(x => { const tag = n => (x.match(new RegExp('<' + n + '[^>]*>([\\s\\S]*?)</' + n + '>')) || [])[1] || ''; const link = tag('link').trim(), a = plain(tag('description')), b = plain(tag('content:encoded')); return { src, link, id: src + '-' + ((link.match(/\d{5,}/) || [])[0] || link.replace(/\/$/, '').split('/').pop().slice(0, 70)), title: plain(tag('title')), about: a, text: b.length > a.length ? b : a, at: Date.parse(tag('pubDate')) }; })
+  // Yahoo's feed is mostly other sites; only its own newsroom counts
+  .filter(x => x.at && x.link && (src !== 'yahoo' || /\/article\//.test(x.link)));
+st.out = Object.fromEntries(Object.entries(st.out || {}).filter(([, t]) => now - t < 8 * 6e4));   // whom the desk is busy with: a second source waits, and comes back only if the first gave no post
+const seen = new Set(st.seen || []), items = [], MAX = 12;
+const send = (article, who) => { st.news++; for (const l of who) st.out[l] = now; jobs.push({ slot: 'news', article }); };
 try {
-  const A = (await get('https://site.api.espn.com/apis/site/v2/sports/basketball/nba/news?limit=30')).articles || [], seen = new Set(st.seen || []);
-  const event = /\b(trad(e|es|ed|ing)|acquir\w+|deal|injur\w*|out (for|indefinitely|at least|vs|against|with)|ruled out|will miss|to miss|misses|torn?|tears?|tore|ruptur\w+|fractur\w+|broken|surgery|sprain\w*|strain\w*|sidelined|suspen\w+|ban(ned)?|eject\w*|waiv\w+|sign(s|ed|ing)?|agree\w*|extension|buyout|retir\w+|return(s|ing)?|record|history)\b/i;
-  const soft = /\b(could|might|may|rumou?rs?|interest(ed)?|talks|consider\w*|exploring|eyeing|target\w*|mock|rank\w*|grades?|predict\w*|fantasy|betting|odds|picks|preview|how to watch|schedule|podcast|why|what|how|best|top \d+|takeaways|debate|jersey|shoes?|sneakers?|says?|WNBA|college|lawsuit|police|arrest\w*|charged|dies|dead|death)\b/i;
+  const A = (await get('https://site.api.espn.com/apis/site/v2/sports/basketball/nba/news?limit=30')).articles || [];
   for (const a of A) {
-    const id = String(a.id || ''); if (!id || seen.has(id)) continue;
+    const id = String(a.id || ''); if (!id) continue;
+    items.push({ src: 'espn', id, title: String(a.headline || ''), at: Date.parse(a.published) });
+    if (seen.has(id)) continue;
     if (!['HeadlineNews', 'Story'].includes(a.type)) { seen.add(id); continue; }
     if (now - Date.parse(a.published) > 60 * 6e4 || !event.test(a.headline) || soft.test(a.headline)) { seen.add(id); continue; }
+    const players = (a.categories || []).filter(c => c.type === 'athlete').map(c => c.description).filter(Boolean).slice(0, 10), who = players.map(last).filter(l => named(a.headline, l));
+    if (who.some(l => st.out[l])) continue;
     const h = ((await get('https://content.core.api.espn.com/v1/sports/news/' + id)).headlines || [])[0]; seen.add(id);
     if (!h || !h.originallyPosted) continue;
     const age = (now - Date.parse(h.originallyPosted)) / 6e4;
     log.push(id + ' ' + Math.round(age) + ' min');
     if (age > 45 || age < -5) continue;
-    const text = String(h.story || '').replace(/<[^>]+>/g, ' ').replace(/&#?\w+;/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 3500), players = (a.categories || []).filter(c => c.type === 'athlete').map(c => c.description).filter(Boolean).slice(0, 10);
-    if (text.length < 120 || !players.length || st.news >= 8) continue;
-    st.news++; jobs.push({ slot: 'news', article: { id, title: h.headline || a.headline, about: h.description || '', text, players, first: Date.parse(h.originallyPosted) } });
+    const text = String(h.story || '').replace(/<[^>]+>/g, ' ').replace(/&#?\w+;/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 3500);
+    if (text.length < 120 || !players.length || st.news >= MAX) continue;
+    send({ id, title: h.headline || a.headline, about: h.description || '', text, players, first: Date.parse(h.originallyPosted) }, who);
   }
-  st.seen = [...seen].slice(-250);
 } catch (e) { log.push('news: ' + e.message); }
+// The other safe sources. They often retell what somebody else had first, so here the EVENT must be new, not only the page.
+try {
+  const got = {}, load = async L => { const w = L.filter(s => !got[s]), R = await Promise.allSettled(w.map(feed)); w.forEach((s, i) => { got[s] = true; if (R[i].status === 'fulfilled') { items.push(...R[i].value); if (!R[i].value.length && s !== 'yahoo') log.push(s + ': empty'); } else log.push(s + ': ' + String((R[i].reason || {}).message).slice(0, 60)); }); };
+  // the two quick ones at every look, the big slow ones at every second look
+  await load(Math.floor(now / 12e4) % 2 ? Object.keys(FEEDS) : ['realgm', 'athletic']);
+  const good = t => event.test(t) && !soft.test(t), W = 'sunday monday tuesday wednesday thursday friday saturday'.split(' '), d0 = new Date(DAY + 'T12:00:00Z').getUTCDay(), before = new RegExp('\\b(yesterday|last night|on (?:early |late )?(?:' + [1, 2, 3].map(k => W[(d0 + 7 - k) % 7]).join('|') + '))\\b');
+  const C = items.filter(x => x.src !== 'espn' && !seen.has(x.id) && now - x.at < 45 * 6e4 && now - x.at > -5 * 6e4 && good(x.title) && !softer.test(x.title));
+  if (C.length && st.news < MAX) {
+    await load(Object.keys(FEEDS));
+    const T = await get('https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/statistics/byathlete?isqualified=false&limit=700&sort=offensive.avgPoints%3Adesc'), at = T.categories.find(c => c.name === 'offensive').names.indexOf('avgPoints');
+    const BIG = 'Stephen Curry|LeBron James|Kevin Durant|Kawhi Leonard|Damian Lillard|Jimmy Butler III|Ja Morant|Jaylen Brown|Kyrie Irving|Anthony Davis|Joel Embiid|Paul George|James Harden|Russell Westbrook|Klay Thompson|Draymond Green|Zion Williamson|Trae Young|Tyrese Haliburton|Jayson Tatum|Giannis Antetokounmpo|Luka Doncic|Nikola Jokic|Victor Wembanyama|Shai Gilgeous-Alexander|Devin Booker|Donovan Mitchell|Anthony Edwards|Jalen Brunson|Cooper Flagg'.split('|');
+    const men = new Map(BIG.map(n => [n, 99])); for (const a of T.athletes || []) if (!men.has(a.athlete.displayName)) men.set(a.athlete.displayName, Number(((a.categories.find(c => c.name === 'offensive') || {}).values || [])[at]) || 0);
+    const bare = n => flat(n).replace(/ (jr\.?|sr\.?|ii|iii|iv)$/, '');
+    for (const x of C) {
+      if (st.news >= MAX) break;
+      const all = flat(x.title + ' ' + x.text), players = [...men.keys()].filter(n => all.includes(bare(n))), where = n => flat(x.title).search(new RegExp('\\b' + last(n) + '\\b'));
+      const him = players.filter(n => where(n) >= 0 && men.get(n) >= (/\btrad/i.test(x.title) ? 9 : 17)).sort((a, b) => where(a) - where(b))[0];
+      if (!him) { seen.add(x.id); continue; }
+      const l = last(him); if (st.out[l]) continue;
+      seen.add(x.id);
+      const head = flat(x.title + '. ' + x.text.split(/(?<=[.!?])\s+/).slice(0, 3).join(' ')); if (before.test(head)) { log.push(x.id + ' tells of an earlier day'); continue; }
+      // the same man and the same kind of event in any headline of the last 30 hours: not breaking any more
+      const K = kinds(x.title); let old = null;
+      for (const o of items) { if (o === x || !named(o.title, l) || !good(o.title) || !kinds(o.title).some(k => K.includes(k)) || now - o.at > 30 * 36e5) continue; let t = o.at; if (o.src === 'espn' && now - t < 45 * 6e4) { const h = ((await get('https://content.core.api.espn.com/v1/sports/news/' + o.id)).headlines || [])[0]; if (h && h.originallyPosted) t = Date.parse(h.originallyPosted); } if (now - t > 45 * 6e4) { old = o; break; } }
+      if (old) { log.push(x.id + ' was already told: ' + old.id); continue; }
+      if ((x.title + x.text).length < 120) continue;
+      log.push(x.id + ' ' + Math.round((now - x.at) / 6e4) + ' min');
+      send({ id: x.id, src: x.src, link: x.link, title: x.title, about: x.about.length > 320 ? x.about.split(/(?<=[.!?])\s+/)[0].slice(0, 320) : x.about, text: x.text.slice(0, 3500), players: [him, ...players.filter(n => n !== him)].slice(0, 25), first: x.at }, [l]);
+    }
+  }
+} catch (e) { log.push('more news: ' + e.message); }
+st.seen = [...seen].slice(-250);
 // 2. Games: the big one at its final whistle, a 40-point night at once, otherwise the best man when the last game is over.
 if (now >= (st.next || 0)) try {
   const E = (await get('https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=' + DAY.replace(/-/g, ''))).events || [];

@@ -11,6 +11,9 @@ const today = list(20 / 24).length, base = { avoid, rest, used };
 // A day never gets more than five posts; news that is new now may still go out, up to eight.
 if (today >= (job.slot === 'news' ? 8 : 5)) return [];
 // four breaking posts a day at most, never the same story twice
+// The same man is not breaking news twice: two hours when ESPN itself has something new about him, twelve for the other sources.
+const flat = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), last = p => flat(p).replace(/[.,]/g, '').split(' ').filter(x => !/^(jr|sr|ii|iii|iv)$/.test(x)).pop();
+if (job.slot === 'news' && list((job.article.src ? 12 : 2) / 24).some(r => /^news:/.test(r.k) && new RegExp('\\b' + last(parse(r)[0] || '-') + '\\b').test(flat(job.article.title)))) return [];
 if (job.slot === 'news') { if (list(20 / 24).filter(r => /^news:/.test(r.k)).length >= 4 || rows.some(r => String(r.story) === String(job.article.id))) return []; return [{ json: { slot: 'news', article: job.article, base, dry: !!job.dry } }]; }
 if (job.slot === 'game') return [{ json: { slot: 'game', dry: !!job.dry, job: { ...base, rest: [], try: job.try, game: job.game, day: job.day, resume: $execution.resumeUrl } } }];
 // A planned post keeps 40 minutes distance to the one before it; the second try of the slot comes back for it.

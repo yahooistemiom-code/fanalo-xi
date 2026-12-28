@@ -1,4 +1,4 @@
-// Gemini's words pass only if every number and every name in them stands in ESPN's own story. Then a second, separate question checks the meaning.
+// Gemini's words pass only if every number and every name in them stands in the source's own story. Then a second, separate question checks the meaning.
 const plan = $('Plan').first().json, s = plan.article, quiet = why => [{ json: { ok: false, why } }];
 let a; try { a = JSON.parse($json.candidates[0].content.parts.map(p => p.text || '').join('')); } catch (e) { return quiet('free Gemini did not answer'); }
 if (!a.use) return quiet('not big enough or not confirmed');
@@ -40,7 +40,7 @@ if (!flat(a.h1).includes(last(P[0]))) return quiet('the big line does not name h
 if (!flat(a.caption).includes(flat(P[0]))) return quiet('the post does not name him');
 if (!/^BREAKING: /.test(a.caption) || a.h1.length < 6 || a.h1.length > 24 || a.h2.length > 32 || a.foot.length > 46 || a.caption.length > 250) return quiet('the text breaks a length rule');
 if (/#|https?:|@|\?|["“”]/.test(all) || /\b(bet|odds|parlay|wager\w*|spread|reportedly|rumou?r\w*|could|might|likely|expected|possibl[ey])\b/i.test(all)) return quiet('the text breaks a word rule');
-const news = { id: s.id, players: P, h1: a.h1, h2: a.h2, foot: a.foot, caption: a.caption, ...(trade ? { trade } : {}) };
+const news = { id: s.id, ...(s.src ? { src: s.src, link: s.link } : {}), players: P, h1: a.h1, h2: a.h2, foot: a.foot, caption: a.caption, ...(trade ? { trade } : {}) };
 const bool = { type: 'boolean' }, text = { type: 'string' };
 const prompt = `A post is about to go out with nobody else looking. Find out if anything in it is wrong. Assume there is a mistake until the source proves there is none.
 First list every claim of the post in claims. For each claim: claim = the claim in your words; quote = the exact sentence or part of a sentence of the SOURCE that proves it, copied letter by letter; same = true only if that quote says the same thing about the same person, the same team, the same direction, the same game, the same time and the same body part.
