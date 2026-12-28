@@ -6,7 +6,7 @@ import duz
 BIG={'Stephen Curry','LeBron James','Kevin Durant','Kawhi Leonard','Damian Lillard','Jimmy Butler III','Ja Morant','Jaylen Brown','Kyrie Irving','Anthony Davis','Joel Embiid','Paul George','James Harden','Russell Westbrook','Klay Thompson','Draymond Green','Zion Williamson','Trae Young','Tyrese Haliburton','Jayson Tatum','Giannis Antetokounmpo','Luka Doncic','Nikola Jokic','Victor Wembanyama','Shai Gilgeous-Alexander','Devin Booker','Donovan Mitchell','Anthony Edwards','Jalen Brunson','Cooper Flagg'}
 API='https://content.core.api.espn.com/v1/sports/news/'
 flat=lambda t:unicodedata.normalize('NFKD',str(t)).encode('ascii','ignore').decode().lower()
-FEEDS=dict(realgm='https://basketball.realgm.com/rss/wiretap/0/0.xml',athletic='https://www.nytimes.com/athletic/rss/nba/',yahoo='https://sports.yahoo.com/nba/rss/',cbs='https://www.cbssports.com/rss/headlines/nba/',rumors='https://www.hoopsrumors.com/feed')   # the safe ones; an address never comes in with a job
+FEEDS=dict(realgm='https://basketball.realgm.com/rss/wiretap/0/0.xml',athletic='https://www.nytimes.com/athletic/rss/nba/',cbs='https://www.cbssports.com/rss/headlines/nba/',rumors='https://www.hoopsrumors.com/feed')   # the safe ones; an address never comes in with a job
 def feed(src,link):   # the same for a story from one of the other safe sources
     from email.utils import parsedate_to_datetime as D
     for x in re.split(r'<item[\s>]',get(FEEDS[src]).decode('utf-8','replace'))[1:]:
@@ -19,7 +19,7 @@ def source(i):   # -> minutes since ESPN FIRST posted it (an edited old story ke
     h=g(API+str(i))['headlines'][0];t=datetime.datetime.fromisoformat(h['originallyPosted'].replace('Z','+00:00'))
     return (datetime.datetime.now(datetime.timezone.utc)-t).total_seconds()/60,flat(html.unescape(' '.join([h.get('headline') or '',h.get('description') or '',re.sub('<[^>]+>',' ',h.get('story') or '')])).replace('’',"'"))
 def news(n,used=(),limit=90,check=True):
-    if check:
+    if check and n.get('src')!='yahoo':   # Yahoo lets this machine wait for ever; n8n checked the words and reads the story again right before posting
         m,src=feed(n['src'],n['link']) if n.get('src') else source(n['id'])
         if m>limit: raise Exception('old news: %d minutes'%m)
         words=' '.join([n['h1'],n.get('h2') or '',n.get('foot') or '',n['caption']]);miss=[x for x in re.findall(r'\d[\d.,]*\d|\d',flat(words)) if x not in src]+[p for p in n['players'] if flat(last(p)) not in src]
