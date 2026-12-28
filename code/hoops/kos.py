@@ -34,6 +34,18 @@ def shot(page):
     im=Image.open(png).convert('RGB')
     if im.size!=(2160,2700): raise Exception('drawing size %s'%(im.size,))
     return im.resize((1620,2025),Image.LANCZOS),bad
+def look(im,name):   # a finished clean photo: he is in it, whole, near the middle, and nobody else is as big
+    import numpy as np
+    from yuz import faces,who
+    a=np.asarray(im)[...,::-1].copy();h,w=a.shape[:2];F=faces(a,1620);me=[f for f in F if who(f[2],2)[0][0]==name and who(f[2],2)[0][1]>=.42];bad=[]
+    if len(me)!=1: return ['no clear face of '+name]
+    x,y,q,s=me[0][0]
+    if not .1*h<s<.27*h: bad.append('face size %.2f'%(s/h))
+    if abs(x+q/2-w/2)>.16*w or y<.04*h: bad.append('he stands at the edge')
+    if any(f[0][3]>.65*s for f in F if f is not me[0]): bad.append('a second big face')
+    if min(w,h)<790: bad.append('small picture %dx%d'%(w,h))
+    if (a[:int(.6*h)].max(2)>60).mean()<.08: bad.append('too dark')
+    return bad
 def check(im,names):   # the finished card, seen with fresh eyes: the right man, his whole face free, nobody else's
     import numpy as np
     from yuz import faces,who
@@ -63,7 +75,8 @@ def cards(job):   # finished, tested cards, best first
         from haber import news as f
         r=f(job['news'],u,job.get('limit') or 90,not job.get('test'))
         if r: yield r
-    G=dict(news=news,number=lambda:number(a,z,u,job.get('only')),**{k:(lambda k=k:getattr(gece,k)(today if k=='tonight' and not job.get('test') else y,a,z,u,o)) for k in('mile','final','night','tonight')})
+    from yeni import plan
+    G=dict(plan=lambda:plan(a,z,u,job.get('only')),news=news,number=lambda:number(a,z,u,job.get('only')),**{k:(lambda k=k:getattr(gece,k)(today if k=='tonight' and not job.get('test') else y,a,z,u,o)) for k in('mile','final','night','tonight')})
     for t in job['try']:
         try:
           for again in range(3):   # a card refused because of its photo gets two more tries with other photos
@@ -71,9 +84,12 @@ def cards(job):   # finished, tested cards, best first
             for r in G[t]():
                 bad=words(r['text'])
                 try:
-                    if not bad: im,bad=shot(r['html'])
-                    if not bad:
-                        bad=check(im,r['faces'])
+                    if not bad and r.get('imgs'):
+                        im=r['imgs'][0];bad=[b for i,n in zip(r['imgs'],r['faces']) for b in look(i,n)]
+                        if bad: u.update(r['photos'])
+                    elif not bad:
+                        im,bad=shot(r['html'])
+                        if not bad and r['faces']: bad=check(im,r['faces'])
                         if bad: u.update(r['photos'])
                 except Exception as e: bad=['%s: %s'%(type(e).__name__,str(e)[:100])]
                 if bad: print('REFUSED',r['key'],bad);continue
@@ -95,6 +111,10 @@ def sheet(jobs):   # test only, nothing is posted: the cards of several jobs sid
                 if x is None: return
                 yield x
         for r,im in quiet(cards(j)):
+            if len(r.get('imgs') or [])==2:   # as X shows two photos
+                b=Image.new('RGB',(648,810),'white')
+                for q,i in enumerate(r['imgs']): b.paste(i.resize((321,367),Image.LANCZOS),(q*327,0))
+                im=b
             I.append(im.resize((648,810),Image.LANCZOS));T.append('%s %ds\n%s'%(r['key'],time.time()-t,r['text']));n+=1
             if n>=j.get('n',1): break
         if not n: T.append('NOTHING %s: %s'%(j,'; '.join(WHY)))
@@ -128,11 +148,11 @@ def run(job):
         from arsiv import harvest
         try: harvest()
         except Exception as e: print('harvest:',e)
-    for r,im in cards(job): return dict(ok=True,key=r['key'],players=r['players'],photos=r['photos'],text=r['text'],jpg=jpg(im))
+    for r,im in cards(job): return dict(ok=True,key=r['key'],players=r['players'],photos=r['photos'],text=r['text'],jpg=jpg(im),**({'jpg2':jpg(r['imgs'][1])} if len(r.get('imgs') or [])==2 else {}))
     return dict(ok=False,why='; '.join(WHY) or 'no card passed the tests')
 if __name__=='__main__':
     job=json.loads(os.environ.get('JOB') or sys.argv[1])
     try: res=run(job)
     except Exception as e: res=dict(ok=False,why='%s: %s'%(type(e).__name__,str(e)[:200]))
-    print({k:(len(v) if k=='jpg' else v) for k,v in res.items()})
+    print({k:(len(v) if k in('jpg','jpg2') else v) for k,v in res.items()})
     if job.get('resume'): urllib.request.urlopen(urllib.request.Request(job['resume'],data=json.dumps(res).encode(),headers={'Content-Type':'application/json',**UA},method='POST'),timeout=60).read()

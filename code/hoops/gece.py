@@ -4,7 +4,7 @@ from zoneinfo import ZoneInfo
 from concurrent.futures import ThreadPoolExecutor as T
 from veri import g,W,S,career,season,teams
 from ortak import *
-import soz as Z
+import soz as Z,duz
 NY=ZoneInfo('America/New_York')
 def board(day): return g(S+'v2/sports/basketball/nba/scoreboard?dates='+day.strftime('%Y%m%d')).get('events',[])
 def game(e):   # finished game -> teams, score, every player's line
@@ -42,9 +42,10 @@ def night(day,avoid=(),rest=(),used=(),only=None):   # the best line of the nigh
     for p,G in C[:8]:
         n=p['name'];k='night:%s:%s'%(n,G['id'])
         if n in rest or told(G['id'],avoid): continue
-        r=one(n,used)
-        if not r: continue
-        w,l=G['w'],G['l'];won=p['team']==A_(w);q=sorted([(p[a],b) for a,b in(('reb','Rebounds'),('ast','Assists'),('stl','Steals'),('blk','Blocks')) if p[a]],key=lambda x:-x[0]*{'Rebounds':1,'Assists':1.2,'Steals':2,'Blocks':2}[x[1]])[:2]
+        w,l=G['w'],G['l'];won=p['team']==A_(w);r=duz.best(n,used)
+        if r: yield dict(key=k,players=[n],photos=[r[1]],imgs=[r[0]],html='',text=words(p,G,won,w,l)(k),faces=[n])
+        continue   # since 27 Dec 2026 a clean photo, no card
+        q=sorted([(p[a],b) for a,b in(('reb','Rebounds'),('ast','Assists'),('stl','Steals'),('blk','Blocks')) if p[a]],key=lambda x:-x[0]*{'Rebounds':1,'Assists':1.2,'Steals':2,'Blocks':2}[x[1]])[:2]
         q=[(a,b if a>1 else b[:-1]) for a,b in q]
         yield out(k,[n],[r[2]],X.card(r[0],r[1],X.TEAM[p['team']],X.t_night('%s %s'%(n,when(G['date']).lower()),p['pts'],q,'Final: %s %s, %s %s'%(w['team']['name'],w['score'],l['team']['name'],l['score'])),side=side(*r[:2])),words(p,G,won,w,l)(k),[n])
 def final(day,avoid=(),rest=(),used=(),only=None):   # the biggest game of the night: score first
@@ -74,10 +75,10 @@ def mile(day,avoid=(),rest=(),used=(),only=None):   # someone passed a round car
             if cur not in(s,s-p['pts']): print('career numbers differ:',n,cur,s);continue   # ESPN's own season total must agree, with or without this game
             k='mile:%s:%d'%(n,m)
             if k in avoid: continue
-            r=one(n,used)
+            r=duz.best(n,used)
             if not r: continue
             won=p['team']==A_(G['w']);op=(G['l'] if won else G['w'])['team']['name']
-            yield out(k,[n],[r[2]],X.card(r[0],r[1],X.TEAM[p['team']],X.t_big('%s, career points'%n,'{:,}'.format(m),'He got there %s against the %s'%(when(G['date']).lower(),op)),side=side(*r[:2])),Z.join('%s just reached {:,} career points 👏'.format(m)%n,'He scored %d against the %s %s.'%(p['pts'],op,when(G['date']).lower())),[n])
+            yield dict(key=k,players=[n],photos=[r[1]],imgs=[r[0]],html='',faces=[n],text=Z.join('%s just reached {:,} career points 👏'.format(m)%n,'He scored %d against the %s %s.'%(p['pts'],op,when(G['date']).lower())))
 def tonight(day,avoid=(),rest=(),used=(),only=None):   # two teams at the top, two stars who are not on the injury list
     E=[e for e in board(day) if e['status']['type']['state']=='pre' and datetime.datetime.fromisoformat(e['date'].replace('Z','+00:00'))-datetime.datetime.now(datetime.timezone.utc)>datetime.timedelta(minutes=40)]
     hurt={i['athlete']['displayName'] for x in g(S+'v2/sports/basketball/nba/injuries')['injuries'] for i in x['injuries']};O=[];R=lambda x:(x.get('records') or [{'summary':'0-0'}])[0]['summary']

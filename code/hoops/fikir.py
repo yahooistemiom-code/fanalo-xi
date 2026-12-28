@@ -9,7 +9,7 @@ now=lambda:datetime.datetime.now(datetime.timezone.utc)
 day=lambda z:datetime.datetime.fromisoformat(z.replace('Z','+00:00')).astimezone(NY).date()
 date=lambda d:d.strftime('%B ')+str(d.day)
 def fresh(r,d=6): return (now().astimezone(NY).date()-day(r['G'][0]['date'])).days<=d   # he is playing these days
-def team_man(a,rest,used):   # one man against a whole team
+def team_man(a,rest,used,plain=None):   # one man against a whole team
     T=team_totals();C=[]
     for s,lab,w in(('blk','blocks',3),('stl','steals',3),('th','threes',2)):
         for r in sorted(season(),key=lambda r:-r[s])[:4]:
@@ -17,16 +17,18 @@ def team_man(a,rest,used):   # one man against a whole team
             if L: C.append((w*10+len(L)*4+r[s]/20,s,lab,r['name'],L))
     for _,s,lab,n,L in sorted(C,key=lambda x:-x[0]):
         k='team:%s:%s'%(s,n)
-        if k in a or n in rest: continue
+        if k in a or k.replace('team:','takim:') in a or n in rest: continue
         r=true(n);v,t=L[0]
         if not r or r[s]!=int(row_(n)[s]) or not fresh(r): continue
-        p=one(n,used)
-        if not p: continue
+        p=not plain and one(n,used)
+        if not p and not plain: continue
         I=teams()[t];w={'blk':'blocks','stl':'steals','th':'made threes'}[s];m=int(r[s])
-        h=X.card(p[0],p[1],X.TEAM[r['team']],X.t_vs(lab.capitalize()+' this season',(m,last(n),X.W),(v,'Entire %s team'%I['nick'],'#b794ff'),''),side=side(*p[:2]))
+        h=p and X.card(p[0],p[1],X.TEAM[r['team']],X.t_vs(lab.capitalize()+' this season',(m,last(n),X.W),(v,'Entire %s team'%I['nick'],'#b794ff'),''),side=side(*p[:2]))
         first='%s has %s %s than the ENTIRE %s roster this season 🤯'%(n,'more',w,I['full']) if m>v else '%s is only %d behind the ENTIRE %s roster in %s this season 🤯'%(n,v-m,I['full'],w) if m<v else '%s has as many %s as the ENTIRE %s roster this season 🤯'%(n,w,I['full'])
         more=[teams()[x]['nick'] for q,x in L[1:] if q<m]
-        yield out(k,[n],[p[2]],h,Z.join(first,'%d for him. %d for all of them.'%(m,v),'He also has more than the %s.'%(' and the '.join(more[:2])) if more else ''),[n])
+        tx=Z.join(first,'%d for him. %d for all of them.'%(m,v),'He also has more than the %s.'%(' and the '.join(more[:2])) if more else '')
+        o=plain(k.replace('team:','takim:'),n,used,tx) if plain else out(k,[n],[p[2]],h,tx,[n])
+        if o: yield o
 def age(a,rest,used):   # an old star still above a younger one
     S=[r for r in season()[:45] if r['gp']>=12];C=[(r['age']-q['age']+(8 if q['ppg']>=25 else 0)-abs(r['ppg']-q['ppg'])*2,r['name'],q['name']) for r in S for q in S if r['age'] and q['age'] and r['age']>=35 and r['age']-q['age']>=6 and q['ppg']>=22 and .3<=r['ppg']-q['ppg']<=3 and r['team']!=q['team']]
     for _,n,m in sorted(C,reverse=True)[:8]:
@@ -86,11 +88,11 @@ def born(a,rest,used):   # the ring: how long the old star had been here when th
         h=X.card(p[0],p[1],c,X.t_ring('%s WAS IN %s'%(last(n).upper(),'YEAR %d'%y if y>1 else 'HIS ROOKIE YEAR'),'WHEN %s WAS BORN'%last(m).upper(),'%s was born on %s, %d'%(last(m),date(b),b.year)),mid=X.ring(z[0],bg='radial-gradient(circle at 50%% 35%%,%s,%s)'%d if d!=c else 'radial-gradient(circle at 50% 35%,#4a4f5c,#14161c)'))
         t=(now().astimezone(NY).date()-birth(pid(n))).days//365.2425;u=(now().astimezone(NY).date()-b).days//365.2425
         yield out(k,[n,m],[p[2],z[1]],h,Z.join('%s and %s are playing in the same NBA 🤯'%(n,m),'%s is %d. %s is %d.'%(last(n),t,last(m),u)),[n,m])
-def streak(a,rest,used):   # a team that does not lose
+def streak(a,rest,used,plain=None):   # a team that does not lose
     T=Z.table();C=sorted(((Z.streak(T[t]),t) for t in T),reverse=True)
     for k,t in C:
         if k<7: break
-        if any(x.startswith('streak:%s:'%t) for x in a): continue
+        if any(x.startswith(('streak:%s:'%t,'seri:%s:'%t)) for x in a): continue
         I=teams()[t];G=[x for x in games(I['id']) if not x['cup']];R=[]
         for x in G[::-1]:
             if not x['won']: lost=x;break
@@ -99,13 +101,19 @@ def streak(a,rest,used):   # a team that does not lose
         w=sum(x['won'] for x in G)
         if len(R)!=k or str(w)!=T[t]['wins'] or str(len(G)-w)!=T[t]['losses']: print('streak differs',t,k,len(R));continue
         if (now().astimezone(NY).date()-day(R[0]['date'])).days>3: continue
-        for r in [r for r in season() if r['team']==t][:4]:
-            p=None if r['name'] in rest else one(r['name'],used)
+        d=lost and day(lost['date']);tx=Z.join('The %s have won %d STRAIGHT 🔥'%(I['nick'],k),'Their last loss was on %s.'%date(d) if d else 'They have not lost yet.','They are %s-%s now.'%(T[t]['wins'],T[t]['losses']))
+        M=[r for r in season() if r['team']==t and r['name'] not in rest][:4]
+        if plain:
+            o=next((o for o in(plain('seri:%s:%d'%(t,k),r['name'],used,tx) for r in M) if o),None)
+            if o: yield o
+            continue
+        for r in M:
+            p=one(r['name'],used)
             if p: break
         else: continue
         O=[x['opp'] for x in R[::-1]][-10:]
         h=X.card(p[0],p[1],X.TEAM[t],X.t_streak(I['full'],k,O).replace('Beaten in this run','Beaten in this run' if k<=10 else 'The last 10 they beat'),side=side(*p[:2]))
-        d=lost and day(lost['date']);yield out('streak:%s:%d'%(t,k),[r['name']],[p[2]],h,Z.join('The %s have won %d STRAIGHT 🔥'%(I['nick'],k),'Their last loss was on %s.'%date(d) if d else 'They have not lost yet.','They are %s-%s now.'%(T[t]['wins'],T[t]['losses'])),[r['name']])
+        yield out('streak:%s:%d'%(t,k),[r['name']],[p[2]],h,tx,[r['name']])
 KINDS=dict(streak=streak,team=team_man,age=age,three=three,hot=hot,born=born)
 def number(avoid=(),rest=(),used=(),only=None):   # avoid: keys already shown, newest first. The kind that rested longest comes first.
     R=[];[R.append(x.split(':')[0]) for x in avoid if x.split(':')[0] in KINDS and x.split(':')[0] not in R]
