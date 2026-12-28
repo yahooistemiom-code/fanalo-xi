@@ -79,7 +79,8 @@ try {
   }
 } catch (e) { log.push('more news: ' + e.message); }
 // Words of a star, told today. One post a day at most, never at night; the desk takes them only letter by letter from the page.
-if (!jobs.length && (st.asked || 0) < 5 && ny.hour >= 8) try {
+const WORDS = false;   // Derin, 28 Dec 2026: only the labels and emojis for now; true = quotes on
+if (WORDS && !jobs.length && (st.asked || 0) < 5 && ny.hour >= 8) try {
   const no = /\b(polic\w*|arrest\w*|charged|court|dies|dead|death|lawsuit|gambl\w*|bet\w*|odds|WNBA|college|funeral|cancer|trump|politic\w*|shot down|notes)\b/i, STAR = 'Stephen Curry|LeBron James|Kevin Durant|Kawhi Leonard|Damian Lillard|Ja Morant|Jaylen Brown|Kyrie Irving|Anthony Davis|Joel Embiid|James Harden|Russell Westbrook|Klay Thompson|Draymond Green|Trae Young|Tyrese Haliburton|Jayson Tatum|Giannis Antetokounmpo|Luka Doncic|Nikola Jokic|Victor Wembanyama|Shai Gilgeous-Alexander|Devin Booker|Donovan Mitchell|Anthony Edwards|Jalen Brunson|Cooper Flagg|Karl-Anthony Towns|Cade Cunningham|Tyrese Maxey|Austin Reaves'.split('|');
   for (const x of items) {
     if (!['realgm', 'yahoo'].includes(x.src) || seen.has('q' + x.id) || now - x.at > 45 * 6e4 || now - x.at < -5 * 6e4 || no.test(x.title)) continue;
