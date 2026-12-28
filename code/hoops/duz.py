@@ -15,7 +15,9 @@ def mood(A,x,y,fw,s):   # (cloth over the mouth, hands around the head): a hidde
         if not q.size: return 0
         m=((abs(q[...,0]-c[0])<55)&(abs(q[...,1]-c[1])<8)&(abs(q[...,2]-c[2])<8)).astype('u1');n=cv2.connectedComponentsWithStats(m)[2][1:];return max([0]+[int(v[4]) for v in n])/m.size
     return hide,max(sk(Y(y-.35*s,y+.75*s,x-1.0*fw,x-.22*fw)),sk(Y(y-.35*s,y+.75*s,x+1.22*fw,x+2.0*fw)),sk(Y(y-.75*s,y-.4*s,x-.2*fw,x+1.2*fw)))
+NO={'r1645377','r1736369','r1761276','r1737482'}   # seen by eye: arms over the head, complaining, his back, a copy
 def frame(url,name,ratio=.8,want=(.17,.19,.155,.21,.14,.235,.125,.26),need=900):   # -> (score, picture) or (None, why)
+    if url.split('/')[-1][:-4] in NO: return None,'seen by eye: no'
     note(url);A=np.asarray(Image.open(C+'/'+url.split('/')[-1][:-4]+'.jpg').convert('RGB'));h,w=A.shape[:2]
     F=faces(A[...,::-1].copy());me=[f for f in F if is_him(f[2],name)]
     if len(me)!=1: return None,'face check: not surely him'
@@ -23,7 +25,7 @@ def frame(url,name,ratio=.8,want=(.17,.19,.155,.21,.14,.235,.125,.26),need=900):
     if s<110 or k<90: return None,'face small or soft (%d, %d)'%(s,k)
     hide,hand=mood(A,x,y,fw,s)
     if hide>.10: return None,'his mouth is covered (%.2f)'%hide
-    if hand>.2: return None,'his hands are at his head (%.2f)'%hand
+    if hand>.13: return None,'his hands are at his head (%.2f)'%hand
     ALL=people(A[...,::-1]);P=[b for b in ALL if b[0]<cx<b[2] and b[1]-.3*s<y+s/2<b[3]]
     if not P: return None,'no clear body'
     b=min(P,key=lambda b:abs((b[0]+b[2])/2-cx)+abs(b[1]-y+.4*s));mid=.6*cx+.4*min(max((b[0]+b[2])/2,cx-1.1*s),cx+1.1*s)   # head AND body together stand in the middle
@@ -48,7 +50,9 @@ def frame(url,name,ratio=.8,want=(.17,.19,.155,.21,.14,.235,.125,.26),need=900):
         if not spot: why='no free corner for the emblem';continue
         im=Image.fromarray(A[int(t):int(t+Hc),int(l):int(l+Wc)]);im.info['spot']=spot;g=(1440,int(1440/ratio))
         if im.height>g[1]: im=im.resize(g,Image.LANCZOS);im.info['spot']=spot
-        return (min(k,900)/900+.5*(1-abs(f-.18)/.1)-.12*len(O)-2*off-2.5*max(0,hand-.05),im),''
+        q=min(k,900)/900+.5*(1-abs(f-.18)/.1)-.12*len(O)-2*off-2.5*max(0,hand-.05)
+        if q<.2: why='not good enough (%.2f)'%q;continue
+        return (q,im),''
     return None,why
 def corner(A,l,t,W,z,b):   # his box reaches both corners (a raised arm): the one without skin in it is free
     def skin(x0):
