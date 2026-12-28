@@ -55,7 +55,7 @@ if (now >= (st.next || 0)) try {
 } catch (e) { log.push('games: ' + e.message); }
 // 3. Two planned posts, at the hours that did best in 1,100 posts of 26 accounts (New York time): 1-3 pm and 7-11 pm; 11 am-1 pm was the worst. `slot` = the tries already given today; the second try is only used when the first gave no post.
 const t = ny.hour + ny.minute / 60, had = Array.isArray(st.slot) ? st.slot : [];
-for (const [id, a, b, again] of [['noon', 13.1, 14.3, 0], ['noon2', 14.3, 15.5, 1], ['eve', 19.2, 20.4, 0], ['eve2', 20.4, 21.8, 1]]) if (t >= a && t < b && !had.includes(id)) { had.push(id); if (again && !had.includes(id.slice(0, -1))) had.push(id.slice(0, -1)); jobs.push(again ? { slot: 'plan', again: true } : { slot: 'plan' }); }
+for (const [id, a, b, again] of [['noon', 13.1, 14.3, 0], ['noon2', 14.3, 15.5, 1], ['eve', 19.2, 20.4, 0], ['eve2', 20.4, 23, 1]]) if (t >= a && t < b && !had.includes(id)) { had.push(id); if (again && !had.includes(id.slice(0, -1))) had.push(id.slice(0, -1)); jobs.push(again ? { slot: 'plan', again: true } : { slot: 'plan' }); }
 st.slot = had;
 const dry = $('Test start').isExecuted;   // started by hand = nothing is posted
 return [{ json: { run, log, jobs: jobs.map(j => ({ ...j, dry })), stop: false, k: 'state', players: '[]', at: now, story: JSON.stringify(st) } }];

@@ -22,7 +22,7 @@ def body(A,x,y,fw,s):   # his own outline: the piece of the cut-out that holds h
 def sides(M,k,t,Hc):   # inside these rows: his left end, his right end, the middle of his weight (in photo pixels)
     q=M[max(0,int(t*k)):int((t+Hc)*k)];c=q.sum(0);X=np.where(c>max(1,.006*len(q)))[0]
     return X[0]/k,(X[-1]+1)/k,float((np.arange(len(c))*c).sum()/c.sum())/k
-def frame(url,name,ratio=.8,want=(.17,.19,.155,.21,.14,.235,.125,.26),need=900):   # -> (score, picture) or (None, why)
+def frame(url,name,ratio=.8,want=(.17,.18,.19,.2,.155,.21,.14,.222,.235,.125,.247,.26),need=900):   # -> (score, picture) or (None, why)
     if url.split('/')[-1][:-4] in NO: return None,'seen by eye: no'
     note(url);A=np.asarray(Image.open(C+'/'+url.split('/')[-1][:-4]+'.jpg').convert('RGB'));h,w=A.shape[:2]
     F=faces(A[...,::-1].copy());me=[f for f in F if is_him(f[2],name)]
@@ -45,13 +45,13 @@ def frame(url,name,ratio=.8,want=(.17,.19,.155,.21,.14,.235,.125,.26),need=900):
         if Hc>h or Wc>w or Hc<need: continue
         if Hc>h or Wc>w or Hc<need: continue
         t=min(max(0,top),h-Hc);head=(y-.42*s-t)/Hc;x0,x1,g0=sides(M,k_,t,Hc);mid=(x0+x1)/2;whole=x1-x0<=.955*Wc   # Derin, 27 Dec: the WHOLE body stands in the middle, never one arm in and the other one out
-        if not whole: mid=.5*g0+.5*cx   # a close-up: both arms leave the picture
+        if not whole: mid=min(max(mid,cx-.09*Wc),cx+.09*Wc)   # a close-up: both arms leave the picture, the same on both sides
         l=min(max(0,mid-Wc/2),w-Wc);off=abs(l+Wc/2-mid)/Wc;a,z=(x0-l)/Wc,(l+Wc-x1)/Wc   # the air beside him, left and right (below zero = cut)
         if whole and (min(a,z)<.012 or abs(a-z)>.05): why='not the same air on both sides (%.2f, %.2f)'%(a,z);continue
-        if whole and abs(g0-l-Wc/2)>.075*Wc: why='one arm reaches far out (%.2f)'%((g0-l)/Wc);continue
-        if not whole and (max(a,z)>-.01 or abs(a-z)>.16): why='one arm in, the other one out (%.2f, %.2f)'%(a,z);continue
+        if whole and abs(g0-l-Wc/2)>.09*Wc: why='one arm reaches far out (%.2f)'%((g0-l)/Wc);continue
+        if not whole and (max(a,z)>-.01 or abs(a-z)>.2): why='one arm in, the other one out (%.2f, %.2f)'%(a,z);continue
         if x0<=2/k_ and l<=2 and whole or x1>=w-2/k_ and l+Wc>=w-2 and whole: why='the photo itself cuts his arm';continue
-        if off>.02 or abs(cx-l-Wc/2)>(.12 if whole else .07)*Wc: why='he would not stand in the middle';continue
+        if off>.02 or abs(cx-l-Wc/2)>(.15 if whole else .1)*Wc: why='he would not stand in the middle';continue
         if head<.03: why='no air above his head';continue
         if head>.17: why='he would stand too low';continue
         O=[q for q in F if q is not me[0] and l<q[0][0]+q[0][2]/2<l+Wc and t<q[0][1]+q[0][3]/2<t+Hc]
