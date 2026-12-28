@@ -61,7 +61,7 @@ def ikili(a,rest,used):   # two stars, the same stretch, close numbers: people d
     for _,n,m,k,A,B in sorted(C,key=lambda x:x[0])[:6]:
         key='ikili:%s:%s'%(n,m)
         if key in a or any(x.startswith('ikili:') and (n in x and m in x) for x in a): continue
-        p=duz.best(n,used,ratio=.875);z=p and duz.best(m,used,ratio=.875,logo=False)
+        p=duz.best(n,used,ratio=.875,logo=False);z=p and duz.best(m,used,ratio=.875,logo=False)
         if not z: continue
         yield post(key,[n,m],[p,z],two('LAST 10 GAMES' if k else 'THIS SEASON',n,m,A,B))
 def ogun(a,rest,used):   # years ago today: a monster night of a man who still plays in the same shirt
