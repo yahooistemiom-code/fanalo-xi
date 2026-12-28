@@ -39,6 +39,15 @@ def tek(a,rest,used):   # the only one in the league with this line
         o=solo(key,n,used,Z.join('%s is the ONLY player in the NBA averaging %s 🤯'%(n,Z_and(['%d+ %s'%(v,u) for v,u in zip(V,('points','rebounds','assists')) if v])),'He is %d years old.'%y if y<=21 or y>=36 else ''))
         if o: yield o
 Z_and=lambda L:', '.join(L[:-1])+' and '+L[-1] if len(L)>1 else L[0]
+# widths of the letters in X's own font (measured 28 Dec 2026, 1000 = the letter size), so that the second column stands straight under its photo
+CW=dict(zip(' 0123456789.-ABCDEFGHIJKLMNOPQRSTUVWXYZ:\'',(226,663,448,589,594,641,601,604,524,610,604,270,458,672,655,690,724,572,531,735,738,270,397,663,534,871,733,770,618,770,646,632,599,718,644,933,643,613,575,270,223)))
+SHORT={'Shai Gilgeous-Alexander':'SHAI','Giannis Antetokounmpo':'GIANNIS','Karl-Anthony Towns':'TOWNS','Cade Cunningham':'CADE'}
+def two(head,n,m,A,B):   # as the big accounts write it: two columns, the left one for the left photo
+    import unicodedata as U
+    nm=lambda q:SHORT.get(q) or U.normalize('NFD',last(q)).encode('ascii','ignore').decode().upper();w=lambda t:sum(CW.get(c,650) for c in t)
+    L,R=[[nm(q)+':']+['%.1f %s'%(x[f],u) for f,u in(('pts','PPG'),('reb','RPG'),('ast','APG'))] for q,x in((n,A),(m,B))]
+    c=max(max(map(w,L))+1500,9500)   # where the second column starts
+    return Z.join(head+' 🔥','\n'.join(l+' '*round((c-w(l))/CW[' '])+r for l,r in zip(L,R)))
 def ikili(a,rest,used):   # two stars, the same stretch, close numbers: people decide themselves
     N=[n for n in STARS[:18] if n not in rest];R={n:true(n) for n in N};R={n:r for n,r in R.items() if r and r['gp']>=12 and fresh(r,5)};C=[]
     for i,n in enumerate(R):
@@ -52,10 +61,9 @@ def ikili(a,rest,used):   # two stars, the same stretch, close numbers: people d
     for _,n,m,k,A,B in sorted(C,key=lambda x:x[0])[:6]:
         key='ikili:%s:%s'%(n,m)
         if key in a or any(x.startswith('ikili:') and (n in x and m in x) for x in a): continue
-        p=duz.best(n,used,ratio=.875,logo=False);z=p and duz.best(m,used,ratio=.875,logo=False)
+        p=duz.best(n,used,ratio=.875);z=p and duz.best(m,used,ratio=.875,logo=False)
         if not z: continue
-        w='last 10 games' if k else 'season';l=lambda q,x:'%s: %.1f PTS | %.1f REB | %.1f AST'%(last(q),x['pts'],x['reb'],x['ast'])
-        yield post(key,[n,m],[p,z],Z.join("Left is %s's %s.\nRight is %s's %s."%(n,w,m,w),l(n,A)+'\n'+l(m,B)))
+        yield post(key,[n,m],[p,z],two('LAST 10 GAMES' if k else 'THIS SEASON',n,m,A,B))
 def ogun(a,rest,used):   # years ago today: a monster night of a man who still plays in the same shirt
     t=now().astimezone(NY).date();C=[]
     def f(n):
