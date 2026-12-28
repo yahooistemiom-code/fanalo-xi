@@ -35,4 +35,4 @@ def news(n,used=(),limit=90,check=True):
         if z: return clean(n,P,[r,z],n['caption'])
     r=duz.best(P[0],used,quick=True)
     return r and clean(n,P[:1],[r],n['caption'])
-def clean(n,P,R,text): return dict(key='news:%s'%n['id'],players=P,photos=[x[1] for x in R],imgs=[x[0] for x in R],html='',text=text,faces=P)
+def clean(n,P,R,text): return dict(key='%s:%s'%('soz' if n.get('quote') else 'news',n['id']),players=P,photos=[x[1] for x in R],imgs=[x[0] for x in R],html='',text=text,faces=P)

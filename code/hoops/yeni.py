@@ -117,10 +117,12 @@ def sira(a,rest,used):   # the ranking picture: the first man's real photo, his 
         yield dict(key='sira:%s:%s'%(w,day(now().isoformat())),players=[n],photos=[p[1]],imgs=None,html=liste.page(P,*l,title,alone),text=text,faces=[],heroes=[n])
 HOLD=set()   # kinds that wait for the owner's yes (the ranking picture got it on 27 Dec 2026)
 KINDS=dict(ogun=ogun,fark=fark,tek=tek,ikili=ikili,sicak=sicak,seri=seri,takim=takim,sira=sira)
+STAT='🚨 %s: '%''.join(chr(0x1D5D4+ord(c)-65) for c in 'STAT')   # the label Derin asked for on 28 Dec 2026, bold as on FC; only where one counted number is the story
 def plan(avoid=(),rest=(),used=(),only=None):   # the kind that rested longest comes first; an anniversary never waits
     R=[];[R.append(x.split(':')[0]) for x in avoid if x.split(':')[0] in KINDS and x.split(':')[0] not in R]
     O=[only] if only else [k for k in KINDS if k not in R]+R[::-1]
     for k in O:
         if not only and (k in HOLD or (R and k==R[0])): continue
-        try: yield from KINDS[k](list(avoid),set(rest),used)
+        try:
+            for o in KINDS[k](list(avoid),set(rest),used): yield {**o,'text':STAT+o['text']} if k in('fark','tek','takim','seri') else o
         except Exception as e: print(k,'failed:',type(e).__name__,e)

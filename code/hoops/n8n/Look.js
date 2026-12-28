@@ -9,7 +9,7 @@ let st = {}; try { st = JSON.parse(row.story || '{}'); } catch (e) {}
 // Only one watch at a time. A new one takes over when the old one fell asleep, and every morning at six.
 if (st.run && st.run !== run && now - Number(row.at) < 14 * 6e4 && !($runIndex === 0 && ny.hour === 6)) return quiet('another watch is awake', true);
 st.run = run;
-if (st.day !== DAY) st = { run, day: DAY, seen: st.seen || null, done: [], big: '', star: false, slot: [], news: 0, fresh: 0, next: 0 };
+if (st.day !== DAY) st = { run, day: DAY, seen: st.seen || null, done: [], big: '', star: false, slot: [], news: 0, fresh: 0, next: 0, asked: 0 };
 const H = { 'User-Agent': 'FanaloMatchDesk/1.0' }, get = url => this.helpers.httpRequest({ url, json: true, timeout: 15000, headers: H }), jobs = [], log = [];
 // 1. News. Seen once = never again. One safe source is enough (the owner's word, 27 Dec 2026); the safe ones are ESPN and the five feeds below, nothing else.
 const FEEDS = { realgm: 'https://basketball.realgm.com/rss/wiretap/0/0.xml', athletic: 'https://www.nytimes.com/athletic/rss/nba/', yahoo: 'https://sports.yahoo.com/nba/rss/', cbs: 'https://www.cbssports.com/rss/headlines/nba/', rumors: 'https://www.hoopsrumors.com/feed' };
@@ -46,12 +46,13 @@ try {
     send({ id, title: h.headline || a.headline, about: h.description || '', text, players, first: Date.parse(h.originallyPosted) }, who);
   }
 } catch (e) { log.push('news: ' + e.message); }
+const W = 'sunday monday tuesday wednesday thursday friday saturday'.split(' '), d0 = new Date(DAY + 'T12:00:00Z').getUTCDay(), before = new RegExp('\\b(yesterday|last night|on (?:early |late )?(?:' + [1, 2, 3].map(k => W[(d0 + 7 - k) % 7]).join('|') + '))\\b');
 // The other safe sources. They often retell what somebody else had first, so here the EVENT must be new, not only the page.
 try {
   const got = {}, load = async L => { const w = L.filter(s => !got[s]), R = await Promise.allSettled(w.map(feed)); w.forEach((s, i) => { got[s] = true; if (R[i].status === 'fulfilled') { items.push(...R[i].value); if (!R[i].value.length && s !== 'yahoo') log.push(s + ': empty'); } else log.push(s + ': ' + String((R[i].reason || {}).message).slice(0, 60)); }); };
   // the two quick ones at every look, the big slow ones at every second look
   await load(Math.floor(now / 12e4) % 2 ? Object.keys(FEEDS) : ['realgm', 'athletic']);
-  const good = t => event.test(t) && !soft.test(t), W = 'sunday monday tuesday wednesday thursday friday saturday'.split(' '), d0 = new Date(DAY + 'T12:00:00Z').getUTCDay(), before = new RegExp('\\b(yesterday|last night|on (?:early |late )?(?:' + [1, 2, 3].map(k => W[(d0 + 7 - k) % 7]).join('|') + '))\\b');
+  const good = t => event.test(t) && !soft.test(t);
   const C = items.filter(x => x.src !== 'espn' && !seen.has(x.id) && now - x.at < 45 * 6e4 && now - x.at > -5 * 6e4 && good(x.title) && !softer.test(x.title));
   if (C.length && st.news < MAX) {
     await load(Object.keys(FEEDS));
@@ -77,6 +78,17 @@ try {
     }
   }
 } catch (e) { log.push('more news: ' + e.message); }
+// Words of a star, told today. One post a day at most, never at night; the desk takes them only letter by letter from the page.
+if (!jobs.length && (st.asked || 0) < 5 && ny.hour >= 8) try {
+  const no = /\b(polic\w*|arrest\w*|charged|court|dies|dead|death|lawsuit|gambl\w*|bet\w*|odds|WNBA|college|funeral|cancer|trump|politic\w*|shot down|notes)\b/i, STAR = 'Stephen Curry|LeBron James|Kevin Durant|Kawhi Leonard|Damian Lillard|Ja Morant|Jaylen Brown|Kyrie Irving|Anthony Davis|Joel Embiid|James Harden|Russell Westbrook|Klay Thompson|Draymond Green|Trae Young|Tyrese Haliburton|Jayson Tatum|Giannis Antetokounmpo|Luka Doncic|Nikola Jokic|Victor Wembanyama|Shai Gilgeous-Alexander|Devin Booker|Donovan Mitchell|Anthony Edwards|Jalen Brunson|Cooper Flagg|Karl-Anthony Towns|Cade Cunningham|Tyrese Maxey|Austin Reaves'.split('|');
+  for (const x of items) {
+    if (!['realgm', 'yahoo'].includes(x.src) || seen.has('q' + x.id) || now - x.at > 45 * 6e4 || now - x.at < -5 * 6e4 || no.test(x.title)) continue;
+    const all = flat(x.title + ' ' + x.text), him = STAR.filter(n => named(x.title, last(n)) && all.includes(flat(n))).find(n => new RegExp('["”“],? ?(?:said|says|added|admitted|explained|told \\w+) (?:' + flat(n).split(' ')[0] + ' )?' + last(n) + '\\b|["”“],? ?(?:' + flat(n).split(' ')[0] + ' )?' + last(n) + ' (?:said|says|added|admitted|explained|told)\\b').test(all));
+    seen.add('q' + x.id); if (!him || st.out[last(him)] || before.test(flat(x.text.split(/(?<=[.!?])\s+/).slice(0, 2).join(' ')))) continue;
+    st.asked = (st.asked || 0) + 1; st.out[last(him)] = now; log.push('words: ' + x.id);
+    jobs.push({ slot: 'news', article: { kind: 'quote', id: x.id, src: x.src, link: x.link, title: x.title, about: '', text: x.text.slice(0, 3500), players: [him, ...STAR.filter(n => n !== him && all.includes(flat(n)))], first: x.at } }); break;
+  }
+} catch (e) { log.push('words: ' + e.message); }
 st.seen = [...seen].slice(-250);
 // 2. Games: the big one at its final whistle, a 40-point night at once, otherwise the best man when the last game is over.
 if (now >= (st.next || 0)) try {
