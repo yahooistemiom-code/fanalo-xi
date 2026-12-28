@@ -128,7 +128,7 @@ def sheet(jobs):   # test only, nothing is posted: the cards of several jobs sid
     return dict(ok=True,key='sheet',players=[],photos=[],text='\n\n'.join(T),log=B.getvalue()[-6000:],jpg=jpg(S))
 def fit_(im,w,h):   # whole picture on a grey sheet of this size
     from PIL import Image
-    im=im.copy();im.thumbnail((w,h));b=Image.new('RGB',(w,h),(60,60,60));b.paste(im,((w-im.width)//2,(h-im.height)//2));return b
+    im=im.copy();im.thumbnail((w,h));b=Image.new('RGB',(w,h),'white');b.paste(im,((w-im.width)//2,(h-im.height)//2));return b
 def pool(names):   # test only: every photo that would pass, man by man, one row each
     from PIL import Image,ImageDraw
     import duz,time
