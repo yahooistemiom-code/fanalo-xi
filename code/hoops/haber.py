@@ -19,11 +19,11 @@ def news(n,used=(),limit=90,check=True):
     if P[0] not in BIG and not(r and r['ppg']>=(9 if tr else 17)): raise Exception('%s is not known widely enough'%P[0])
     if tr and team(P[0]) not in(tr['from'],tr['to']): raise Exception('the roster does not fit the trade: %s'%team(P[0]))
     if tr:
-        y=true(P[0]);r=duz.best(P[0],used,tr['from'])
+        y=true(P[0]);r=duz.best(P[0],used,tr['from'],quick=True)
         return r and clean(n,P[:1],[r],n['caption']+('\n\nHe is averaging %.1f points this season.'%y['ppg'] if y else ''))
     if len(P)==2:
-        r=duz.best(P[0],used,ratio=.875,logo=False);z=r and duz.best(P[1],used,ratio=.875,logo=False)
+        r=duz.best(P[0],used,ratio=.875,logo=False,quick=True);z=r and duz.best(P[1],used,ratio=.875,logo=False,quick=True)
         if z: return clean(n,P,[r,z],n['caption'])
-    r=duz.best(P[0],used)
+    r=duz.best(P[0],used,quick=True)
     return r and clean(n,P[:1],[r],n['caption'])
 def clean(n,P,R,text): return dict(key='news:%s'%n['id'],players=P,photos=[x[1] for x in R],imgs=[x[0] for x in R],html='',text=text,faces=P)
