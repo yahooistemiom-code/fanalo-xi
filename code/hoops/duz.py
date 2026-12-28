@@ -2,7 +2,7 @@
 import os,numpy as np,cv2,time
 from PIL import Image
 from foto import photos,game_photo
-from yerlesim import people,note,C
+from yerlesim import people,note,matte,C
 from yuz import faces,is_him
 import ortak
 H=os.path.dirname(os.path.abspath(__file__))
@@ -16,6 +16,12 @@ def mood(A,x,y,fw,s):   # (cloth over the mouth, hands around the head): a hidde
         m=((abs(q[...,0]-c[0])<55)&(abs(q[...,1]-c[1])<8)&(abs(q[...,2]-c[2])<8)).astype('u1');n=cv2.connectedComponentsWithStats(m)[2][1:];return max([0]+[int(v[4]) for v in n])/m.size
     return hide,max(sk(Y(y-.35*s,y+.75*s,x-1.0*fw,x-.22*fw)),sk(Y(y-.35*s,y+.75*s,x+1.22*fw,x+2.0*fw)),sk(Y(y-.75*s,y-.4*s,x-.2*fw,x+1.2*fw)))
 NO={'r1645377','r1736369','r1761276','r1737482'}   # seen by eye: arms over the head, complaining, his back, a copy
+def body(A,x,y,fw,s):   # his own outline: the piece of the cut-out that holds his face, small (300 px high)
+    k=300/A.shape[0];m=cv2.resize(matte(A),None,fx=k,fy=k,interpolation=cv2.INTER_AREA)>110;L=cv2.connectedComponents(m.astype('u1'))[1];l=L[min(299,int((y+.5*s)*k)),min(L.shape[1]-1,int((x+fw/2)*k))]
+    return (L==l if l else None),k
+def sides(M,k,t,Hc):   # inside these rows: his left end, his right end, the middle of his weight (in photo pixels)
+    q=M[max(0,int(t*k)):int((t+Hc)*k)];c=q.sum(0);X=np.where(c>max(1,.006*len(q)))[0]
+    return X[0]/k,(X[-1]+1)/k,float((np.arange(len(c))*c).sum()/c.sum())/k
 def frame(url,name,ratio=.8,want=(.17,.19,.155,.21,.14,.235,.125,.26),need=900):   # -> (score, picture) or (None, why)
     if url.split('/')[-1][:-4] in NO: return None,'seen by eye: no'
     note(url);A=np.asarray(Image.open(C+'/'+url.split('/')[-1][:-4]+'.jpg').convert('RGB'));h,w=A.shape[:2]
@@ -28,13 +34,24 @@ def frame(url,name,ratio=.8,want=(.17,.19,.155,.21,.14,.235,.125,.26),need=900):
     if hand>.13: return None,'his hands are at his head (%.2f)'%hand
     ALL=people(A[...,::-1]);P=[b for b in ALL if b[0]<cx<b[2] and b[1]-.3*s<y+s/2<b[3]]
     if not P: return None,'no clear body'
-    b=min(P,key=lambda b:abs((b[0]+b[2])/2-cx)+abs(b[1]-y+.4*s));mid=.6*cx+.4*min(max((b[0]+b[2])/2,cx-1.1*s),cx+1.1*s)   # head AND body together stand in the middle
+    b=min(P,key=lambda b:abs((b[0]+b[2])/2-cx)+abs(b[1]-y+.4*s))
+    M,k_=body(A,x,y,fw,s)
+    if M is None: return None,'he does not come off the ground'
+    R=[]
     why='does not fit the frame'
-    for f in want:
+    wide=s/min(h,w/ratio)*1.0005   # the widest picture this photo can give
+    for f in want+((wide,) if .105<=wide<=.27 else ()):
         Hc=s/f;Wc=Hc*ratio;top=y-.17*Hc
         if Hc>h or Wc>w or Hc<need: continue
-        l=min(max(0,mid-Wc/2),w-Wc);t=min(max(0,top),h-Hc);off=abs(l+Wc/2-mid)/Wc;head=(y-.42*s-t)/Hc
-        if off>.035: why='he would not stand in the middle';continue
+        if Hc>h or Wc>w or Hc<need: continue
+        t=min(max(0,top),h-Hc);head=(y-.42*s-t)/Hc;x0,x1,g0=sides(M,k_,t,Hc);mid=(x0+x1)/2;whole=x1-x0<=.955*Wc   # Derin, 27 Dec: the WHOLE body stands in the middle, never one arm in and the other one out
+        if not whole: mid=.5*g0+.5*cx   # a close-up: both arms leave the picture
+        l=min(max(0,mid-Wc/2),w-Wc);off=abs(l+Wc/2-mid)/Wc;a,z=(x0-l)/Wc,(l+Wc-x1)/Wc   # the air beside him, left and right (below zero = cut)
+        if whole and (min(a,z)<.012 or abs(a-z)>.05): why='not the same air on both sides (%.2f, %.2f)'%(a,z);continue
+        if whole and abs(g0-l-Wc/2)>.075*Wc: why='one arm reaches far out (%.2f)'%((g0-l)/Wc);continue
+        if not whole and (max(a,z)>-.01 or abs(a-z)>.16): why='one arm in, the other one out (%.2f, %.2f)'%(a,z);continue
+        if x0<=2/k_ and l<=2 and whole or x1>=w-2/k_ and l+Wc>=w-2 and whole: why='the photo itself cuts his arm';continue
+        if off>.02 or abs(cx-l-Wc/2)>(.12 if whole else .07)*Wc: why='he would not stand in the middle';continue
         if head<.03: why='no air above his head';continue
         if head>.17: why='he would stand too low';continue
         O=[q for q in F if q is not me[0] and l<q[0][0]+q[0][2]/2<l+Wc and t<q[0][1]+q[0][3]/2<t+Hc]
@@ -51,9 +68,10 @@ def frame(url,name,ratio=.8,want=(.17,.19,.155,.21,.14,.235,.125,.26),need=900):
         im=Image.fromarray(A[int(t):int(t+Hc),int(l):int(l+Wc)]);im.info['spot']=spot;g=(1440,int(1440/ratio))
         if im.height>g[1]: im=im.resize(g,Image.LANCZOS);im.info['spot']=spot
         q=min(k,900)/900+.5*(1-abs(f-.18)/.1)-.12*len(O)-2*off-2.5*max(0,hand-.05)
+        q+=.35*whole-1.5*abs(cx-l-Wc/2)/Wc
         if q<.2: why='not good enough (%.2f)'%q;continue
-        return (q,im),''
-    return None,why
+        R.append((q,im))
+    return (max(R,key=lambda v:v[0]),'') if R else (None,why)
 def corner(A,l,t,W,z,b):   # his box reaches both corners (a raised arm): the one without skin in it is free
     def skin(x0):
         q=cv2.cvtColor(A[t:t+z,x0:x0+z],cv2.COLOR_RGB2YCrCb).reshape(-1,3).astype(int);return ((q[:,0]>45)&(q[:,1]>136)&(q[:,1]<180)&(q[:,2]>80)&(q[:,2]<128)).mean()

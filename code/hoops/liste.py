@@ -19,9 +19,10 @@ def layers(im,name):   # the finished clean photo -> (photo, him alone, his face
 def page(rows,pic,man,face,title='40-POINT GAMES',alone=True):
     """rows: (number, full name, last name, team, headshot); pic: the photo (4:5); man: the same photo without its ground; face: (x,y,w,h) as shares of the photo"""
     m,name,last,t,_=rows[0];a=BRIGHT[t];c,d=X.TEAM[t];R=rows[1:7];n=len(R);x,y,w,h=[v*s for v,s in zip(face,(1080,1350,1080,1350))];mid=x+w/2
-    if m>9: big='left:0;right:0;text-align:center;font-size:930px;letter-spacing:.035em;text-indent:.035em;top:%.0fpx'%max(96,y-150)
-    else: big=('right:20px' if mid<560 else 'left:20px')+';font-size:860px;top:%.0fpx'%max(96,y-150)
-    num='<div style="position:absolute;%s;font-family:S;font-weight:900;line-height:.8;color:%s;white-space:nowrap;-webkit-mask-image:linear-gradient(180deg,#000 62%%,rgba(0,0,0,.25))">%d</div>'%(big,a,m)
+    z=900 if m>9 else 880;Y=max(110,y-150)-.2*z   # the box is taller than the figures, so their round tops are never cut
+    if m>9: big='left:0;right:0;text-align:center;letter-spacing:.035em;text-indent:.035em'
+    else: big='right:20px' if mid<560 else 'left:20px'
+    num='<div style="position:absolute;%s;top:%.0fpx;font-family:S;font-weight:900;font-size:%dpx;line-height:1.2;color:%s;white-space:nowrap;-webkit-mask-image:linear-gradient(180deg,#000 60%%,rgba(0,0,0,.25) 86%%)">%d</div>'%(big,Y,z,a,m)
     g=14;tw=(1080-2*46-g*(6-1))/6;left=46 if n==6 else (1080-n*tw-(n-1)*g)/2;T=''
     for i,(k,nm,ls,tm,shot) in enumerate(R):
         T+='<div style="position:absolute;left:%.1fpx;top:1064px;width:%.1fpx"><div style="position:relative;height:150px;border-radius:18px;overflow:hidden;background:linear-gradient(160deg,%s,%s);box-shadow:inset 0 0 0 2px rgba(255,255,255,.14)"><img src="%s" style="position:absolute;bottom:0;left:50%%;height:146px;transform:translateX(-50%%)"></div><div style="text-align:center;font:900 82px/.8 S;margin-top:15px;color:#fff">%d</div><div style="text-align:center;font:700 25px/1 L;margin-top:10px;color:rgba(255,255,255,.78);white-space:nowrap">%s</div></div>'%(left+i*(tw+g),tw,X.TEAM[tm][0],X.TEAM[tm][1],shot,k,X.e(SHORT.get(nm,ls)))
