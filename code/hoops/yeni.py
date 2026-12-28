@@ -23,7 +23,7 @@ def fark(a,rest,used):   # one man has more big games than the next men together
         while k<9 and s+C[k+1][0]<m: k+=1;s+=C[k][0]
         key='fark:%s:%s'%(w,n)
         if key in a or n in rest or m<5 or k<2 or C[k][0]<2 or not true(n): continue
-        o=solo(key,n,used,Z.join('%s has %d %s-point games this season.'%(n,m,w),'The next %d players have %d COMBINED 🤯'%(k,s)))
+        o=solo(key,n,used,Z.join('%s has %d games with %s+ points this season.'%(n,m,w),'The next %d players have %d COMBINED 🤯'%(k,s)))
         if o: yield o
 def tek(a,rest,used):   # the only one in the league with this line
     S=[r for r in season() if r['gp']>=15];C=[]
