@@ -79,7 +79,7 @@ def corner(A,M,k,l,t,W):   # -> 'white' or 'black', the flat emblem that can be 
     return 'white' if b<.52 else 'black' if a>.56 else ''
 def mark(im):   # our flat emblem, no shadow
     im=im.convert('RGBA');x,y,z=[int(v*im.width) for v in MARK];m=Image.open(H+'/assets/fanalo_%s.png'%im.info.get('spot','white')).convert('RGBA');m=m.crop(m.getbbox());m=m.resize((z,int(z*m.height/m.width)),Image.LANCZOS);im.alpha_composite(m,(x,y));return im.convert('RGB')
-def best(name,used=(),old=None,ratio=.8,look=6,logo=True,quick=False):   # the best of his first good photos -> (picture, photo key)
+def best(name,used=(),old=None,ratio=.8,look=6,logo=True,quick=False,every=False):   # the best of his first good photos -> (picture, photo key)
     R=[]
     for p in photos(name,old,used,40):
         if time.time()>ortak.END[0]: break
@@ -90,6 +90,7 @@ def best(name,used=(),old=None,ratio=.8,look=6,logo=True,quick=False):   # the b
         except Exception as e: print('  ',p['key'],type(e).__name__,str(e)[:80]);continue
         if not r: print('  ',p['key'],no);continue
         print('  ',p['key'],'ok %.2f'%r[0],r[1].size);R.append((r[0],p['key'],r[1]))
-        if len(R)==(2 if quick else look) or r[0]>=(1.1 if quick else 1.6): break   # news must not wait, a planned post takes the most beautiful one
+        if len(R)==(2 if quick else look) or (r[0]>=(1.1 if quick else 1.6) and not every): break   # news must not wait, a planned post takes the most beautiful one
     if not R: print('no clean photo of',name);return None
+    if every: return [(im,k) for _,k,im in sorted(R,key=lambda x:-x[0])]   # all good ones, the best first
     _,k,im=max(R,key=lambda x:x[0]);return (mark(im) if logo else im),k
