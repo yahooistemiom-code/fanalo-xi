@@ -1,6 +1,6 @@
 // Gemini's words pass only if every number and every name in them stands in the source's own story. Then a second, separate question checks the meaning.
 const plan = $('Plan').first().json, s = plan.article, quiet = why => [{ json: { ok: false, why } }];
-let a; try { a = JSON.parse($json.candidates[0].content.parts.map(p => p.text || '').join('')); } catch (e) { return quiet('free Gemini did not answer'); }
+let a; try { a = JSON.parse($json.candidates[0].content.parts.map(p => p.text || '').join('')); } catch (e) { throw new Error('free Gemini did not answer, this news was not checked: ' + s.title); }   // the alarm tells Telegram
 if (!a.use) return quiet('not big enough or not confirmed: ' + String(a.why || '').slice(0, 120));
 const flat = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘]/g, "'").toLowerCase(), src = flat([s.title, s.about, s.text].join(' ')), clean = t => String(t || '').replace(/[*_`]/g, '').replace(/[ \t]+/g, ' ').trim();
 a.caption = clean(a.caption);
