@@ -13,7 +13,7 @@ def frame(url,name,ratio=.8,want=(.17,.19,.155,.21,.14,.235,.125),need=1000):   
     if len(me)!=1: return None,'face check: not surely him'
     x,y,fw,s=me[0][0];cx=x+fw/2;k=sharp(A,x,y,fw,s)
     if s<110 or k<90: return None,'face small or soft (%d, %d)'%(s,k)
-    P=[b for b in people(A[...,::-1]) if b[0]<cx<b[2] and b[1]-.3*s<y+s/2<b[3]]
+    ALL=people(A[...,::-1]);P=[b for b in ALL if b[0]<cx<b[2] and b[1]-.3*s<y+s/2<b[3]]
     if not P: return None,'no clear body'
     b=min(P,key=lambda b:abs((b[0]+b[2])/2-cx)+abs(b[1]-y+.4*s));mid=.6*cx+.4*min(max((b[0]+b[2])/2,cx-1.1*s),cx+1.1*s)   # head AND body together stand in the middle
     why='does not fit the frame'
@@ -23,14 +23,28 @@ def frame(url,name,ratio=.8,want=(.17,.19,.155,.21,.14,.235,.125),need=1000):   
         l=min(max(0,mid-Wc/2),w-Wc);t=min(max(0,top),h-Hc);off=abs(l+Wc/2-mid)/Wc;head=(y-.42*s-t)/Hc
         if off>.035: why='he would not stand in the middle';continue
         if head<.03: why='no air above his head';continue
+        if head>.17: why='he would stand too low';continue
         O=[q for q in F if q is not me[0] and l<q[0][0]+q[0][2]/2<l+Wc and t<q[0][1]+q[0][3]/2<t+Hc]
         if any(q[0][3]>.62*s for q in O): why='another big face beside him';continue
-        im=Image.fromarray(A[int(t):int(t+Hc),int(l):int(l+Wc)]);g=(1440,int(1440/ratio))
-        if im.height>g[1]: im=im.resize(g,Image.LANCZOS)
+        c=cv2.resize(A[int(t):int(t+Hc),int(l):int(l+Wc)],(240,int(240/ratio)),interpolation=cv2.INTER_AREA);e=240/Wc;m=cv2.cvtColor(c,cv2.COLOR_RGB2YCrCb).astype(int);m=((m[...,0]>45)&(m[...,1]>136)&(m[...,1]<180)&(m[...,2]>80)&(m[...,2]<128)).astype('u1')
+        m[:,max(0,int((b[0]-l)*e)-4):int((b[2]-l)*e)+4]=0;r=cv2.connectedComponentsWithStats(m)[2];alien=max([0]+[int(q[4]) for q in r[1:]])/m.size   # the biggest piece of somebody else's skin
+        if alien>.018: why='an arm or body of somebody else (%.3f)'%alien;continue
+        near=max([0]+[(min(q[2],l+Wc)-max(q[0],l))/Wc for q in ALL if q is not b and min(q[3],t+Hc)-max(q[1],t)>.45*(min(b[3],t+Hc)-b[1])])   # a big man beside him, even one without a face in the picture
+        if near>.1: why='another man reaches into the picture (%.2f)'%near;continue
+        z=.14*Wc;own=[q for q in P if l<(q[0]+q[2])/2<l+Wc];hit=lambda x0:any(min(q[2],x0+z)-max(q[0],x0)>0 and q[1]<t+z and q[3]>t for q in own)   # nobody's hand or head under the emblem
+        spot='left' if not hit(l) else 'right' if not hit(l+Wc-z) else ''
+        if not spot: spot=corner(A,int(l),int(t),int(Wc),int(z),b)
+        if not spot: why='no free corner for the emblem';continue
+        im=Image.fromarray(A[int(t):int(t+Hc),int(l):int(l+Wc)]);im.info['spot']=spot;g=(1440,int(1440/ratio))
+        if im.height>g[1]: im=im.resize(g,Image.LANCZOS);im.info['spot']=spot
         return (min(k,900)/900+.5*(1-abs(f-.18)/.1)-.12*len(O)-2*off,im),''
     return None,why
-def mark(im):   # our small emblem, top left, readable on light and dark ground
-    im=im.convert('RGBA');s=int(im.width*.062);m=Image.open(H+'/assets/fanalo_white.png').convert('RGBA');m=m.resize((s,int(s*m.height/m.width)),Image.LANCZOS);x=y=int(im.width*.048)
+def corner(A,l,t,W,z,b):   # his box reaches both corners (a raised arm): the one without skin in it is free
+    def skin(x0):
+        q=cv2.cvtColor(A[t:t+z,x0:x0+z],cv2.COLOR_RGB2YCrCb).reshape(-1,3).astype(int);return ((q[:,0]>45)&(q[:,1]>136)&(q[:,1]<180)&(q[:,2]>80)&(q[:,2]<128)).mean()
+    s=[(skin(l),'left'),(skin(l+W-z),'right')];return s[0][1] if s[0][0]<.03 else s[1][1] if s[1][0]<.03 else ''
+def mark(im):   # our small emblem, top left (right when his hand is there), readable on light and dark ground
+    side=im.info.get('spot','left');im=im.convert('RGBA');s=int(im.width*.062);m=Image.open(H+'/assets/fanalo_white.png').convert('RGBA');m=m.resize((s,int(s*m.height/m.width)),Image.LANCZOS);x=y=int(im.width*.048);x=im.width-x-s if side=='right' else x
     from PIL import ImageFilter
     a=Image.new('L',im.size,0);a.paste(m.split()[3],(x,y));a=a.filter(ImageFilter.GaussianBlur(im.width*.008)).point(lambda v:min(255,int(v*.9)));im.paste(Image.new('RGBA',im.size,(0,0,0,255)),(0,0),a)
     im.alpha_composite(m,(x,y));return im.convert('RGB')

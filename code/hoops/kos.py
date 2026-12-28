@@ -76,6 +76,7 @@ def cards(job):   # finished, tested cards, best first
         r=f(job['news'],u,job.get('limit') or 90,not job.get('test'))
         if r: yield r
     from yeni import plan
+    if job.get('asof'): import yeni;yeni.now=lambda:datetime.datetime.fromisoformat(job['asof']+'T18:00:00+00:00')   # samples only
     G=dict(plan=lambda:plan(a,z,u,job.get('only')),news=news,number=lambda:number(a,z,u,job.get('only')),**{k:(lambda k=k:getattr(gece,k)(today if k=='tonight' and not job.get('test') else y,a,z,u,o)) for k in('mile','final','night','tonight')})
     for t in job['try']:
         try:
