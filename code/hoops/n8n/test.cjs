@@ -38,14 +38,14 @@ if (require.main === module) (async () => {
   let e = null; try { await pl([], { slot: 'plan' }); } catch (x) { e = x; } is('no list = stop', !!e);
   is('five a day at most', !(await pl(Array.from({ length: 5 }, (_, i) => ({ k: 'n' + i, players: '[]', at: Date.now() })), { slot: 'plan' })).length);
   is('same story once', !(await pl([{ k: 'news:7', story: '7', players: '[]', at: 1 }], { slot: 'news', article: { id: '7' } })).length);
-  is('two breaking a day', !(await pl([{ k: 'news:1', story: '1', players: '[]', at: Date.now() - 1e6 }, { k: 'news:2', story: '2', players: '[]', at: Date.now() - 1e6 }], { slot: 'news', article: { id: '7' } })).length);
+  is('four breaking a day', !(await pl([1, 2, 3, 4].map(i => ({ k: 'news:' + i, story: '' + i, players: '[]', at: Date.now() - 1e6 })), { slot: 'news', article: { id: '7' } })).length); is('news goes out at once: no pause, also after five posts', (await pl([...Array.from({ length: 5 }, (_, i) => ({ k: 'tek:' + i, players: '[]', at: Date.now() - 6e4 }))], { slot: 'news', article: { id: '7' } })).length === 1);
   is('second try only without a card', !(await pl([{ k: 'hot:A', players: '[]', at: Date.now() - 5e6 }], { slot: 'plan', again: true })).length && (await pl([{ k: 'night:1', players: '[]', at: Date.now() - 5e6 }], { slot: 'plan', again: true })).length === 1);
   const pj = (await pl([{ k: 'state', at: Date.now(), story: '{}' }, { k: 'tonight:5', players: '["A B","r123"]', at: Date.now() - 864e5 }], { slot: 'plan' }))[0].json; is('planned post: photo and man rest', pj.job.try.join() === 'plan' && pj.job.used[0] === 'r123' && pj.job.rest[0] === 'A B' && !pj.job.avoid.includes('state'), pj);
   is('40 minutes between two posts', !(await pl([{ k: 'night:1', players: '[]', at: Date.now() - 12e5 }], { slot: 'plan' })).length);
   // the hours of the planned posts, a whole day in steps of ten minutes
   { const keep = DT.off; let st = { run: '1', day: '', seen: [] }, got = []; const nyh = () => { const d = new DT(Date.now() + DT.off).setZone(); return d.hour + d.minute / 60; };
     const start = (6.2 - (() => { DT.off = 0; return nyh(); })()) * 36e5; for (let k = 0; k < 17 * 6; k++) { DT.off = start + k * 6e5; const q = (await run('Look.js', { State: [{ k: 'state', at: Date.now() + DT.off - 6e5, story: JSON.stringify(st) }] }, null, async () => ({ articles: [], events: [], headlines: [] })))[0].json; st = JSON.parse(q.story || '{}'); for (const j of q.jobs) got.push(Math.floor(nyh() * 2) / 2 + (j.again ? 'b' : 'a')); }
-    is('two planned posts, each with one second try', got.join() === '12.5a,14b,18a,19.5b', got); DT.off = keep; }
+    is('two planned posts, each with one second try', got.join() === '13a,14b,19a,20.5b', got); DT.off = keep; }
   // Pictures: two stay two
   const pic = (await run('Pictures.js', { 'Card wait': [{ body: { jpg: 'A', jpg2: 'B' } }] })); is('two pictures', pic.length === 2 && pic[1].json.jpg === 'B');
   const up = (n, w) => run('All_up.js', { Pictures: Array.from({ length: w }, () => ({})), State: Array.from({ length: n }, (_, i) => ({ data: { id: 'm' + i } })) }); let e2 = null; try { await up(1, 2); } catch (x) { e2 = x; } is('one of two pictures = no post', !!e2 && (await up(2, 2))[0].json.ids.length === 2);

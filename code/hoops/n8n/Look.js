@@ -1,4 +1,4 @@
-// The watch: one look every 5 minutes, all day. It decides WHEN something may be posted; Hoops Desk makes and checks the card.
+// The watch: one look every 2 minutes, all day. It decides WHEN something may be posted; Hoops Desk makes and checks the card.
 // Nothing old can leave from here: news counts from the minute ESPN FIRST put it out, a game card only from a game that has just ended.
 const now = Date.now(), ny = DateTime.now().setZone('America/New_York'), DAY = ny.minus({ hours: 6 }).toISODate(), run = String($execution.id);
 const row = $input.all().map(x => x.json).find(r => r.k === 'state');
@@ -53,9 +53,9 @@ if (now >= (st.next || 0)) try {
   st.next = left.length ? Math.max(now, Math.min(...left.map(e => Date.parse(e.date))) + 110 * 6e4) : now + 36e5;
   if (!E.length) st.next = now + 2 * 36e5;
 } catch (e) { log.push('games: ' + e.message); }
-// 3. Two planned posts, at the hours that did best (New York time). `slot` = the tries already given today; the second try is only used when the first gave no post.
+// 3. Two planned posts, at the hours that did best in 1,100 posts of 26 accounts (New York time): 1-3 pm and 7-11 pm; 11 am-1 pm was the worst. `slot` = the tries already given today; the second try is only used when the first gave no post.
 const t = ny.hour + ny.minute / 60, had = Array.isArray(st.slot) ? st.slot : [];
-for (const [id, a, b, again] of [['noon', 12.5, 14, 0], ['noon2', 14, 15.5, 1], ['eve', 18, 19.5, 0], ['eve2', 19.5, 21, 1]]) if (t >= a && t < b && !had.includes(id)) { had.push(id); if (again && !had.includes(id.slice(0, -1))) had.push(id.slice(0, -1)); jobs.push(again ? { slot: 'plan', again: true } : { slot: 'plan' }); }
+for (const [id, a, b, again] of [['noon', 13.1, 14.3, 0], ['noon2', 14.3, 15.5, 1], ['eve', 19.2, 20.4, 0], ['eve2', 20.4, 21.8, 1]]) if (t >= a && t < b && !had.includes(id)) { had.push(id); if (again && !had.includes(id.slice(0, -1))) had.push(id.slice(0, -1)); jobs.push(again ? { slot: 'plan', again: true } : { slot: 'plan' }); }
 st.slot = had;
 const dry = $('Test start').isExecuted;   // started by hand = nothing is posted
 return [{ json: { run, log, jobs: jobs.map(j => ({ ...j, dry })), stop: false, k: 'state', players: '[]', at: now, story: JSON.stringify(st) } }];

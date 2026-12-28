@@ -96,20 +96,29 @@ def sicak(a,rest,used):   # five games on fire, told as a list
         if v['pts']<30 or v['pts']-q['ppg']<3: continue
         o=solo(key,n,used,Z.join('%s, last 5 games:'%n,'\n'.join('%d PTS | %d REB | %d AST'%(x['pts'],x['reb'],x['ast']) for x in L),'%.1f points a night 🔥'%v['pts']))
         if o: yield o
-def sira(a,rest,used):   # the picture that tells itself: faces and a row of balls
-    G=logs();q=40;C=sorted(((sum(x['pts']>=q for x in v),-fame(n),n) for n,v in G.items()),reverse=True);C=[(m,n) for m,_,n in C if m]
-    if len(C)<6 or C[0][0]<5 or any(x.startswith('sira:') for x in a[:12] if isinstance(a,list)): return
-    k=next((k for k in(7,6,5) if len(C)>k and C[k][0]<C[k-1][0]),0)   # men with the same number are never cut off
-    if not k: return
-    C=C[:k];w=max(m for m,_ in C);cell=min(76,690/w);b=lambda k:'<i style="width:%.0fpx;height:%.0fpx"></i>'%(cell-6,cell-6)*k
-    rows=''.join('<div class="r"><div class="h" style="background:%s"><img src="https://a.espncdn.com/i/headshots/nba/players/full/%s.png"></div><div class="c"><div class="n">%s</div><div class="b">%s</div></div><div class="k">%d</div></div>'%(X.TEAM[team(n)][0],pid(n),X.e(last(n)),b(m),m) for m,n in C)
-    svg="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='47' fill='%23ee7a23'/><g fill='none' stroke='%231a1310' stroke-width='5'><circle cx='50' cy='50' r='46'/><path d='M50 4V96M4 50H96M18 17C40 38 40 62 18 83M82 17C60 38 60 62 82 83'/></g></svg>"
-    css='body{background:#f4f1ea;color:#14110f}.t{position:absolute;left:60px;top:52px;font:900 118px/.86 S;letter-spacing:-.01em}.R{position:absolute;left:60px;right:60px;top:312px;bottom:52px;display:flex;flex-direction:column;justify-content:space-between}.r{zoom:%s;display:flex;align-items:center;gap:26px;height:150px}.h{width:150px;height:150px;border-radius:50%;overflow:hidden;flex:none;position:relative}.h img{position:absolute;height:142px;left:50%;bottom:-2px;transform:translateX(-50%)}.c{flex:1}.n{font:700 34px/1 L;margin-bottom:12px}.b{display:flex}.b i{background:url("'+svg+'") center/contain no-repeat;margin-right:6px;flex:none}.k{font:900 118px/1 S;width:104px;text-align:right}.m{position:absolute;right:60px;top:62px;width:84px;filter:brightness(0)}'
-    css=css.replace('zoom:%s;','zoom:%.2f;'%(.88 if k==7 else 1));html=X.page('<style>%s</style><div class="t">40-POINT GAMES<br>THIS SEASON</div><div class="R">%s</div><img class="m" src="fanalo_white.png">'%(css,rows))
-    M=[m for m,_ in C];top=next((k for k in(1,2,3) if M[k-1]>=1.8*M[k]),0)   # one, two or three men far above the rest
-    if top: text=Z.join('%s %s playing a different game 😭'%(Z_and([n for _,n in C[:top]]),'is' if top==1 else 'are'),'Nobody else in the NBA has scored 40+ more than %s this season.'%({1:'once',2:'twice'}.get(M[top],'%d times'%M[top])))
-    else: text='Most 40-point games in the NBA this season 🔥'
-    yield dict(key='sira:40:%s'%day(now().isoformat()),players=[n for _,n in C[:max(1,top)]],photos=[],imgs=None,html=html,text=text,faces=[])
+def sira(a,rest,used):   # the picture that tells itself: columns, one floor for every game
+    import sutun
+    G=logs();td=lambda x:sum(x[k]>=10 for k in('pts','reb','ast'))>=3
+    B=[('40',lambda x:x['pts']>=40,5,('40+','POINT','GAMES')),('td',td,5,('TRIPLE','DOUBLES'))]
+    if any(x.startswith('sira:') for x in a[:12]): return   # about once a week
+    old=next((x.split(':')[1] for x in a if x.startswith('sira:')),'')
+    for w,f,least,title in sorted(B,key=lambda b:b[0]==old):
+        C=sorted(((sum(map(f,v)),-fame(n),n) for n,v in G.items()),reverse=True);C=[(m,n) for m,_,n in C if m]
+        if len(C)<6 or C[0][0]<least: continue
+        k=next((k for k in(7,6,5) if len(C)>k and C[k][0]<C[k-1][0]),0)   # men with the same number are never cut off
+        if not k: continue
+        C=C[:k];M=[m for m,_ in C];h=sutun.heroes(M)
+        if h>3 or C[0][1] in rest: continue
+        top=h if M[h-1]>=1.8*M[h] else 0;P=[];Q=[]
+        for m,n in C:
+            p=one(n,used) if len(Q)<h else None
+            if len(Q)<h: Q.append(p)
+            P.append((m,n,last(n),team(n),'https://a.espncdn.com/i/headshots/nba/players/full/%s.png'%pid(n),p and p[0]))
+        if not any(Q): continue   # without a real photo of the first man it is only a table
+        times={1:'once',2:'twice'}.get(M[h],'%d times'%M[h]);who=Z_and([n for _,n in C[:h]]);be='is' if h==1 else 'are'
+        if w=='40': text=Z.join('%s %s playing a different game 😭'%(who,be),'Nobody else in the NBA has scored 40+ more than %s this season.'%times) if top else 'Most 40-point games in the NBA this season 🔥'
+        else: text=Z.join('%s %s playing a different game 😭'%(who,be),'%d triple-doubles already. Nobody else in the NBA has more than %d.'%(M[0],M[h])) if top==1 else 'Most triple-doubles in the NBA this season 🔥'
+        yield dict(key='sira:%s:%s'%(w,day(now().isoformat())),players=[n for _,n in C[:h]],photos=[p[2] for p in Q if p],imgs=None,html=sutun.page(P,title),text=text,faces=[],heroes=[n for (_,n),p in zip(C,Q) if p])
 KINDS=dict(ogun=ogun,fark=fark,tek=tek,ikili=ikili,sicak=sicak,seri=seri,takim=takim,sira=sira)
 def plan(avoid=(),rest=(),used=(),only=None):   # the kind that rested longest comes first; an anniversary never waits
     R=[];[R.append(x.split(':')[0]) for x in avoid if x.split(':')[0] in KINDS and x.split(':')[0] not in R]

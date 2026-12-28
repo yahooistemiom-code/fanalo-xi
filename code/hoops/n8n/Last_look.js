@@ -3,7 +3,7 @@ const c = $('Card').first(), j = $('Job').first().json, x = c.json, H = { 'User-
 if (j.dry) return no('dry run, not posted');
 const rows = $('Shown again').all().map(r => r.json).filter(r => r.k); if (!rows.length) return no('the list of shown cards could not be read');
 if (rows.some(r => r.k === x.k || (x.story && String(r.story) === x.story))) return no('already shown');
-if (rows.filter(r => !['state', 'hold'].includes(r.k) && Date.now() - Number(r.at) < 20 * 36e5).length >= 5) return no('five posts today');
+if (rows.filter(r => !['state', 'hold'].includes(r.k) && Date.now() - Number(r.at) < 20 * 36e5).length >= (j.job.news ? 8 : 5)) return no('enough posts today');
 if (!x.text || x.text.length > 275 || /#|https?:|@|\?|undefined|null|NaN/.test(x.text)) return no('the text breaks a rule');
 if (!(x.size > 80000 && x.size < 4800000)) return no('picture size ' + x.size);
 if (j.job.news) {

@@ -8,10 +8,10 @@ const shown = list(21), avoid = shown.map(r => r.k).concat(job.skip ? ['skip:' +
 const photo = p => /^r\d+/.test(p), used = [...new Set(list(14).flatMap(parse).filter(photo))], rest = [...new Set(list(3).flatMap(parse).filter(p => !photo(p)))];
 if (job.again && list(2.5 / 24).some(r => !/^(night|mile|news):/.test(r.k))) return [];
 const today = list(20 / 24).length, base = { avoid, rest, used };
-// A day never gets more than five posts.
-if (today >= 5) return [];
-// two breaking posts a day at most, never the same story twice
-if (job.slot === 'news') { if (list(20 / 24).filter(r => /^news:/.test(r.k)).length >= 2 || rows.some(r => String(r.story) === String(job.article.id))) return []; return [{ json: { slot: 'news', article: job.article, base, dry: !!job.dry } }]; }
+// A day never gets more than five posts; news that is new now may still go out, up to eight.
+if (today >= (job.slot === 'news' ? 8 : 5)) return [];
+// four breaking posts a day at most, never the same story twice
+if (job.slot === 'news') { if (list(20 / 24).filter(r => /^news:/.test(r.k)).length >= 4 || rows.some(r => String(r.story) === String(job.article.id))) return []; return [{ json: { slot: 'news', article: job.article, base, dry: !!job.dry } }]; }
 if (job.slot === 'game') return [{ json: { slot: 'game', dry: !!job.dry, job: { ...base, rest: [], try: job.try, game: job.game, day: job.day, resume: $execution.resumeUrl } } }];
 // A planned post keeps 40 minutes distance to the one before it; the second try of the slot comes back for it.
 if (list(40 / 1440).length) return [];
