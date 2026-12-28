@@ -9,7 +9,7 @@ let st = {}; try { st = JSON.parse(row.story || '{}'); } catch (e) {}
 // Only one watch at a time. A new one takes over when the old one fell asleep, and every morning at six.
 if (st.run && st.run !== run && now - Number(row.at) < 14 * 6e4 && !($runIndex === 0 && ny.hour === 6)) return quiet('another watch is awake', true);
 st.run = run;
-if (st.day !== DAY) st = { run, day: DAY, seen: st.seen || null, done: [], big: '', star: false, slot: false, news: 0, fresh: 0, next: 0 };
+if (st.day !== DAY) st = { run, day: DAY, seen: st.seen || null, done: [], big: '', star: false, slot: [], news: 0, fresh: 0, next: 0 };
 const H = { 'User-Agent': 'FanaloMatchDesk/1.0' }, get = url => this.helpers.httpRequest({ url, json: true, timeout: 15000, headers: H }), jobs = [], log = [];
 // 1. News. Seen once = never again.
 try {
@@ -44,18 +44,18 @@ if (now >= (st.next || 0)) try {
     // called off, or over long before this watch could see it
     if (!t.completed || now - Date.parse(e.date) > 4 * 36e5) continue;
     st.fresh++;
-    if (e.id === st.big) { jobs.push({ slot: 'game', try: ['final'], game: e.id, day: DAY }); if (top(e) >= 40) st.star = true; }
-    else if (top(e) >= 40 && !st.star) { st.star = true; jobs.push({ slot: 'game', try: ['mile', 'night'], game: e.id, day: DAY }); }
+    // a 40-point night goes out at once, one a night
+    if (top(e) >= 40 && !st.star) { st.star = true; jobs.push({ slot: 'game', try: ['mile', 'night'], game: e.id, day: DAY }); }
   }
   const left = E.filter(e => !st.done.includes(e.id));
-  if (E.length && !left.length && !st.star && st.fresh > 1) { st.star = true; jobs.push({ slot: 'game', try: ['mile', 'night'], game: '', day: DAY, skip: st.big }); }
+  // no such night: only a round career number can still be news
+  if (E.length && !left.length && !st.star && st.fresh > 1) { st.star = true; jobs.push({ slot: 'game', try: ['mile'], game: '', day: DAY }); }
   st.next = left.length ? Math.max(now, Math.min(...left.map(e => Date.parse(e.date))) + 110 * 6e4) : now + 36e5;
   if (!E.length) st.next = now + 2 * 36e5;
 } catch (e) { log.push('games: ' + e.message); }
-// 3. One planned card in the afternoon, New York time.
-const t = ny.hour + ny.minute / 60;
-if (!st.slot && t >= 15.5 && t < 17) { st.slot = true; jobs.push({ slot: 'plan' }); }
-// a second try, only used when the first one gave no card
-if (!st.again && t >= 17 && t < 19) { st.slot = st.again = true; jobs.push({ slot: 'plan', again: true }); }
+// 3. Two planned posts, at the hours that did best (New York time). `slot` = the tries already given today; the second try is only used when the first gave no post.
+const t = ny.hour + ny.minute / 60, had = Array.isArray(st.slot) ? st.slot : [];
+for (const [id, a, b, again] of [['noon', 12.5, 14, 0], ['noon2', 14, 15.5, 1], ['eve', 18, 19.5, 0], ['eve2', 19.5, 21, 1]]) if (t >= a && t < b && !had.includes(id)) { had.push(id); if (again && !had.includes(id.slice(0, -1))) had.push(id.slice(0, -1)); jobs.push(again ? { slot: 'plan', again: true } : { slot: 'plan' }); }
+st.slot = had;
 const dry = $('Test start').isExecuted;   // started by hand = nothing is posted
 return [{ json: { run, log, jobs: jobs.map(j => ({ ...j, dry })), stop: false, k: 'state', players: '[]', at: now, story: JSON.stringify(st) } }];

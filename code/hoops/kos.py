@@ -122,6 +122,26 @@ def sheet(jobs):   # test only, nothing is posted: the cards of several jobs sid
     c=min(4,max(1,len(I)));S=Image.new('RGB',(648*c,810*max(1,-(-len(I)//c))))
     for i,im in enumerate(I): S.paste(im,(648*(i%c),810*(i//c)))
     return dict(ok=True,key='sheet',players=[],photos=[],text='\n\n'.join(T),log=B.getvalue()[-6000:],jpg=jpg(S))
+def pool(names):   # test only: every photo that would pass, man by man, one row each
+    from PIL import Image,ImageDraw
+    import duz,time
+    from foto import photos,game_photo
+    R=[];T=[];end=time.time()+600
+    for n in names:
+        I=[];why={}
+        for p in photos(n,None,(),40):
+            if time.time()>end or len(I)==9: break
+            try:
+                no=game_photo(p,n);r=None
+                if not no: r,no=duz.frame(p['url'],n)
+            except Exception as e: r,no=None,type(e).__name__
+            if r: I.append((r[0],duz.mark(r[1]).resize((200,250)),p['key']))
+            else: no=re.sub(r'[\d(].*','',no)[:32];why[no]=why.get(no,0)+1
+        I.sort(key=lambda x:-x[0]);R.append(I);T.append('%s %d | %s'%(n,len(I),', '.join('%s %d'%(k,v) for k,v in sorted(why.items(),key=lambda x:-x[1])[:4])))
+    S=Image.new('RGB',(1800,250*len(R)))
+    for y,I in enumerate(R):
+        for x,(q,i,k) in enumerate(I): S.paste(i,(200*x,250*y));ImageDraw.Draw(S).text((200*x+5,250*y+236),'%s %.2f'%(k,q),fill=(255,255,0))
+    return dict(ok=True,key='pool',players=[],photos=[],text='\n'.join(T),jpg=jpg(S))
 def cuts(names):   # test only: the cut-outs of several players with their jersey number (kit), one picture
     from PIL import Image,ImageDraw
     import time
@@ -145,6 +165,7 @@ def run(job):
     models();roster()
     if job.get('sheet'): return sheet(job['sheet'])
     if job.get('cuts'): return cuts(job['cuts'])
+    if job.get('pool'): return pool(job['pool'])
     if job['try']!=['news']:
         from arsiv import harvest
         try: harvest()

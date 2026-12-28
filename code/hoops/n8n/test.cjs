@@ -30,7 +30,7 @@ if (require.main === module) (async () => {
   const http = async o => /news\?limit/.test(o.url) ? { articles: news } : /sports\/news\//.test(o.url) ? { headlines: [{ headline: 'h', description: 'd', story: 'x'.repeat(300), originallyPosted: iso(first[o.url.split('/').pop()]) }] } : { events: games };
   let a = (await run('Look.js', { State: seed }, null, http))[0].json, J = a.jobs;
   is('fresh trade goes, edited old story and rumour do not', J.filter(j => j.slot === 'news').map(j => j.article.id).join() === '1', J);
-  is('big game + 40-point night, not the game from long ago', J.filter(j => j.slot === 'game').map(j => j.try.join('/') + j.game).join() === 'finalg1,mile/nightg2', J);
+  is('40-point night at once, nothing for an ordinary game or one from long ago', J.filter(j => j.slot === 'game').map(j => j.try.join('/') + j.game).join() === 'mile/nightg2', J);
   let b = (await run('Look.js', { State: [{ k: 'state', at: Date.now(), story: a.story }] }, null, http))[0].json; is('no repeats', !b.jobs.filter(j => j.slot !== 'plan').length, b.jobs);
   DT.off = (6.2 - new DT(Date.now()).hour - new DT(Date.now()).minute / 60) * 36e5; const m = [{ k: 'state', at: Date.now() + DT.off, story: a.story }]; is('six in the morning: new watch takes over', !(await run('Look.js', { State: m }, null, http, '5'))[0].json.stop); is('six in the morning: the old one leaves', (await run('Look.js', { State: m, runIndex: 9 }, null, http, '5'))[0].json.stop); DT.off = 0;
   // Plan
@@ -39,8 +39,16 @@ if (require.main === module) (async () => {
   is('five a day at most', !(await pl(Array.from({ length: 5 }, (_, i) => ({ k: 'n' + i, players: '[]', at: Date.now() })), { slot: 'plan' })).length);
   is('same story once', !(await pl([{ k: 'news:7', story: '7', players: '[]', at: 1 }], { slot: 'news', article: { id: '7' } })).length);
   is('two breaking a day', !(await pl([{ k: 'news:1', story: '1', players: '[]', at: Date.now() - 1e6 }, { k: 'news:2', story: '2', players: '[]', at: Date.now() - 1e6 }], { slot: 'news', article: { id: '7' } })).length);
-  is('second try only without a card', !(await pl([{ k: 'hot:A', players: '[]', at: Date.now() - 5e6 }], { slot: 'plan', again: true })).length && (await pl([{ k: 'final:1', players: '[]', at: Date.now() - 5e6 }], { slot: 'plan', again: true })).length === 1);
-  const pj = (await pl([{ k: 'state', at: Date.now(), story: '{}' }, { k: 'tonight:5', players: '["A B","r123"]', at: Date.now() - 864e5 }], { slot: 'plan' }))[0].json; is('tonight card not two days in a row, photo and man rest', pj.job.try[0] === 'number' && pj.job.used[0] === 'r123' && pj.job.rest[0] === 'A B' && !pj.job.avoid.includes('state'), pj);
+  is('second try only without a card', !(await pl([{ k: 'hot:A', players: '[]', at: Date.now() - 5e6 }], { slot: 'plan', again: true })).length && (await pl([{ k: 'night:1', players: '[]', at: Date.now() - 5e6 }], { slot: 'plan', again: true })).length === 1);
+  const pj = (await pl([{ k: 'state', at: Date.now(), story: '{}' }, { k: 'tonight:5', players: '["A B","r123"]', at: Date.now() - 864e5 }], { slot: 'plan' }))[0].json; is('planned post: photo and man rest', pj.job.try.join() === 'plan' && pj.job.used[0] === 'r123' && pj.job.rest[0] === 'A B' && !pj.job.avoid.includes('state'), pj);
+  is('40 minutes between two posts', !(await pl([{ k: 'night:1', players: '[]', at: Date.now() - 12e5 }], { slot: 'plan' })).length);
+  // the hours of the planned posts, a whole day in steps of ten minutes
+  { const keep = DT.off; let st = { run: '1', day: '', seen: [] }, got = []; const nyh = () => { const d = new DT(Date.now() + DT.off).setZone(); return d.hour + d.minute / 60; };
+    const start = (6.2 - (() => { DT.off = 0; return nyh(); })()) * 36e5; for (let k = 0; k < 17 * 6; k++) { DT.off = start + k * 6e5; const q = (await run('Look.js', { State: [{ k: 'state', at: Date.now() + DT.off - 6e5, story: JSON.stringify(st) }] }, null, async () => ({ articles: [], events: [], headlines: [] })))[0].json; st = JSON.parse(q.story || '{}'); for (const j of q.jobs) got.push(Math.floor(nyh() * 2) / 2 + (j.again ? 'b' : 'a')); }
+    is('two planned posts, each with one second try', got.join() === '12.5a,14b,18a,19.5b', got); DT.off = keep; }
+  // Pictures: two stay two
+  const pic = (await run('Pictures.js', { 'Card wait': [{ body: { jpg: 'A', jpg2: 'B' } }] })); is('two pictures', pic.length === 2 && pic[1].json.jpg === 'B');
+  const up = (n, w) => run('All_up.js', { Pictures: Array.from({ length: w }, () => ({})), State: Array.from({ length: n }, (_, i) => ({ data: { id: 'm' + i } })) }); let e2 = null; try { await up(1, 2); } catch (x) { e2 = x; } is('one of two pictures = no post', !!e2 && (await up(2, 2))[0].json.ids.length === 2);
   // Read: the words
   const art = { id: '9', title: 'Nuggets trading Aaron Gordon to Clippers for Hachimura, Jones, Dunn', about: 'The Denver Nuggets agreed to trade Aaron Gordon to the LA Clippers, sources told ESPN.', text: 'Aaron Gordon averaged 16.4 points in 24 games. The Nuggets receive Rui Hachimura. Gordon won a championship with Denver in 2023.', players: ['Aaron Gordon', 'Rui Hachimura'], first: Date.now() - 6e5 };
   const inj = { id: '8', title: "Lakers' Luka Doncic out 4-6 weeks with right quad strain", about: 'Lakers star Luka Doncic will miss four to six weeks with a strained right quad, the team said.', text: 'Luka Doncic will miss 4-6 weeks with a strained right quad, the team announced. He leads the NBA with 36.0 points per game. LeBron James and the 76ers visit Los Angeles on Christmas.', players: ['Luka Doncic', 'LeBron James'], first: Date.now() - 6e5 };
@@ -58,7 +66,7 @@ if (require.main === module) (async () => {
   is('no answer = stop', !(await run('Job.js', { Plan: [{ slot: 'news', article: inj }], Read: [g] }, {})).length);
   // the last gate
   const ll = (c, j, rows, h) => run('Last_look.js', { Card: [c], Job: [j], 'Shown again': rows }, null, h); const c = { k: 'number:x', story: '', text: 'A good line about one man', players: '[]', size: 900000 };
-  is('gate opens', (await ll(c, { job: {} }, old))[0].json.go); is('gate: repeat', !(await ll({ ...c, k: 'final:1' }, { job: {} }, old))[0].json.go); is('gate: no list', !(await ll(c, { job: {} }, []))[0].json.go);
+  is('gate: two men with one picture', !(await ll({ ...c, k: 'ikili:A:B' }, { job: {} }, old))[0].json.go && (await ll({ ...c, k: 'ikili:A:B', two: true }, { job: {} }, old))[0].json.go); is('gate opens', (await ll(c, { job: {} }, old))[0].json.go); is('gate: repeat', !(await ll({ ...c, k: 'final:1' }, { job: {} }, old))[0].json.go); is('gate: no list', !(await ll(c, { job: {} }, []))[0].json.go);
   is('gate: dry', !(await ll(c, { dry: true, job: {} }, old))[0].json.go); is('gate: yesterday', !(await ll(c, { job: { day: '2026-12-01' } }, old))[0].json.go);
   is('gate: old news', !(await ll({ ...c, story: '9' }, { first: Date.now() - 80 * 6e4, job: { news: {} } }, old, http))[0].json.go);
   console.log(ok + ' ok, ' + bad + ' wrong');

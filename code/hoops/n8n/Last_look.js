@@ -11,5 +11,5 @@ if (j.job.news) {
   try { const h = ((await this.helpers.httpRequest({ url: 'https://content.core.api.espn.com/v1/sports/news/' + x.story, json: true, timeout: 15000, headers: H })).headlines || [])[0]; if (!h) return no('the story is gone'); } catch (e) { return no('the story could not be read again'); }
 }
 if (j.job.day && DateTime.now().setZone('America/New_York').minus({ hours: 6 }).toISODate() !== j.job.day) return no('that was yesterday');
-if (/^tonight:/.test(x.k)) { const e = await this.helpers.httpRequest({ url: 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=' + x.k.split(':')[1], json: true, timeout: 15000, headers: H }); if (e.header.competitions[0].status.type.state !== 'pre') return no('the game has started'); }
+if (/^ikili:/.test(x.k) !== !!x.two && !x.story) return no('two men need two pictures');
 return [{ json: { ...x, go: true }, pairedItem: { item: 0 }, binary: c.binary }];

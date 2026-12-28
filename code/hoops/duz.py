@@ -7,12 +7,20 @@ from yuz import faces,is_him
 import ortak
 H=os.path.dirname(os.path.abspath(__file__))
 def sharp(A,x,y,w,h): return cv2.Laplacian(cv2.resize(cv2.cvtColor(A[int(y):int(y+h),int(max(0,x)):int(x+w)],cv2.COLOR_RGB2GRAY),(160,200),interpolation=cv2.INTER_AREA),cv2.CV_64F).var()
+def mood(A,x,y,fw,s):   # (cloth over the mouth, hands around the head): a hidden or complaining face does not fit a post that praises him
+    Y=lambda y0,y1,x0,x1:cv2.cvtColor(A[max(0,int(y0)):max(1,int(y1)),max(0,int(x0)):max(1,int(x1))],cv2.COLOR_RGB2YCrCb).astype(int)
+    q=Y(y+.58*s,y+.98*s,x+.18*fw,x+.82*fw);hide=((q[...,0]>120)&(abs(q[...,1]-128)<9)&(abs(q[...,2]-128)<14)).mean()
+    sk=lambda q:(((q[...,0]>45)&(q[...,1]>136)&(q[...,1]<180)&(q[...,2]>80)&(q[...,2]<128)).mean() if q.size else 0)
+    return hide,max(sk(Y(y-.35*s,y+.75*s,x-1.0*fw,x-.22*fw)),sk(Y(y-.35*s,y+.75*s,x+1.22*fw,x+2.0*fw)),sk(Y(y-.75*s,y-.4*s,x-.2*fw,x+1.2*fw)))
 def frame(url,name,ratio=.8,want=(.17,.19,.155,.21,.14,.235,.125),need=1000):   # -> (score, picture) or (None, why)
     note(url);A=np.asarray(Image.open(C+'/'+url.split('/')[-1][:-4]+'.jpg').convert('RGB'));h,w=A.shape[:2]
     F=faces(A[...,::-1].copy());me=[f for f in F if is_him(f[2],name)]
     if len(me)!=1: return None,'face check: not surely him'
     x,y,fw,s=me[0][0];cx=x+fw/2;k=sharp(A,x,y,fw,s)
     if s<110 or k<90: return None,'face small or soft (%d, %d)'%(s,k)
+    hide,hand=mood(A,x,y,fw,s)
+    if hide>.10: return None,'his mouth is covered (%.2f)'%hide
+    if hand>.2: return None,'his hands are at his head (%.2f)'%hand
     ALL=people(A[...,::-1]);P=[b for b in ALL if b[0]<cx<b[2] and b[1]-.3*s<y+s/2<b[3]]
     if not P: return None,'no clear body'
     b=min(P,key=lambda b:abs((b[0]+b[2])/2-cx)+abs(b[1]-y+.4*s));mid=.6*cx+.4*min(max((b[0]+b[2])/2,cx-1.1*s),cx+1.1*s)   # head AND body together stand in the middle
@@ -37,7 +45,7 @@ def frame(url,name,ratio=.8,want=(.17,.19,.155,.21,.14,.235,.125),need=1000):   
         if not spot: why='no free corner for the emblem';continue
         im=Image.fromarray(A[int(t):int(t+Hc),int(l):int(l+Wc)]);im.info['spot']=spot;g=(1440,int(1440/ratio))
         if im.height>g[1]: im=im.resize(g,Image.LANCZOS);im.info['spot']=spot
-        return (min(k,900)/900+.5*(1-abs(f-.18)/.1)-.12*len(O)-2*off,im),''
+        return (min(k,900)/900+.5*(1-abs(f-.18)/.1)-.12*len(O)-2*off-2.5*max(0,hand-.05),im),''
     return None,why
 def corner(A,l,t,W,z,b):   # his box reaches both corners (a raised arm): the one without skin in it is free
     def skin(x0):
@@ -50,7 +58,7 @@ def mark(im):   # our small emblem, top left (right when his hand is there), rea
     im.alpha_composite(m,(x,y));return im.convert('RGB')
 def best(name,used=(),old=None,ratio=.8,look=6,logo=True):   # the best of his first good photos -> (picture, photo key)
     R=[]
-    for p in photos(name,old,used):
+    for p in photos(name,old,used,40):
         if time.time()>ortak.END[0]: break
         try:
             no=game_photo(p,name,old)
