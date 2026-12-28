@@ -591,7 +591,7 @@ def olc_kanit(b, cift, kim, yasak):
     x0, x1 = min(h['x'] - .4 * h['w'] for h in (f, g)), max(h['x'] + 1.4 * h['w'] for h in (f, g)); y0, y1 = min(h['y'] - .5 * h['h'] for h in (f, g)), max(h['y'] + h['h'] * 1.3 for h in (f, g))
     if y0 < -.15 * en or x0 < -.3 * en or x1 > W + .3 * en: return None, 'kafa kesik'
     ara = (max(f['x'], g['x']) - min(f['x'] + f['w'], g['x'] + g['w'])) / en      # how far apart they stand, in heads
-    ar = 1. if ara > 2.6 and W >= .98 * H else .8                                # wide apart: a square, so that nobody loses half his body at the edge (Modric and Guler, 27 Dec)
+    ar = .8                                                       # ALWAYS upright 4:5, both photos (Derin, 27 Dec, Buffon: "hepsi dikey olmak zorunda"): X shows two upright photos whole beside each other, a wide or square one pushes the second out of the picture. Two men too far apart for it = another photo
     en_cok = min(H, W / ar); hc = min(en_cok, max((x1 - x0) / .86 / ar, (y1 - y0) / .5, 3.6 * en, 1350 / 1.15))   # as close as the two men allow, never enlarged for nothing
     if x1 - x0 > ar * hc * .99: return None, 'yan yana sigmiyor'
     if y1 - y0 > .72 * hc: return None, 'boylar uymuyor'
@@ -660,7 +660,7 @@ def kanit(J, klasor):
     a = ortali(A[0]); b = ortali(A[1], a) if a else None
     if not a or not b: return dict(ok=False, neden='iki adam ortalanamadi ya da iki foto ayni', elenen=neden)
     def kes_(x, ad):
-        kx, ky, wc, hc = x['kare']; k = 1080 / wc; im = x['im'][int(ky):int(np.ceil(ky + hc)), int(kx):int(np.ceil(kx + wc))]; im = cv2.resize(im, (1200, 1200) if x['ar'] == 1 else (1080, 1350), interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_LANCZOS4); y = f'{klasor}/{ad}.jpg'; cv2.imwrite(y, im, [1, 94]); return y, im
+        kx, ky, wc, hc = x['kare']; k = 1080 / wc; im = x['im'][int(ky):int(np.ceil(ky + hc)), int(kx):int(np.ceil(kx + wc))]; im = cv2.resize(im, (1080, 1350), interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_LANCZOS4); y = f'{klasor}/{ad}.jpg'; cv2.imwrite(y, im, [1, 94]); return y, im
     (y1, i1), (y2, i2) = kes_(a, 'kanit-1'), kes_(b, 'kanit-2'); i1, i2 = [i if i.shape[0] == 1350 else cv2.copyMakeBorder(i, 75, 75, 0, 0, cv2.BORDER_CONSTANT, value=(255, 255, 255)) for i in (i1, i2)]; bak = f'{klasor}/kanit-bak.jpg'; cv2.imwrite(bak, cv2.resize(np.hstack([i1, np.full((1350, 24, 3), 255, 'u1'), i2]), None, fx=.6, fy=.6, interpolation=cv2.INTER_AREA), [1, 88])
     return dict(ok=True, neden='', kart=[dict(sira=0, t='kanit', jpg=y1, jpg2=y2, bak=bak, spec=J['kart'][0], foto=[dict(u=x['p']['u'], b=x['p'].get('b'), d=x['d'], kim=x['kim'], net=x['net'], benzer=x['benzer'], kayik=x['kayik']) for x in (a, b)])], elenen=neden)
 
