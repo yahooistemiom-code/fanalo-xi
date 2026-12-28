@@ -70,7 +70,7 @@ def frame(url,name,ratio=.8,want=(.17,.18,.19,.2,.155,.21,.14,.222,.235,.125,.24
         if q<.6: why='not good enough (%.2f)'%q;continue
         R.append((q,im))
     return (max(R,key=lambda v:v[0]),'') if R else (None,why)
-MARK=(60/1080,58/1080,84/1080)   # left, top, width: the same place and size as on the football cards
+MARK=(54/1080,52/1080,74/1080)   # left, top, width: a little smaller than on the football cards (84), a photo without words needs less (Derin, 27 Dec)
 def corner(A,M,k,l,t,W):   # -> 'white' or 'black', the flat emblem that can be read there without a shadow; '' = none
     x,y,z=[v*W for v in MARK];p=.18*z;x0,x1,y0,y1=l+x-p,l+x+z+p,t+y-p,t+y+z+p
     if M[int(y0*k):int(y1*k)+1,int(x0*k):int(x1*k)+1].any(): return ''
