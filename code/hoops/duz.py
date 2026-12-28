@@ -15,7 +15,7 @@ def mood(A,x,y,fw,s):   # (cloth over the mouth, hands around the head): a hidde
         if not q.size: return 0
         m=((abs(q[...,0]-c[0])<55)&(abs(q[...,1]-c[1])<8)&(abs(q[...,2]-c[2])<8)).astype('u1');n=cv2.connectedComponentsWithStats(m)[2][1:];return max([0]+[int(v[4]) for v in n])/m.size
     return hide,max(sk(Y(y-.35*s,y+.75*s,x-1.0*fw,x-.22*fw)),sk(Y(y-.35*s,y+.75*s,x+1.22*fw,x+2.0*fw)),sk(Y(y-.75*s,y-.4*s,x-.2*fw,x+1.2*fw)))
-NO={'r1645377','r1736369','r1761276','r1737482','r1746253','r1632843','r1737262'}   # seen by eye: arms over the head, complaining, his back, a copy
+NO={'r1645377','r1736369','r1761276','r1737482','r1746252','r1746253','r1632843','r1737262'}   # seen by eye: arms over the head, complaining, his back, a copy
 def body(A,x,y,fw,s):   # his own outline: the piece of the cut-out that holds his face, small (300 px high)
     k=300/A.shape[0];m=cv2.resize(matte(A),None,fx=k,fy=k,interpolation=cv2.INTER_AREA)>110;L=cv2.connectedComponents(m.astype('u1'))[1];l=L[min(299,int((y+.5*s)*k)),min(L.shape[1]-1,int((x+fw/2)*k))]
     return (L==l if l else None),k
