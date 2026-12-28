@@ -115,7 +115,7 @@ def sira(a,rest,used):   # the ranking picture: the first man's real photo, his 
         else: text='Most %s in the NBA this season 🔥'%title.lower()
         P=[(m,q,last(q),team(q),'https://a.espncdn.com/i/headshots/nba/players/full/%s.png'%pid(q)) for m,q in C]
         yield dict(key='sira:%s:%s'%(w,day(now().isoformat())),players=[n],photos=[p[1]],imgs=None,html=liste.page(P,*l,title,alone),text=text,faces=[],heroes=[n])
-HOLD={'sira'}   # the new ranking picture waits for the owner's yes; take it out of here then
+HOLD=set()   # kinds that wait for the owner's yes (the ranking picture got it on 27 Dec 2026)
 KINDS=dict(ogun=ogun,fark=fark,tek=tek,ikili=ikili,sicak=sicak,seri=seri,takim=takim,sira=sira)
 def plan(avoid=(),rest=(),used=(),only=None):   # the kind that rested longest comes first; an anniversary never waits
     R=[];[R.append(x.split(':')[0]) for x in avoid if x.split(':')[0] in KINDS and x.split(':')[0] not in R]
