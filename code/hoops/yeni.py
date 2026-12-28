@@ -96,29 +96,25 @@ def sicak(a,rest,used):   # five games on fire, told as a list
         if v['pts']<30 or v['pts']-q['ppg']<3: continue
         o=solo(key,n,used,Z.join('%s, last 5 games:'%n,'\n'.join('%d PTS | %d REB | %d AST'%(x['pts'],x['reb'],x['ast']) for x in L),'%.1f points a night 🔥'%v['pts']))
         if o: yield o
-def sira(a,rest,used):   # the picture that tells itself: columns, one floor for every game
-    import sutun
+def sira(a,rest,used):   # the ranking picture: the first man's real photo, his number behind his head, the others in one row
+    import liste
     G=logs();td=lambda x:sum(x[k]>=10 for k in('pts','reb','ast'))>=3
-    B=[('40',lambda x:x['pts']>=40,5,('40+','POINT','GAMES')),('td',td,5,('TRIPLE','DOUBLES'))]
+    B=[('40',lambda x:x['pts']>=40,'40-POINT GAMES'),('td',td,'TRIPLE-DOUBLES')]
     if any(x.startswith('sira:') for x in a[:12]): return   # about once a week
     old=next((x.split(':')[1] for x in a if x.startswith('sira:')),'')
-    for w,f,least,title in sorted(B,key=lambda b:b[0]==old):
+    for w,f,title in sorted(B,key=lambda b:b[0]==old):
         C=sorted(((sum(map(f,v)),-fame(n),n) for n,v in G.items()),reverse=True);C=[(m,n) for m,_,n in C if m]
-        if len(C)<6 or C[0][0]<least: continue
+        if len(C)<6 or C[0][0]<5 or C[0][1] in rest: continue
         k=next((k for k in(7,6,5) if len(C)>k and C[k][0]<C[k-1][0]),0)   # men with the same number are never cut off
         if not k: continue
-        C=C[:k];M=[m for m,_ in C];h=sutun.heroes(M)
-        if h>3 or C[0][1] in rest: continue
-        top=h if M[h-1]>=1.8*M[h] else 0;P=[];Q=[]
-        for m,n in C:
-            p=one(n,used) if len(Q)<h else None
-            if len(Q)<h: Q.append(p)
-            P.append((m,n,last(n),team(n),'https://a.espncdn.com/i/headshots/nba/players/full/%s.png'%pid(n),p and p[0]))
-        if not any(Q): continue   # without a real photo of the first man it is only a table
-        times={1:'once',2:'twice'}.get(M[h],'%d times'%M[h]);who=Z_and([n for _,n in C[:h]]);be='is' if h==1 else 'are'
-        if w=='40': text=Z.join('%s %s playing a different game 😭'%(who,be),'Nobody else in the NBA has scored 40+ more than %s this season.'%times) if top else 'Most 40-point games in the NBA this season 🔥'
-        else: text=Z.join('%s %s playing a different game 😭'%(who,be),'%d triple-doubles already. Nobody else in the NBA has more than %d.'%(M[0],M[h])) if top==1 else 'Most triple-doubles in the NBA this season 🔥'
-        yield dict(key='sira:%s:%s'%(w,day(now().isoformat())),players=[n for _,n in C[:h]],photos=[p[2] for p in Q if p],imgs=None,html=sutun.page(P,title),text=text,faces=[],heroes=[n for (_,n),p in zip(C,Q) if p])
+        C=C[:k];M=[m for m,_ in C];n=C[0][1];p=duz.best(n,used,logo=False);l=p and liste.layers(p[0],n)
+        if not l: continue
+        alone=M[0]>M[1];one_='%s has scored 40+ in %d games this season.'%(n,M[0]) if w=='40' else '%s has %d triple-doubles this season.'%(n,M[0])
+        if alone and M[0]>=1.8*M[1]: text=Z.join(one_,'Nobody else in the NBA has more than %d 🤯'%M[1])
+        elif alone and M[1]>=1.8*M[2]: text=Z.join(one_,'%s is right behind with %d. Nobody else has more than %d 🤯'%(C[1][1],M[1],M[2]))
+        else: text='Most %s in the NBA this season 🔥'%title.lower()
+        P=[(m,q,last(q),team(q),'https://a.espncdn.com/i/headshots/nba/players/full/%s.png'%pid(q)) for m,q in C]
+        yield dict(key='sira:%s:%s'%(w,day(now().isoformat())),players=[n],photos=[p[1]],imgs=None,html=liste.page(P,*l,title,alone),text=text,faces=[],heroes=[n])
 KINDS=dict(ogun=ogun,fark=fark,tek=tek,ikili=ikili,sicak=sicak,seri=seri,takim=takim,sira=sira)
 def plan(avoid=(),rest=(),used=(),only=None):   # the kind that rested longest comes first; an anniversary never waits
     R=[];[R.append(x.split(':')[0]) for x in avoid if x.split(':')[0] in KINDS and x.split(':')[0] not in R]

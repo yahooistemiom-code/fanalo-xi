@@ -91,7 +91,7 @@ def cards(job):   # finished, tested cards, best first
                     elif not bad:
                         im,bad=shot(r['html'])
                         if not bad and r['faces']: bad=check(im,r['faces'])
-                        if not bad and r.get('heroes'):   # the big men in the columns are who they should be
+                        if not bad and r.get('heroes'):   # the big man is who he should be
                             import numpy as np
                             from yuz import faces,who
                             f=[who(x[2],2)[0] for x in faces(np.asarray(im)[...,::-1].copy(),2025)[:3]];bad=['no clear face of '+n for n in r['heroes'] if not any(q==n and v>=.42 for q,v in f)]
