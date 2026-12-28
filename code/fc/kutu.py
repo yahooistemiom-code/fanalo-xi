@@ -307,6 +307,15 @@ def pafta(A, yol):
         c = cv2.warpAffine(im, np.float32([[k, 0, -x0 * k], [0, k, -y0 * k]]), (384, 480), flags=cv2.INTER_AREA); cv2.rectangle(c, (0, 0), (58, 50), (0, 0, 0), -1); cv2.putText(c, str(i + 1), (12, 38), 0, 1.2, (0, 255, 255), 3); hu.append(c)
     while len(hu) % 4: hu.append(np.zeros((480, 384, 3), 'u1'))
     g = np.vstack([np.hstack(hu[i:i + 4]) for i in range(0, len(hu), 4)]); cv2.imwrite(yol, g, [1, 84]); return n
+def yakin(A, yol):
+    """the faces of the sheet once more, enlarged, same numbers: a red patch or smeared skin cannot be seen on the small sheet (Haaland, 28 Dec)"""
+    hu = []
+    for i, a in enumerate(A[:min(8, len(A))]):
+        c = np.zeros((480, 384, 3), 'u1')
+        if a['yuz']: x, y, w, h = a['yuz'][:4]; k = 480 / (1.5 * h); c = cv2.warpAffine(a['im'], np.float32([[k, 0, 192 - (x + w / 2) * k], [0, k, -(y - .3 * h) * k]]), (384, 480), flags=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC)
+        cv2.rectangle(c, (0, 0), (58, 50), (0, 0, 0), -1); cv2.putText(c, str(i + 1), (12, 38), 0, 1.2, (0, 255, 255), 3); hu.append(c)
+    while len(hu) % 4: hu.append(np.zeros((480, 384, 3), 'u1'))
+    cv2.imwrite(yol, np.vstack([np.hstack(hu[i:i + 4]) for i in range(0, len(hu), 4)]), [1, 86]); return base64.b64encode(open(yol, 'rb').read()).decode()
 def yolla(url, veri, sn=60):
     b = json.dumps(veri).encode(); q = urllib.request.Request(url, data=b, headers={'Content-Type': 'application/json', 'User-Agent': UA['User-Agent']})
     for i in range(3):
@@ -479,7 +488,7 @@ def calis(J, klasor):
     if J.get('bakis') and J.get('donus'):                      # which photo: kit, mood, watermark, season. One picture per person
         P = [];
         for i, L in enumerate(A):
-            if L: y = f'{klasor}/pafta{i}.jpg'; n = pafta(L, y); P.append(dict(kisi=i, n=n, jpg=base64.b64encode(open(y, 'rb').read()).decode(), bilgi=[dict(no=j + 1, baslik=(a['p'].get('b') or '')[:110], kim=a['kim'], d=a['d'], net=a.get('net'), **({'gol': a['p']['gol']} if a['p'].get('gol') else {})) for j, a in enumerate(L[:n])]))
+            if L: y = f'{klasor}/pafta{i}.jpg'; n = pafta(L, y); P.append(dict(kisi=i, n=n, **({'yakin': yakin(L, f'{klasor}/yakin{i}.jpg')} if any(a['yuz'] for a in L[:n]) else {}), jpg=base64.b64encode(open(y, 'rb').read()).decode(), bilgi=[dict(no=j + 1, baslik=(a['p'].get('b') or '')[:110], kim=a['kim'], d=a['d'], net=a.get('net'), **({'gol': a['p']['gol']} if a['p'].get('gol') else {})) for j, a in enumerate(L[:n])]))
         with Saat('bakis'): c = yolla(J['donus'], dict(asama='secim', no=J.get('no'), paftalar=P), 125)   # on a busy hour the choice comes at the third try
         if not c or 'sira' not in c: return dict(ok=False, neden='secim cevabi yok', elenen=neden)
         for n in c.get('gol') or []:
