@@ -10,9 +10,12 @@ def sharp(A,x,y,w,h): return cv2.Laplacian(cv2.resize(cv2.cvtColor(A[int(y):int(
 def mood(A,x,y,fw,s):   # (cloth over the mouth, hands around the head): a hidden or complaining face does not fit a post that praises him
     Y=lambda y0,y1,x0,x1:cv2.cvtColor(A[max(0,int(y0)):max(1,int(y1)),max(0,int(x0)):max(1,int(x1))],cv2.COLOR_RGB2YCrCb).astype(int)
     q=Y(y+.58*s,y+.98*s,x+.18*fw,x+.82*fw);hide=((q[...,0]>120)&(abs(q[...,1]-128)<9)&(abs(q[...,2]-128)<14)).mean()
-    sk=lambda q:(((q[...,0]>45)&(q[...,1]>136)&(q[...,1]<180)&(q[...,2]>80)&(q[...,2]<128)).mean() if q.size else 0)
+    c=np.median(Y(y+.3*s,y+.62*s,x+.25*fw,x+.75*fw).reshape(-1,3),0)   # his own skin: a wooden floor or a yellow crowd is not a hand
+    def sk(q):
+        if not q.size: return 0
+        m=((abs(q[...,0]-c[0])<55)&(abs(q[...,1]-c[1])<8)&(abs(q[...,2]-c[2])<8)).astype('u1');n=cv2.connectedComponentsWithStats(m)[2][1:];return max([0]+[int(v[4]) for v in n])/m.size
     return hide,max(sk(Y(y-.35*s,y+.75*s,x-1.0*fw,x-.22*fw)),sk(Y(y-.35*s,y+.75*s,x+1.22*fw,x+2.0*fw)),sk(Y(y-.75*s,y-.4*s,x-.2*fw,x+1.2*fw)))
-def frame(url,name,ratio=.8,want=(.17,.19,.155,.21,.14,.235,.125),need=1000):   # -> (score, picture) or (None, why)
+def frame(url,name,ratio=.8,want=(.17,.19,.155,.21,.14,.235,.125,.26),need=900):   # -> (score, picture) or (None, why)
     note(url);A=np.asarray(Image.open(C+'/'+url.split('/')[-1][:-4]+'.jpg').convert('RGB'));h,w=A.shape[:2]
     F=faces(A[...,::-1].copy());me=[f for f in F if is_him(f[2],name)]
     if len(me)!=1: return None,'face check: not surely him'
@@ -38,7 +41,7 @@ def frame(url,name,ratio=.8,want=(.17,.19,.155,.21,.14,.235,.125),need=1000):   
         m[:,max(0,int((b[0]-l)*e)-4):int((b[2]-l)*e)+4]=0;r=cv2.connectedComponentsWithStats(m)[2];alien=max([0]+[int(q[4]) for q in r[1:]])/m.size   # the biggest piece of somebody else's skin
         if alien>.018: why='an arm or body of somebody else (%.3f)'%alien;continue
         near=max([0]+[(min(q[2],l+Wc)-max(q[0],l))/Wc for q in ALL if q is not b and min(q[3],t+Hc)-max(q[1],t)>.45*(min(b[3],t+Hc)-b[1])])   # a big man beside him, even one without a face in the picture
-        if near>.1: why='another man reaches into the picture (%.2f)'%near;continue
+        if near>.13: why='another man reaches into the picture (%.2f)'%near;continue
         z=.14*Wc;own=[q for q in P if l<(q[0]+q[2])/2<l+Wc];hit=lambda x0:any(min(q[2],x0+z)-max(q[0],x0)>0 and q[1]<t+z and q[3]>t for q in own)   # nobody's hand or head under the emblem
         spot='left' if not hit(l) else 'right' if not hit(l+Wc-z) else ''
         if not spot: spot=corner(A,int(l),int(t),int(Wc),int(z),b)
