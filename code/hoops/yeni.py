@@ -115,7 +115,13 @@ def sira(a,rest,used):   # the ranking picture: the first man's real photo, his 
         if len(C)<6 or C[0][0]<5 or C[0][1] in rest: continue
         k=next((k for k in(7,6,5) if len(C)>k and C[k][0]<C[k-1][0]),0)   # men with the same number are never cut off
         if not k: continue
-        C=C[:k];M=[m for m,_ in C];n=C[0][1];p=duz.best(n,used,ratio=.8001,logo=False);l=p and liste.layers(p[0],n)
+        C=C[:k];M=[m for m,_ in C];n=C[0][1];t=set(used);l=p=None
+        for _ in range(4):   # a photo that cannot be cut out cleanly must not cost the whole post
+            p=duz.best(n,t,ratio=.8001,logo=False)
+            if not p: break
+            l=liste.layers(p[0],n)
+            if l: break
+            print('   no clean cut-out:',p[1]);t.add(p[1])
         if not l: continue
         alone=M[0]>M[1];one_='%s has scored 40+ in %d games this season.'%(n,M[0]) if w=='40' else '%s has %d triple-doubles this season.'%(n,M[0])
         if alone and M[0]>=1.8*M[1]: text=Z.join(one_,'Nobody else in the NBA has more than %d 🤯'%M[1])

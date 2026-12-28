@@ -8,7 +8,7 @@ def layers(im,name):   # the finished clean photo -> (photo, him alone, his face
     from yerlesim import matte
     from yuz import faces,is_him
     im=im.convert('RGB').resize((1440,1800),Image.LANCZOS);A=np.asarray(im);F=[f for f in faces(A[...,::-1].copy()) if is_him(f[2],name)]
-    if len(F)!=1: return
+    if len(F)!=1: print('   %d faces are his'%len(F));return
     x,y,w,h=[float(v) for v in F[0][0]];m=matte(A);n,L,S,_=cv2.connectedComponentsWithStats((m>40).astype('u1'));l=L[int(y+h/2),int(x+w/2)]
     if not l or S[l][4]<.12*m.size: print('   he does not come off the ground cleanly');return
     m=np.where(L==l,m,0).astype('u1');edge=((m>40)&(m<215)).sum()/max(1,(m>=215).sum())
