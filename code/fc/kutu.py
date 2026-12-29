@@ -472,14 +472,19 @@ def calis(J, klasor):
         with Saat('indir'): B = hepsini_indir([p['u'] for p in L], tur > 1)
         yer = yer_sec(ilk) if not i else klasik_yer(ikili_, True) if eski else 'daire'; say(f'kisi {i}: {len(L)} adres, {sum(b is not None for b in B)} indi', json.dumps(inmeyen))
         bayt = {p['u']: b for p, b in zip(L, B) if b}; tk = next((k for k in K if k['t'] == 'temiz'), None); duz_yer = yer_sec(tk) if eski and not i and tk and ilk['t'] in ('halka', 'arma') and isinstance(yer, Yer) else None
-        iyi = ayikla(B, L, i, yer)
-        if eski and not i and isinstance(yer, Yer):            # no photo has room for the first card: measure the same photos for the next ones, down to the plain photo
+        iyi = ayikla(B, L, i, yer); cok = eski and not i and tk and ilk['t'] == 'halka' and ilk.get('uc') is not None and isinstance(yer, Yer)   # several players of one story
+        if cok and not net_once(iyi):                          # he stands on the right of his photos: there is room for the ring on his left, and he need not be blown up (Maguire, 29 Dec)
+            sol = Yer(yer, cx=1080 - yer['cx']); iyi2 = net_once(ayikla(B, L, i, sol))
+            for a in iyi2: a['yan'] = 'sol'
+            if iyi2: iyi, yer = iyi2, sol
+            say('yuvarlak solda', len(iyi2))
+        if eski and not i and isinstance(yer, Yer) and not (cok and tur < 3):            # no photo has room for the first card: measure the same photos for the next ones, down to the plain photo
             for j, k in enumerate(K[1:], 1):
                 if iyi: break
                 y2 = yer_sec(k)
                 if y2 != yer and isinstance(y2, Yer): neden, yer = {}, y2; iyi = ayikla(B, L, i, yer); K = K[j:] if iyi else K; say('yer degisti', k['t'], len(iyi))
         if eski and isinstance(yer, Yer) or yer in ('an', None): iyi = net_once(iyi, neden, 1.3 if tur > 2 and yer in ('an', None) else NET_IYI)   # a crowd or an old cup photo may be a touch softer, but only when two wider searches found none
-        if not iyi and not i and tur > 2 and eski and tk and ilk['t'] == 'halka' and ilk.get('uc') is not None and yer != yer_sec(tk):   # several players of one story: two wider searches brought no photo sharp enough beside a ring. The story still goes out, with the plain photo (29 Dec)
+        if not iyi and cok and tur > 2 and yer != yer_sec(tk):   # several players of one story: two wider searches brought no photo sharp enough beside a ring. The story still goes out, with the plain photo (29 Dec)
             neden, yer = {}, yer_sec(tk); iyi = net_once(ayikla(B, L, i, yer), neden, NET_IYI); K = [tk] if iyi else K; say('yuvarlaksiz', len(iyi))
         if isinstance(yer, Yer): iyi = taninan(iyi, neden)
         n = len(iyi); iyi = sorted(isik_sira(iyi, i > 0), key=lambda a: -a['puan']); neden['yuzu karanlik'] = neden.get('yuzu karanlik', 0) + n - len(iyi)
@@ -523,7 +528,7 @@ def calis(J, klasor):
             if len(kart) >= J.get('adet', 1) or time.time() - T0 - max(0, sure.get('bakis', 0) - 12) > J.get('sure', 150) or J.get('her') and any(k['sira'] == si for k in kart): break   # her = one card of each template (tests)
             tekan = bool(s.get('klasik') and s.get('an') and s['t'] in ('temiz', 'cift') and len(a.get('yuzler') or []) == 1 and len(a.get('hepsi') or [0]) == 1)   # a club story whose photo shows one man alone: he is framed like any single man, head and body in the middle (Maguire hung to the right, 26 Dec)
             if tekan: s, a = {k: v for k, v in s.items() if k != 'an'}, {**a, 'yuzler': None, 'hepsi': None}
-            q = {**s}; a_ = s.get('crest') or (s.get('lose') or {}).get('crest')
+            q = {**s, **({'yan': a['yan']} if a.get('yan') and iki else {})}; a_ = s.get('crest') or (s.get('lose') or {}).get('crest')
             if not s.get('klasik'): q.setdefault('tint', GRI if s.get('carpi') else renk(a_) if a_ and s['t'] != 'yer' else '#3a0a18' if s['t'] == 'kelimeArka' else None)
             tam = s['t'] in ('arma', 'duello', 'atisma') if s.get('klasik') else s['t'] in TAM; tam = tam or (s['t'] in ('soz', 'soru') and bool(s.get('crest'))); kesik = None; tepe = None
             if s['t'] == 'yer' or not a['yuz'] or a['kim'] == 'yer' and not tekan: pass
