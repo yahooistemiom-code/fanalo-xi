@@ -13,3 +13,4 @@ Hepsi gercek fotograf, serbest lisans (CC0 / kamu mali). Cizim yok. Yalniz kirpi
 | golf.jpg | Golf Ball | cc0 | https://stocksnap.io/photo/golf-ball-FAEOPECD4T |
 | film.jpg | Clapperboard, movie slate, Olomouc, Czech | cc0 | https://www.rawpixel.com/image/6113391/photo-image-public-domain-art-camera |
 | ameliyat.jpg | Sailors perform surgery on a patient in an operating room aboard the ship (US Navy) | kamu mali | https://commons.wikimedia.org/wiki/File:Sailors_perform_surgery_on_a_patient_in_an_operating_room_aboard_the_ship._(23940189268).jpg |
+| telefon.jpg | Concert Festival (kalabalikta telefon tutan eller) | cc0 | https://stocksnap.io/photo/concert-festival-4CNNMKE9IQ |
