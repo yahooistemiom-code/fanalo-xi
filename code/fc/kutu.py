@@ -508,7 +508,9 @@ def calis(J, klasor):
     for si, s in enumerate(K):                                 # best template first; every try is another photo
         if len(kart) >= J.get('adet', 1): break
         iki = s.get('two') is not None
-        if iki and (len(A) < 2 or not A[1]): dene.append((s['t'], 'ikinci kisinin fotosu yok')); continue
+        coklu = s['t'] == 'halka' and s.get('uc') is not None and len(A) > 2      # several players of one story: the ring takes the one with the better photo (Maguire, Shaw, Lisandro, 29 Dec)
+        havuz = [x for k in range(3) for L_ in (A[1], A[2]) for x in L_[k:k + 1]] if coklu else A[1][:4] if len(A) > 1 else []
+        if iki and not havuz: dene.append((s['t'], 'ikinci kisinin fotosu yok')); continue
         if s['t'] == 'uclu' and (len(A) < 3 or not A[2]): dene.append((s['t'], 'ucuncu kisinin fotosu yok')); continue
         if s['t'] == 'yaris' and any(r.get('portre') and r['portre'] not in yuzler_ for r in s['rows']): dene.append((s['t'], 'kucuk yuz gelmedi')); continue
         yb = s.get('yalnizBugun'); s0 = {k: v for k, v in s.items() if k != 'yalnizBugun'}
@@ -540,7 +542,7 @@ def calis(J, klasor):
             if s.get('klasik') and s.get('carpi') and os.path.exists(f'{KOK}/kart/arma/{a_}-beyaz.png') and (lambda c: c and int(c[1:3], 16) > 1.6 * max(int(c[3:5], 16), int(c[5:7], 16)))(renk(a_)): q['beyaz'] = 1   # a red X on a red crest: the white crest
             elif s.get('carpi') and not s.get('klasik') and os.path.exists(f'{KOK}/kart/arma/{a_}-beyaz.png') and (lambda c: c and int(c[1:3], 16) > 1.6 * max(int(c[3:5], 16), int(c[5:7], 16)))(renk(a_)): q['crest'] = a_ + '-beyaz'   # a red X on a red crest: the white crest
             ucuncu = None
-            for ikinci in A[1][:4] if iki else [None]:
+            for ikinci in havuz if iki else [None]:
                 if iki:
                     if s['t'] in SERIT:                          # strips: nobody is cut out, every head must be whole
                         L3 = [ikinci] + ([next((x for x in A[2][:5] if not kes.tepe(x)['kesik'] and serit_net([a, ikinci, x]) <= SERIT_NET), None)] if s['t'] == 'uclu' else []); kb = all(x is not None and not kes.tepe(x)['kesik'] for x in L3) and serit_net([a, *L3]) <= SERIT_NET; n = ['kafa ustten kesik ya da yan yana yumusak']; ucuncu = L3[1] if kb and len(L3) > 1 else None
