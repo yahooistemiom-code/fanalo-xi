@@ -479,6 +479,8 @@ def calis(J, klasor):
                 y2 = yer_sec(k)
                 if y2 != yer and isinstance(y2, Yer): neden, yer = {}, y2; iyi = ayikla(B, L, i, yer); K = K[j:] if iyi else K; say('yer degisti', k['t'], len(iyi))
         if eski and isinstance(yer, Yer) or yer in ('an', None): iyi = net_once(iyi, neden, 1.3 if tur > 2 and yer in ('an', None) else NET_IYI)   # a crowd or an old cup photo may be a touch softer, but only when two wider searches found none
+        if not iyi and not i and tur > 2 and eski and tk and ilk['t'] == 'halka' and ilk.get('uc') is not None and yer != yer_sec(tk):   # several players of one story: two wider searches brought no photo sharp enough beside a ring. The story still goes out, with the plain photo (29 Dec)
+            neden, yer = {}, yer_sec(tk); iyi = net_once(ayikla(B, L, i, yer), neden, NET_IYI); K = [tk] if iyi else K; say('yuvarlaksiz', len(iyi))
         if isinstance(yer, Yer): iyi = taninan(iyi, neden)
         n = len(iyi); iyi = sorted(isik_sira(iyi, i > 0), key=lambda a: -a['puan']); neden['yuzu karanlik'] = neden.get('yuzu karanlik', 0) + n - len(iyi)
         iyi.sort(key=lambda a: -a['p'].get('on', 0))                # stable: the wished-for kind first, then by quality
