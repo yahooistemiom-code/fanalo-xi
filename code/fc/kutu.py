@@ -472,7 +472,7 @@ def calis(J, klasor):
         with Saat('indir'): B = hepsini_indir([p['u'] for p in L], tur > 1)
         yer = yer_sec(ilk) if not i else klasik_yer(ikili_, True) if eski else 'daire'; say(f'kisi {i}: {len(L)} adres, {sum(b is not None for b in B)} indi', json.dumps(inmeyen))
         bayt = {p['u']: b for p, b in zip(L, B) if b}; tk = next((k for k in K if k['t'] == 'temiz'), None); duz_yer = yer_sec(tk) if eski and not i and tk and ilk['t'] in ('halka', 'arma') and isinstance(yer, Yer) else None
-        iyi = ayikla(B, L, i, yer); cok = eski and not i and tk and ilk['t'] == 'halka' and ilk.get('uc') is not None and isinstance(yer, Yer)   # several players of one story
+        iyi = ayikla(B, L, i, yer); cok = eski and not i and ilk['t'] == 'halka' and ilk.get('uc') is not None and isinstance(yer, Yer)   # several players of one story
         if cok and not net_once(iyi):                          # he stands on the right of his photos: there is room for the ring on his left, and he need not be blown up (Maguire, 29 Dec)
             sol = Yer(yer, cx=1080 - yer['cx']); iyi2 = net_once(ayikla(B, L, i, sol))
             for a in iyi2: a['yan'] = 'sol'
@@ -484,7 +484,7 @@ def calis(J, klasor):
                 y2 = yer_sec(k)
                 if y2 != yer and isinstance(y2, Yer): neden, yer = {}, y2; iyi = ayikla(B, L, i, yer); K = K[j:] if iyi else K; say('yer degisti', k['t'], len(iyi))
         if eski and isinstance(yer, Yer) or yer in ('an', None): iyi = net_once(iyi, neden, 1.3 if tur > 2 and yer in ('an', None) else NET_IYI)   # a crowd or an old cup photo may be a touch softer, but only when two wider searches found none
-        if not iyi and cok and tur > 2 and yer != yer_sec(tk):   # several players of one story: two wider searches brought no photo sharp enough beside a ring. The story still goes out, with the plain photo (29 Dec)
+        if not iyi and cok and tk and tur > 2 and yer != yer_sec(tk):   # several players of one story: two wider searches brought no photo sharp enough beside a ring. The story still goes out, with the plain photo (29 Dec)
             neden, yer = {}, yer_sec(tk); iyi = net_once(ayikla(B, L, i, yer), neden, NET_IYI); K = [tk] if iyi else K; say('yuvarlaksiz', len(iyi))
         if isinstance(yer, Yer): iyi = taninan(iyi, neden)
         n = len(iyi); iyi = sorted(isik_sira(iyi, i > 0), key=lambda a: -a['puan']); neden['yuzu karanlik'] = neden.get('yuzu karanlik', 0) + n - len(iyi)
