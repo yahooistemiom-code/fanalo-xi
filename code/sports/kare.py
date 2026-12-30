@@ -120,11 +120,27 @@ def corner(A,M,k,l,t,W,Hc):   # -> (white or black, how far down): the emblem to
     return ''
 def mark(im):
     c,d=im.info.get('spot') or ('white',MARK[1]);im=im.convert('RGBA');x,y,z=int(MARK[0]*im.width),int(d*im.width),int(MARK[2]*im.width);m=Image.open(H+'/assets/fanalo_%s.png'%c).convert('RGBA');m=m.crop(m.getbbox());m=m.resize((z,int(z*m.height/m.width)),Image.LANCZOS);im.alpha_composite(m,(x,y));return im.convert('RGB')
-def best(name,used=(),day=None,words=(),ratio=.8,logo=True,look=5,good=1.45):   # the best of the first good photos -> (picture, key)
+def ahead(L,n=4):   # the next photos load while this one is looked at
+    from concurrent.futures import ThreadPoolExecutor as T
+    ex=T(n);J=[]
+    try:
+        for i,p in enumerate(L):
+            while len(J)<min(len(L),i+n): J.append(ex.submit(note,L[len(J)]['url']))
+            try: J[i].result()
+            except Exception: pass   # the caller loads it again and tells why
+            yield p
+    finally: ex.shutdown(wait=False,cancel_futures=True)
+def best(name,used=(),day=None,words=(),ratio=.8,logo=True,look=5,good=1.45,plain=False):   # the best of the first good photos -> (picture, key); plain: no trophy of another event; 'calm': no joy either, for bad news
+    if day is None:   # first the photos somebody has looked at and approved
+        import havuz
+        for p in havuz.chosen(name,used,logo):
+            if plain and p.get('cup') or plain=='calm' and p.get('happy'): continue
+            try: im=havuz.crop(p,None if logo else ratio);print('   chosen photo',p['key'],im.size);return (mark(im) if logo else im),p['key']
+            except Exception as e: print('   chosen photo',p['key'],e)
     R=[];near=[]
     for loose in(False,True):   # the cut-outs of the first round are kept: a second, milder look at the nearly good ones costs a second each
         if loose and R: break
-        for p in (near[:8] if loose else photos(name,used,day,words)):
+        for p in (near[:8] if loose else ahead(photos(name,used,day,words))):
             if time.time()>END[0]: print('out of time');break
             try:
                 no='' if loose else fits(p,name,day);r=None
