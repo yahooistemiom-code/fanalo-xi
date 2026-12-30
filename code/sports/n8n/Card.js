@@ -1,0 +1,3 @@
+const r = $json.body || {}, j = $('Job').first().json;
+if (!r.ok || !r.jpg) return [{ json: { ok: false, why: String(r.why || 'the picture did not come back in time').slice(0, 300), what: j.job.news ? j.job.news.caption : j.job.try.join() } }];
+return [{ json: { ok: true, text: r.text, k: r.key, players: JSON.stringify([...(r.players || []), ...(r.photos || [])]), story: j.job.news ? String(j.job.news.id) : '', at: Date.now(), two: !!r.jpg2, size: Buffer.from(r.jpg, 'base64').length }, pairedItem: { item: 0 }, binary: { data: await this.helpers.prepareBinaryData(Buffer.from(r.jpg, 'base64'), 'fanalo-sports.jpg', 'image/jpeg') } }];

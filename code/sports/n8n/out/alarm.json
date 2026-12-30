@@ -1,0 +1,61 @@
+{
+ "name": "Sports Alarm",
+ "nodes": [
+  {
+   "parameters": {},
+   "type": "n8n-nodes-base.errorTrigger",
+   "typeVersion": 1,
+   "position": [
+    0,
+    0
+   ],
+   "id": "9be090e9-4ffb-4b4e-a9d6-40414583d0c1",
+   "name": "Broken"
+  },
+  {
+   "parameters": {
+    "chatId": "@CHAT@",
+    "text": "=🎾🏎️ <b>SPORTS</b> · bir parça durdu ⚠️\n\n{{ String($json.workflow && $json.workflow.name || '').replace(/&/g,'&amp;').replace(/</g,'&lt;') }} › {{ String($json.execution && $json.execution.lastNodeExecuted || '').replace(/&/g,'&amp;').replace(/</g,'&lt;') }}\n<i>{{ String(($json.execution && $json.execution.error && $json.execution.error.message || '').slice(0, 300) || '').replace(/&/g,'&amp;').replace(/</g,'&lt;') }}</i>",
+    "additionalFields": {
+     "appendAttribution": false,
+     "parse_mode": "HTML"
+    }
+   },
+   "type": "n8n-nodes-base.telegram",
+   "typeVersion": 1.2,
+   "position": [
+    240,
+    0
+   ],
+   "id": "feb346cb-777a-4ef0-a270-62289bfd2da9",
+   "name": "Tell",
+   "executeOnce": true,
+   "onError": "continueRegularOutput",
+   "credentials": {
+    "telegramApi": {
+     "id": "@TELEGRAM@",
+     "name": "Telegram"
+    }
+   }
+  }
+ ],
+ "connections": {
+  "Broken": {
+   "main": [
+    [
+     {
+      "node": "Tell",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "timezone": "America/Toronto",
+  "saveDataErrorExecution": "all",
+  "callerPolicy": "workflowsFromSameOwner"
+ }
+}

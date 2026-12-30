@@ -1,0 +1,69 @@
+# Free ESPN press photos of one person. WHO is in the photo is decided by the face check; WHEN and WHAT by the agency's own note inside the file.
+import re,json,os,io,urllib.parse
+from concurrent.futures import ThreadPoolExecutor as T
+import numpy as np,cv2
+from PIL import Image
+from veri import g,get,once,D,flat,last,sport,now,season,races
+from yuz import faces,who,SURE,GAP
+C=D+'/cache';os.makedirs(C,exist_ok=True);SEEN=D+'/yuz.json'
+NOT=re.compile(r'\b(mugshot|court(?:house|room)|arrest\w*|police|funeral|memorial|vigil|logo|graphic|illustration|podcast|statue|mural|wax|movie|premiere|gala|red carpet|draft|soccer|football|golf|basketball)\b',re.I)
+def search(name):   # press photos from every ESPN story about this person -> {key: {url, day, cap}}
+    o={}
+    def walk(x):
+        if isinstance(x,dict):
+            u=x.get('url') or x.get('href') or '';m=isinstance(u,str) and re.search(r'/photo/(\d{4})/(\d{4})/(r\d+(?:_\d+)?)[_.]',u)
+            if m: o.setdefault(m[3],dict(url='https://a.espncdn.com/photo/%s/%s/%s.jpg'%m.groups(),day=m[1]+m[2],cap=str(x.get('caption') or x.get('alt') or x.get('name') or '')))
+            for v in x.values(): walk(v)
+        elif isinstance(x,list):
+            for v in x: walk(v)
+    for q in(name,name+(' Grand Prix' if sport(name)=='f1' else ' Open')):
+        try: walk(g('https://site.web.api.espn.com/apis/search/v2?type=article&limit=50&query='+urllib.parse.quote(q)))
+        except Exception as e: print('search',e)
+    return o
+def since(name):   # first day of photos that still look like today: a driver in the overall of this season's team, a tennis player of the last 12 months
+    y=season()
+    if sport(name)!='f1': return '%d%s'%(now().year-1,now().strftime('%m%d'))
+    return '%d0125'%y if races(y) else '%d0125'%(y-1)
+def look(items):   # {key: {name: [share of the height his face takes, other big faces]}} from the small web version; remembered
+    J=json.load(open(SEEN)) if os.path.exists(SEEN) else {};N=[(k,v) for k,v in items if k not in J]
+    def dl(kv):
+        for s in('_1296x729_16-9.jpg','.jpg'):
+            try: return kv[0],get(kv[1]['url'].replace('.jpg',s),25,2)
+            except Exception: pass
+        return kv[0],None
+    with T(6) as p: B=list(p.map(dl,N))
+    for k,b in B:
+        im=cv2.imdecode(np.frombuffer(b,'u1'),1) if b else None
+        if im is None: continue
+        X=faces(im,1300);J[k]={}
+        for f in X[:8]:
+            w=who(f[2],2)
+            if w[0][1]>=.36 and w[0][1]-w[1][1]>=.06: J[k][w[0][0]]=[round(f[0][3]/im.shape[0],3),sum(1 for q in X if q is not f and q[0][3]>.6*f[0][3]),w[0][1]]
+    if N: json.dump(J,open(SEEN,'w'))
+    return J
+def note(url):   # -> [day it was taken, the agency's words]; the photo itself stays in the cache
+    k=url.split('/')[-1][:-4];jp=C+'/'+k+'.jpg';t=C+'/'+k+'.note.json'
+    if os.path.exists(t) and os.path.exists(jp): return json.load(open(t))
+    raw=open(jp+'.raw','rb').read() if os.path.exists(jp+'.raw') else get(url,60);im=Image.open(io.BytesIO(raw));e=im.getexif();w=re.sub(r'\s+',' ',str(e.get(270) or '')).strip();d=str(e.get_ifd(0x8769).get(36867) or '')[:10].replace(':','')
+    if not re.fullmatch(r'20\d{6}',d):
+        m=re.search(r'\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? (\d{1,2}),? (20\d\d)',w);d='%s%02d%02d'%(m[3],'JanFebMarAprMayJunJulAugSepOctNovDec'.index(m[1])//3+1,int(m[2])) if m else ''
+    im=im.convert('RGB')
+    if min(im.size)>=1000: im.thumbnail((2600,2600),Image.LANCZOS)
+    im.save(jp,quality=94);json.dump([d,w],open(t,'w'));return [d,w]
+def fits(p,name,day=None):   # '' = this photo may stand for this person now
+    d,w=note(p['url'])
+    if not d: return 'no date in the file'
+    w=w or p.get('cap') or ''   # some files carry only a date: then ESPN's own caption must name the person
+    if not since(name)<=d: return 'taken on '+d
+    if day and not day[0]<=d<=day[1]: return 'not from that day: '+d
+    if flat(last(name)) not in flat(w): return 'the note does not name this person'
+    m=NOT.search(re.split(r'NOTE TO USER|Mandatory',w)[0]);return 'not from the sport: '+m[0] if m else ''
+def photos(name,used=(),day=None,words=(),enough=40):   # best first; day: (first, last) for a photo of the event itself; words: of the story, a caption that shares them comes first
+    S=once('search'+name,lambda:search(name));a=since(name)
+    near=lambda v:day is None or day[0]<=v['day']<=str(int(day[1])+1)   # ESPN's folder day can be one day later
+    I=sorted([(k,v) for k,v in S.items() if v['day']>=a and near(v) and k not in used and not NOT.search(v['cap'])],key=lambda x:-int(x[1]['day']))[:70];J=look(I);o=[]
+    for k,v in I:
+        r=J.get(k,{}).get(name)
+        if not r or r[0]<.06: continue
+        o.append((min(r[0],.3)-.05*r[1]+(.05 if r[2]>=SURE else 0)+.03*sum(w in flat(v['cap']) for w in words)+(.05 if v['day']>=now().strftime('%Y')+'0901' else 0),k,v))
+    return [dict(v,key=k) for _,k,v in sorted(o,key=lambda x:-x[0])[:enough]]
