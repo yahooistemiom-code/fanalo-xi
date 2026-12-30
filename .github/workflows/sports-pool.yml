@@ -8,21 +8,21 @@ permissions:
 jobs:
   find:
     runs-on: ubuntu-latest
-    timeout-minutes: 28
+    timeout-minutes: 42
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { i: 0, names: '["Max Verstappen", "Isack Hadjar", "Iga Swiatek"]' }
-          - { i: 1, names: '["Lewis Hamilton", "Oliver Bearman", "Coco Gauff"]' }
-          - { i: 2, names: '["Charles Leclerc", "Jannik Sinner", "Elena Rybakina"]' }
-          - { i: 3, names: '["Lando Norris", "Carlos Alcaraz", "Naomi Osaka"]' }
-          - { i: 4, names: '["Oscar Piastri", "Novak Djokovic", "Madison Keys"]' }
-          - { i: 5, names: '["George Russell", "Alexander Zverev", "Jessica Pegula"]' }
-          - { i: 6, names: '["Kimi Antonelli", "Daniil Medvedev", "Mirra Andreeva"]' }
-          - { i: 7, names: '["Fernando Alonso", "Taylor Fritz", "Emma Navarro"]' }
-          - { i: 8, names: '["Carlos Sainz", "Ben Shelton", "Joao Fonseca"]' }
-          - { i: 9, names: '["Franco Colapinto", "Aryna Sabalenka", "Frances Tiafoe"]' }
+          - { i: 0, names: '["Lewis Hamilton"]' }
+          - { i: 1, names: '["Oscar Piastri"]' }
+          - { i: 2, names: '["Carlos Sainz"]' }
+          - { i: 3, names: '["Franco Colapinto"]' }
+          - { i: 4, names: '["Oliver Bearman"]' }
+          - { i: 5, names: '["Elena Rybakina"]' }
+          - { i: 6, names: '["Madison Keys"]' }
+          - { i: 7, names: '["Jessica Pegula"]' }
+          - { i: 8, names: '["Joao Fonseca", "Max Verstappen"]' }
+          - { i: 9, names: '["Emma Navarro", "Carlos Alcaraz"]' }
     env:
       SPORTS_DATA: ${{ github.workspace }}/hd
     steps:

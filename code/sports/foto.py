@@ -7,7 +7,7 @@ from veri import g,get,once,D,flat,last,sport,now,season,races
 from yuz import faces,who,known,learn,again,alone,SURE,GAP
 C=D+'/cache';os.makedirs(C,exist_ok=True);SEEN=D+'/yuz.json'
 NOT=re.compile(r'\b(mugshot|court(?:house|room)|arrest\w*|police|funeral|memorial|vigil|logo|graphic|illustration|podcast|statue|mural|wax|movie|premiere|gala|red carpet|draft|soccer|football|golf|basketball)\b',re.I)
-def search(name):   # press photos from every ESPN story about this person -> {key: {url, day, cap}}
+def search(name,more=()):   # press photos from every ESPN story about this person -> {key: {url, day, cap}}
     o={}
     def walk(x):
         if isinstance(x,dict):
@@ -16,7 +16,7 @@ def search(name):   # press photos from every ESPN story about this person -> {k
             for v in x.values(): walk(v)
         elif isinstance(x,list):
             for v in x: walk(v)
-    for q in(name,name+(' Grand Prix' if sport(name)=='f1' else ' Open')):
+    for q in(name,name+(' Grand Prix' if sport(name)=='f1' else ' Open'),*(name+' '+m for m in more)):
         try: walk(g('https://site.web.api.espn.com/apis/search/v2?type=article&limit=50&query='+urllib.parse.quote(q)))
         except Exception as e: print('search',e)
     return o
@@ -70,11 +70,11 @@ def fits(p,name,day=None,free=False):   # '' = this photo may stand for this per
     if flat(last(name)) not in flat(w): return 'the note does not name this person'
     if free: return ''   # a meeting with another sport: football or basketball in the note is right
     m=NOT.search(re.split(r'NOTE TO USER|Mandatory',w)[0]);return 'not from the sport: '+m[0] if m else ''
-def photos(name,used=(),day=None,words=(),enough=40,free=False):   # best first; day: (first, last) for a photo of the event itself; words: of the story, a caption that shares them comes first
-    S=once('search'+name,lambda:search(name));a=since(name)
+def photos(name,used=(),day=None,words=(),enough=40,free=False,most=110,more=()):   # best first; day: (first, last) for a photo of the event itself; words: of the story, a caption that shares them comes first
+    S=once('search'+name,lambda:search(name,more));a=since(name)
     if not known(name): once('meet'+name,lambda:meet(name,S))
     near=lambda v:day is None or day[0]<=v['day']<=str(int(day[1])+1)   # ESPN's folder day can be one day later
-    I=sorted([(k,v) for k,v in S.items() if v['day']>=a and near(v) and k not in used and (free or not NOT.search(v['cap']))],key=lambda x:(flat(last(name)) not in flat(x[1]['cap']),-int(x[1]['day'])))[:110];J=look(I);o=[]   # captions that name him first: the newest F1 photos are mostly cars and helmets
+    I=sorted([(k,v) for k,v in S.items() if v['day']>=a and near(v) and k not in used and (free or not NOT.search(v['cap']))],key=lambda x:(flat(last(name)) not in flat(x[1]['cap']),-int(x[1]['day'])))[:most];J=look(I);o=[]   # captions that name him first: the newest F1 photos are mostly cars and helmets
     for k,v in I:
         r=J.get(k,{}).get(name)
         if not r or r[0]<.06: continue

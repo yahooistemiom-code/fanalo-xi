@@ -69,7 +69,7 @@ def frame(url,name,ratio=.8,want=(.17,.18,.19,.2,.155,.21,.14,.222,.235,.125,.24
             if whole and abs(g0-l-Wc/2)>.09*Wc: why='one arm reaches far out (%.2f)'%((g0-l)/Wc);LOG.append((ratio,round(f,3),why));continue
             if not whole and ((max(a,z)>.08 or min(a,z)<-.14) if loose else (max(a,z)>-.01 or abs(a-z)>.2)): why='one arm in, the other one out (%.2f, %.2f)'%(a,z);LOG.append((ratio,round(f,3),why));continue
             if whole and (x0<=2/k_ and l<=2 or x1>=w-2/k_ and l+Wc>=w-2): why='the photo itself cuts an arm';LOG.append((ratio,round(f,3),why));continue
-            if off>(.065 if loose else .02) or abs(cx-l-Wc/2)>(.15 if whole else .1)*Wc: why='would not stand in the middle';LOG.append((ratio,round(f,3),why));continue
+            if off>(.065 if loose else .02) or abs(cx-l-Wc/2)>(.11 if whole else .09)*Wc: why='would not stand in the middle';LOG.append((ratio,round(f,3),why));continue
             if (crown-t)/Hc<(.012 if loose else .025): why='no air above the head';LOG.append((ratio,round(f,3),why));continue
             if head>.26: why='would stand too low';LOG.append((ratio,round(f,3),why));continue
             O=[q for q in F if q is not me and l<q[0][0]+q[0][2]/2<l+Wc and t<q[0][1]+q[0][3]/2<t+Hc]
