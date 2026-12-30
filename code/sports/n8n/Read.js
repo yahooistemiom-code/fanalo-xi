@@ -26,7 +26,7 @@ if (a.kind === 'quote') {
       const near = Math.max(...pool.map(p => w.filter(q => p.has(q)).length / w.length)), any = w.filter(q => all.has(q)).length / w.length;
       if (near < NEAR[0] || any < NEAR[1]) return 'a sentence is not close to the story (' + near.toFixed(2) + ', ' + any.toFixed(2) + '): ' + line.slice(0, 60);
     }
-    const NUM = 'zero one two three four five six seven eight nine ten eleven twelve'.split(' '), digits = (flat(t.replace(/^\d\. /gm, '')).match(/\d[\d.,:-]*\d|\d/g) || []).filter(n => !src.includes(n) && !(NUM[+n] && new RegExp('\\b' + NUM[+n] + '\\b').test(src))); if (digits.length) return 'a number is not in the story: ' + digits[0];
+    const NUM = 'zero one two three four five six seven eight nine ten eleven twelve'.split(' '), digits = (flat(t.replace(/^\d\. /gm, '')).match(/\d[\d.,:-]*\d|\d/g) || []).filter(n => !src.includes(n) && !src.replace(/(\d),(?=\d{3})/g, '$1').split(/[^\d.]+/).includes(n.replace(/,(?=\d{3})/g, '')) && !(NUM[+n] && new RegExp('\\b' + NUM[+n] + '\\b').test(src))); if (digits.length) return 'a number is not in the story: ' + digits[0];
     const names = t.split(/(?<=[.!?])\s+|\n+/).flatMap(x => x.replace(/^\d\. /, 'x ').trim().split(/\s+/).slice(1)).map(w => w.replace(/^[^A-Za-zÀ-ž]+|['’]s?$|[^A-Za-zÀ-ž]+$/g, '').replace(/['’]s$/, '')).filter(w => /^[A-ZÀ-Ž]/.test(w) && !src.includes(flat(w))); if (names.length) return 'a name is not in the story: ' + names[0];
     if (/#|https?:|@|\?/.test(t) || /\b(bet|bets|odds|parlay|wager\w*|reportedly|rumou?r\w*|could|might|likely|expected|possibl[ey])\b/i.test(t)) return 'the text breaks a word rule';
     if (/\b(I|I'm|I've|my|me|we|our|us)\b/.test(t.replace(/[“"][^”"]*[”"]/g, '').replace(/\bUS\b/g, '').replace(/’/g, "'")) || / on [^.\n]{3,80}\.?$/.test(t.split('\n')[0]) && !/\b(is|was|are|will|has|had|have|[a-z]{3,}(?:s|ed)|won|beat|met|led|ran|gave|took|made|got|set)\b/.test(t.split('\n')[0].split(' on ')[0].split(' ').slice(2).join(' '))) return 'somebody speaks without quotation marks';
@@ -38,7 +38,7 @@ if (a.kind === 'quote') {
   let why = wrong(text);
   if (why && a.kind !== 'ranking') { const L = text.split(/\n\n/); for (let n = L.length - 1; n >= 1 && why; n--) { const t = L.slice(0, n).join('\n\n'); if (!wrong(t)) { text = t; why = ''; } } }   // a weak last line must not cost the story; one strong line alone is the best post
   if (why) return stop(why);
-  if (!flat(text).includes(flat(P[0]))) return stop('the post does not name ' + P[0]);
+  if (!flat(text).includes(flat(P[0])) && !new RegExp('\\b' + flat(P[0]).split(' ')[0] + ' and [a-z]+ ' + last(P[0]) + '\\b').test(flat(text))) return stop('the post does not name ' + P[0]);
   if (a.kind === 'cross') { const o = flat(clean(a.other)); if (o.length < 4 || !src.includes(o) || !flat(text).includes(o.split(' ').pop()) || s.who.some(p => flat(p) === o)) return stop('the famous name from the other sport is not sure: ' + clean(a.other)); }
   if (a.kind === 'record' && !/\b(first|most|youngest|oldest|record|history|longest|fastest|highest|only|never)\b|\d/.test(flat(text).replace(/\b20\d\d\b|\bf1\b|formula 1/g, ''))) return stop('a record without a number or a first');
   if (a.kind === 'result' && !/\b(wins?|won|beats?|beaten|defeat\w*|out|lost|loses|knock\w*|champion)\b/.test(flat(text.split('\n')[0]))) return stop('the first line does not tell who won');

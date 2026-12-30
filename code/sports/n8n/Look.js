@@ -81,7 +81,7 @@ if (now >= (st.next || 0)) try {
       for (const c of g.competitions || []) {
         const k = 't-' + c.id, s = Date.parse(c.date), rd = (c.round || {}).displayName || '';
         if (c.status.type.state === 'in') busy = true;
-        if (done.has(k) || c.status.type.state !== 'post' || !(e.major || rd === 'Final')) continue;
+        if (done.has(k) || c.status.type.state !== 'post' || rd !== 'Final') continue;
         if (now - s > 9 * 36e5) continue;
         done.add(k); if (c.status.type.completed) st.wait.push({ k: 'sonuc:' + k, at: now, n: 0, final: rd === 'Final', job: { try: ['match'], tour: t, match: String(c.id), day: d8(s) } });
       } }

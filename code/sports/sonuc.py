@@ -27,9 +27,7 @@ def level(m):   # how big is this match? 3 = final of a big one, 2 = shock at a 
     W=ranks(m['tour']);a,b=W.get(m['win'],(999,))[0],W.get(m['lose'],(999,))[0];slam=m['major'] or re.search(FLAG,m['event'])
     if m['status']!='STATUS_FINAL': return 0   # a walkover or a retirement needs other words
     if m['round']=='Final': return 3 if slam or (re.search(BIG,m['event']) and min(a,b)<=15) else 0
-    if slam and b<=4 and a>=20: return 2
-    if slam and m['round'] in('Semifinal','Semifinals') and max(a,b)<=6: return 1
-    return 0
+    return 0   # only the title is news, no other match (the owner, 30 Dec 2026)
 def title(n):   # short names people use
     for k,v in(('Roland Garros','the French Open'),('French Open','the French Open'),('Australian Open','the Australian Open'),('US Open','the US Open'),('Wimbledon','Wimbledon'),('ATP Finals','the ATP Finals'),('WTA Finals','the WTA Finals'),('Indian Wells','Indian Wells'),('BNP Paribas Open','Indian Wells'),('Miami','the Miami Open'),('Monte','the Monte-Carlo Masters'),('Madrid','the Madrid Open'),('Internazionali','the Italian Open'),('Italian','the Italian Open'),('Cincinnati','the Cincinnati Open'),('Shanghai','the Shanghai Masters'),('Paris Masters','the Paris Masters'),('Canad','the Canadian Open'),('Six Kings','the Six Kings Slam')):
         if k in n: return v
