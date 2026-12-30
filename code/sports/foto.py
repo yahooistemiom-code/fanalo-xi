@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor as T
 import numpy as np,cv2
 from PIL import Image
 from veri import g,get,once,D,flat,last,sport,now,season,races
-from yuz import faces,who,SURE,GAP
+from yuz import faces,who,known,learn,alone,SURE,GAP
 C=D+'/cache';os.makedirs(C,exist_ok=True);SEEN=D+'/yuz.json'
 NOT=re.compile(r'\b(mugshot|court(?:house|room)|arrest\w*|police|funeral|memorial|vigil|logo|graphic|illustration|podcast|statue|mural|wax|movie|premiere|gala|red carpet|draft|soccer|football|golf|basketball)\b',re.I)
 def search(name):   # press photos from every ESPN story about this person -> {key: {url, day, cap}}
@@ -24,14 +24,23 @@ def since(name):   # first day of photos that still look like today: a driver in
     y=season()
     if sport(name)!='f1': return '%d%s'%(now().year-1,now().strftime('%m%d'))
     return '%d0125'%y if races(y) else '%d0125'%(y-1)
+SAD=re.compile(r'\b(?:loses?|lost|loss|losing|defeat(?:ed)? (?:by|to|against)|dejected|frustrat\w*|sad|injur\w*|retires|medical|smash\w*|argu\w*)\b',re.I)
+def small(kv):   # the small web version of one photo
+    for s in('_1296x729_16-9.jpg','.jpg'):
+        try: return kv[0],get(kv[1]['url'].replace('.jpg',s),25,2)
+        except Exception: pass
+    return kv[0],None
+def meet(name,S):   # somebody ESPN has no portrait of (Ben Shelton): learn the face once from captioned photos
+    I=sorted([(k,v) for k,v in S.items() if v['day']>=since(name) and flat(name) in flat(v['cap']) and alone(v['cap'],name)],key=lambda x:x[1]['day'])[-30:];V=[]
+    with T(6) as p: B=list(p.map(small,I))
+    for (k,v),(_,b) in zip(I,B):
+        im=cv2.imdecode(np.frombuffer(b,'u1'),1) if b else None;F=faces(im,1300) if im is not None else []
+        if F and F[0][0][3]>.07*im.shape[0] and (len(F)==1 or F[1][0][3]<.6*F[0][0][3]): V.append((v['day'],F[0][2]))
+    ok=learn(name,V);print('no portrait of %s: %s from %d of %d photos'%(name,'learned' if ok else 'NOT learned',len(V),len(I)))
+    if ok and os.path.exists(SEEN): J=json.load(open(SEEN));json.dump({k:v for k,v in J.items() if k not in S},open(SEEN,'w'))
 def look(items):   # {key: {name: [share of the height his face takes, other big faces]}} from the small web version; remembered
     J=json.load(open(SEEN)) if os.path.exists(SEEN) else {};N=[(k,v) for k,v in items if k not in J]
-    def dl(kv):
-        for s in('_1296x729_16-9.jpg','.jpg'):
-            try: return kv[0],get(kv[1]['url'].replace('.jpg',s),25,2)
-            except Exception: pass
-        return kv[0],None
-    with T(6) as p: B=list(p.map(dl,N))
+    with T(6) as p: B=list(p.map(small,N))
     for k,b in B:
         im=cv2.imdecode(np.frombuffer(b,'u1'),1) if b else None
         if im is None: continue
@@ -60,10 +69,12 @@ def fits(p,name,day=None):   # '' = this photo may stand for this person now
     m=NOT.search(re.split(r'NOTE TO USER|Mandatory',w)[0]);return 'not from the sport: '+m[0] if m else ''
 def photos(name,used=(),day=None,words=(),enough=40):   # best first; day: (first, last) for a photo of the event itself; words: of the story, a caption that shares them comes first
     S=once('search'+name,lambda:search(name));a=since(name)
+    if not known(name): once('meet'+name,lambda:meet(name,S))
     near=lambda v:day is None or day[0]<=v['day']<=str(int(day[1])+1)   # ESPN's folder day can be one day later
-    I=sorted([(k,v) for k,v in S.items() if v['day']>=a and near(v) and k not in used and not NOT.search(v['cap'])],key=lambda x:-int(x[1]['day']))[:70];J=look(I);o=[]
+    I=sorted([(k,v) for k,v in S.items() if v['day']>=a and near(v) and k not in used and not NOT.search(v['cap'])],key=lambda x:(flat(last(name)) not in flat(x[1]['cap']),-int(x[1]['day'])))[:110];J=look(I);o=[]   # captions that name him first: the newest F1 photos are mostly cars and helmets
     for k,v in I:
         r=J.get(k,{}).get(name)
         if not r or r[0]<.06: continue
-        o.append((min(r[0],.3)-.05*r[1]+(.05 if r[2]>=SURE else 0)+.03*sum(w in flat(v['cap']) for w in words)+(.05 if v['day']>=now().strftime('%Y')+'0901' else 0),k,v))
+        o.append((min(r[0],.3)-.05*r[1]+(.05 if r[2]>=SURE else 0)+.03*sum(w in flat(v['cap']) for w in words)+(.05 if v['day']>=now().strftime('%Y')+'0901' else 0)-(.08 if SAD.search(v['cap']) and not set(words)&{'loss','los'} else 0),k,v))
+    print('%s: %d photos found, %d in time, face in %d'%(name,len(S),len(I),len(o)))
     return [dict(v,key=k) for _,k,v in sorted(o,key=lambda x:-x[0])[:enough]]

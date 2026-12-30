@@ -67,7 +67,7 @@ def sheet(jobs):   # test only: the posts of several jobs side by side, with the
     I=[];T=[];B=io.StringIO();kare.END[0]=time.time()+660
     for j in jobs:
         t=time.time();WHY.clear();n=0
-        if j.get('asof'): import datetime;veri.NOW[0]=datetime.datetime.fromisoformat(j['asof']+'+00:00');veri._M.clear()
+        import datetime;veri.NOW[0]=datetime.datetime.fromisoformat(j['asof']+'+00:00') if j.get('asof') else None;veri._M.clear()
         with contextlib.redirect_stdout(B):
             for r in posts(j):
                 b=Image.new('RGB',(648,810),'white')

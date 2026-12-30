@@ -30,6 +30,7 @@ def pairs(avoid=(),rest=()):   # what may be shown today, the closest and bigges
             if k in avoid or a in rest or b in rest: continue
             o.append((i+(3.5 if prev.startswith('ikili:'+s) else 0),k,s,a,b))
     return sorted(o)
+HAPPY=('celebrat','reacts','podium','poses','smil','trophy','wins')
 def pair(avoid=(),rest=(),used=(),only=None):
     for _,k,s,a,b in pairs(avoid,rest)[:6]:
         if only and k!=only: continue
@@ -37,6 +38,6 @@ def pair(avoid=(),rest=(),used=(),only=None):
         except Exception as e: print(k,'numbers:',e);continue
         if not d: continue
         rows,head=d
-        p=kare.best(a,used,ratio=.875,logo=False,look=3);q=p and kare.best(b,list(used)+[p[1]],ratio=.875,logo=False,look=3)
+        p=kare.best(a,used,None,HAPPY,ratio=.875,logo=False,look=3);q=p and kare.best(b,list(used)+[p[1]],None,HAPPY,ratio=.875,logo=False,look=3)
         if not q: continue
         yield out(k,[a,b],[p,q],table(a,b,rows,head))

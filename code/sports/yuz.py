@@ -29,6 +29,12 @@ def who(v,top=3):
     global _P;_P=_P or portraits();n,V=_P;s=V@v;i=np.argsort(-s)[:top];return [(str(n[k]),round(float(s[k]),3)) for k in i]
 def known(name):
     global _P;_P=_P or portraits();return name in _P[0]
+def learn(name,V):   # no official portrait: the same face in at least four photos of different days whose captions name only this person -> that is him
+    global _P;_P=_P or portraits();n,W=_P;V=[(d,v) for d,v in V]
+    if name in n or len(V)<4: return False
+    A=np.array([v for _,v in V]);S=A@A.T;i=int(np.argmax((S>.45).sum(1)));k=np.where(S[i]>.45)[0];m=A[k].mean(0);m/=np.linalg.norm(m)
+    if len({V[j][0] for j in k})<4 or len(k)<.5*len(V) or (W@m).max()>.4: return False
+    _P=(list(n)+[name],np.vstack([W,m[None]]));np.savez(D+'/portre.npz',names=np.array(_P[0]),v=_P[1]);return True
 SURE,GAP=.50,.10
 def is_him(v,name): w=who(v,2);return w[0][0]==name and (w[0][1]>=SURE and w[0][1]-w[1][1]>=GAP or w[0][1]>=.42 and w[0][1]-w[1][1]>=.18)
 # A cap or a side view costs likeness (Verstappen under a cap: .31). Then the face must still be nearest to him, and the photo agency's own note must name him and no other person we know.
