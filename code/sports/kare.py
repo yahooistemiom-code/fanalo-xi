@@ -54,6 +54,7 @@ def frame(url,name,ratio=.8,want=(.17,.18,.19,.2,.155,.21,.14,.222,.235,.125,.24
     b=min(P,key=lambda b:abs((b[0]+b[2])/2-cx)+abs(b[1]-y+.4*s));M,k_=body(url,A,x,y,fw,s)
     if M is None: return None,'does not come off the ground'
     clear=lambda q:sharp(A,*q[0])>max(60,.3*k)   # a blurred face in the crowd or on a big screen disturbs nobody
+    crown=np.where(M[:int((y+.3*s)*k_)+1,max(0,int((cx-.45*fw)*k_)):int((cx+.45*fw)*k_)+1].any(1))[0];crown=crown[0]/k_ if len(crown) else 0   # the real top of the hair or cap, from the cut-out
     R=[];why='does not fit the frame';LOG.clear()
     for ratio in ((ratio,) if ratio!=.8 else (.8,1,1.25)):   # wide arms or a racket: a square or wide picture keeps all of it in
         if R: break
@@ -69,7 +70,7 @@ def frame(url,name,ratio=.8,want=(.17,.18,.19,.2,.155,.21,.14,.222,.235,.125,.24
             if not whole and ((max(a,z)>.08 or min(a,z)<-.14) if loose else (max(a,z)>-.01 or abs(a-z)>.2)): why='one arm in, the other one out (%.2f, %.2f)'%(a,z);LOG.append((ratio,round(f,3),why));continue
             if whole and (x0<=2/k_ and l<=2 or x1>=w-2/k_ and l+Wc>=w-2): why='the photo itself cuts an arm';LOG.append((ratio,round(f,3),why));continue
             if off>(.065 if loose else .02) or abs(cx-l-Wc/2)>(.15 if whole else .1)*Wc: why='would not stand in the middle';LOG.append((ratio,round(f,3),why));continue
-            if head<(.012 if loose else .03): why='no air above the head';LOG.append((ratio,round(f,3),why));continue
+            if (crown-t)/Hc<(.012 if loose else .025): why='no air above the head';LOG.append((ratio,round(f,3),why));continue
             if head>.26: why='would stand too low';LOG.append((ratio,round(f,3),why));continue
             O=[q for q in F if q is not me and l<q[0][0]+q[0][2]/2<l+Wc and t<q[0][1]+q[0][3]/2<t+Hc]
             if any(q[0][3]>.62*s and clear(q) for q in O): why='another big face in the picture';LOG.append((ratio,round(f,3),why));continue
