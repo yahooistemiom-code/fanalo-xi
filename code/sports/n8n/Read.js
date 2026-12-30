@@ -28,19 +28,20 @@ if (a.kind === 'quote') {
     const names = t.split(/(?<=[.!?])\s+|\n+/).flatMap(x => x.replace(/^\d\. /, 'x ').trim().split(/\s+/).slice(1)).map(w => w.replace(/^[^A-Za-zÀ-ž]+|['’]s?$|[^A-Za-zÀ-ž]+$/g, '').replace(/['’]s$/, '')).filter(w => /^[A-ZÀ-Ž]/.test(w) && !src.includes(flat(w))); if (names.length) return 'a name is not in the story: ' + names[0];
     if (/#|https?:|@|\?/.test(t) || /\b(bet|bets|odds|parlay|wager\w*|reportedly|rumou?r\w*|could|might|likely|expected|possibl[ey])\b/i.test(t)) return 'the text breaks a word rule';
     if (/\b(I|I'm|I've|my|me|we|our|us)\b/.test(t.replace(/[“"][^”"]*[”"]/g, '').replace(/\bUS\b/g, '').replace(/’/g, "'")) || / on [^.\n]{3,80}\.?$/.test(t.split('\n')[0]) && !/\b(is|was|are|will|has|had|have|[a-z]{3,}(?:s|ed)|won|beat|met|led|ran|gave|took|made|got|set)\b/.test(t.split('\n')[0].split(' on ')[0].split(' ').slice(2).join(' '))) return 'somebody speaks without quotation marks';
+    if (/\b(?:response|reply|reaction|reacted|responded|replied|answered|(?:was|were) (?:delighted|happy|thrilled|proud|emotional))\b/i.test(t.replace(/[“"][^”"]*[”"]/g, ''))) return 'it says that somebody reacted, but not how';
     const Q = [...t.matchAll(/[“"]([^”"]+)[”"]/g)].map(m => flat(m[1]).replace(/[^a-z0-9]+/g, ' ').trim()), bare = src.replace(/[^a-z0-9]+/g, ' '); if (Q.some(q => !bare.includes(q))) return 'quoted words are not in the story';
     if (a.kind === 'ranking') { const L = [...t.matchAll(/^(\d)\. (.+)$/gm)].map(m => [+m[1], flat(m[2])]); if (L.length < 3 || L.some((x, i) => x[0] !== i + 1 || !src.includes(x[1].split(' ').pop()))) return 'the list is not sure'; }
     return '';
   };
   let why = wrong(text);
-  if (why && a.kind !== 'ranking') { const L = text.split(/\n\n/); for (let n = L.length - 1; n >= 2 && why; n--) { const t = L.slice(0, n).join('\n\n'); if (!wrong(t)) { text = t; why = ''; } } }   // a weak last line must not cost the story, but one bare line is no post
+  if (why && a.kind !== 'ranking') { const L = text.split(/\n\n/); for (let n = L.length - 1; n >= 1 && why; n--) { const t = L.slice(0, n).join('\n\n'); if (!wrong(t)) { text = t; why = ''; } } }   // a weak last line must not cost the story; one strong line alone is the best post
   if (why) return stop(why);
   if (!flat(text).includes(flat(P[0]))) return stop('the post does not name ' + P[0]);
   if (a.kind === 'cross') { const o = flat(clean(a.other)); if (o.length < 4 || !src.includes(o) || !flat(text).includes(o.split(' ').pop()) || s.who.some(p => flat(p) === o)) return stop('the famous name from the other sport is not sure: ' + clean(a.other)); }
   if (a.kind === 'record' && !/\b(first|most|youngest|oldest|record|history|longest|fastest|highest|only|never)\b|\d/.test(flat(text).replace(/\b20\d\d\b|\bf1\b|formula 1/g, ''))) return stop('a record without a number or a first');
   if (a.kind === 'result' && !/\b(wins?|won|beats?|beaten|defeat\w*|out|lost|loses|knock\w*|champion)\b/.test(flat(text.split('\n')[0]))) return stop('the first line does not tell who won');
   // labels and emojis are set here, never by Gemini
-  const one = flat(text), end = { record: '🤯', result: '🏆', moment: '❤️', cross: '🤝', look: /tennis/.test(s.src) || /^(bbct|skyt|atht|guat)$/.test(s.src) ? '🎾' : '🏎️', ranking: '👀' }[a.kind];
+  const one = flat(text), end = { record: '🤯', result: '🏆', moment: /\b(funny|jok\w*|cheeky|humou?r\w*|laugh\w*|prank)\b/i.test(a.why) ? '😂' : '❤️', cross: '🤝', look: /tennis/.test(s.src) || /^(bbct|skyt|atht|guat)$/.test(s.src) ? '🎾' : '🏎️', ranking: '👀' }[a.kind];
   if (a.kind === 'news') { const official = /\b(announced|officially|official|confirmed)\b/.test(flat(s.title + ' ' + s.about + ' ' + s.text.slice(0, 500))); text = '🚨 ' + bold(official ? 'OFFICIAL' : 'BREAKING') + ': ' + text; }
   else if (a.kind === 'record') text = '🚨 ' + bold('STAT') + ': ' + text + ' ' + end;
   else if (a.kind === 'result') text += /\b(out|lost|loses|beaten|knocked|upset|stun\w*|shock\w*|crash\w*)\b/.test(one) && !/\b(wins|won|champion)\b/.test(one.split('\n')[0]) ? ' 😳' : ' ' + end;
