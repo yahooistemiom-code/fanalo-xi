@@ -307,6 +307,15 @@ def pafta(A, yol):
         c = cv2.warpAffine(im, np.float32([[k, 0, -x0 * k], [0, k, -y0 * k]]), (384, 480), flags=cv2.INTER_AREA); cv2.rectangle(c, (0, 0), (58, 50), (0, 0, 0), -1); cv2.putText(c, str(i + 1), (12, 38), 0, 1.2, (0, 255, 255), 3); hu.append(c)
     while len(hu) % 4: hu.append(np.zeros((480, 384, 3), 'u1'))
     g = np.vstack([np.hstack(hu[i:i + 4]) for i in range(0, len(hu), 4)]); cv2.imwrite(yol, g, [1, 84]); return n
+def yakin(A, yol):
+    """the faces of the sheet once more, enlarged, same numbers: a red patch or smeared skin cannot be seen on the small sheet (Haaland, 28 Dec)"""
+    hu = []
+    for i, a in enumerate(A[:min(8, len(A))]):
+        c = np.zeros((480, 384, 3), 'u1')
+        if a['yuz']: x, y, w, h = a['yuz'][:4]; k = 480 / (1.5 * h); c = cv2.warpAffine(a['im'], np.float32([[k, 0, 192 - (x + w / 2) * k], [0, k, -(y - .3 * h) * k]]), (384, 480), flags=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC)
+        cv2.rectangle(c, (0, 0), (58, 50), (0, 0, 0), -1); cv2.putText(c, str(i + 1), (12, 38), 0, 1.2, (0, 255, 255), 3); hu.append(c)
+    while len(hu) % 4: hu.append(np.zeros((480, 384, 3), 'u1'))
+    cv2.imwrite(yol, np.vstack([np.hstack(hu[i:i + 4]) for i in range(0, len(hu), 4)]), [1, 86]); return base64.b64encode(open(yol, 'rb').read()).decode()
 def yolla(url, veri, sn=60):
     b = json.dumps(veri).encode(); q = urllib.request.Request(url, data=b, headers={'Content-Type': 'application/json', 'User-Agent': UA['User-Agent']})
     for i in range(3):
@@ -463,13 +472,20 @@ def calis(J, klasor):
         with Saat('indir'): B = hepsini_indir([p['u'] for p in L], tur > 1)
         yer = yer_sec(ilk) if not i else klasik_yer(ikili_, True) if eski else 'daire'; say(f'kisi {i}: {len(L)} adres, {sum(b is not None for b in B)} indi', json.dumps(inmeyen))
         bayt = {p['u']: b for p, b in zip(L, B) if b}; tk = next((k for k in K if k['t'] == 'temiz'), None); duz_yer = yer_sec(tk) if eski and not i and tk and ilk['t'] in ('halka', 'arma') and isinstance(yer, Yer) else None
-        iyi = ayikla(B, L, i, yer)
-        if eski and not i and isinstance(yer, Yer):            # no photo has room for the first card: measure the same photos for the next ones, down to the plain photo
+        iyi = ayikla(B, L, i, yer); cok = eski and not i and ilk['t'] == 'halka' and ilk.get('uc') is not None and isinstance(yer, Yer)   # several players of one story
+        if cok and not net_once(iyi):                          # he stands on the right of his photos: there is room for the ring on his left, and he need not be blown up (Maguire, 29 Dec)
+            sol = Yer(yer, cx=1080 - yer['cx']); iyi2 = net_once(ayikla(B, L, i, sol))
+            for a in iyi2: a['yan'] = 'sol'
+            if iyi2: iyi, yer = iyi2, sol
+            say('yuvarlak solda', len(iyi2))
+        if eski and not i and isinstance(yer, Yer) and not (cok and tur < 3):            # no photo has room for the first card: measure the same photos for the next ones, down to the plain photo
             for j, k in enumerate(K[1:], 1):
                 if iyi: break
                 y2 = yer_sec(k)
                 if y2 != yer and isinstance(y2, Yer): neden, yer = {}, y2; iyi = ayikla(B, L, i, yer); K = K[j:] if iyi else K; say('yer degisti', k['t'], len(iyi))
         if eski and isinstance(yer, Yer) or yer in ('an', None): iyi = net_once(iyi, neden, 1.3 if tur > 2 and yer in ('an', None) else NET_IYI)   # a crowd or an old cup photo may be a touch softer, but only when two wider searches found none
+        if not iyi and cok and tk and tur > 2 and yer != yer_sec(tk):   # several players of one story: two wider searches brought no photo sharp enough beside a ring. The story still goes out, with the plain photo (29 Dec)
+            neden, yer = {}, yer_sec(tk); iyi = net_once(ayikla(B, L, i, yer), neden, NET_IYI); K = [tk] if iyi else K; say('yuvarlaksiz', len(iyi))
         if isinstance(yer, Yer): iyi = taninan(iyi, neden)
         n = len(iyi); iyi = sorted(isik_sira(iyi, i > 0), key=lambda a: -a['puan']); neden['yuzu karanlik'] = neden.get('yuzu karanlik', 0) + n - len(iyi)
         iyi.sort(key=lambda a: -a['p'].get('on', 0))                # stable: the wished-for kind first, then by quality
@@ -479,7 +495,7 @@ def calis(J, klasor):
     if J.get('bakis') and J.get('donus'):                      # which photo: kit, mood, watermark, season. One picture per person
         P = [];
         for i, L in enumerate(A):
-            if L: y = f'{klasor}/pafta{i}.jpg'; n = pafta(L, y); P.append(dict(kisi=i, n=n, jpg=base64.b64encode(open(y, 'rb').read()).decode(), bilgi=[dict(no=j + 1, baslik=(a['p'].get('b') or '')[:110], kim=a['kim'], d=a['d'], net=a.get('net'), **({'gol': a['p']['gol']} if a['p'].get('gol') else {})) for j, a in enumerate(L[:n])]))
+            if L: y = f'{klasor}/pafta{i}.jpg'; n = pafta(L, y); P.append(dict(kisi=i, n=n, **({'yakin': yakin(L, f'{klasor}/yakin{i}.jpg')} if any(a['yuz'] for a in L[:n]) else {}), jpg=base64.b64encode(open(y, 'rb').read()).decode(), bilgi=[dict(no=j + 1, baslik=(a['p'].get('b') or '')[:110], kim=a['kim'], d=a['d'], net=a.get('net'), **({'gol': a['p']['gol']} if a['p'].get('gol') else {})) for j, a in enumerate(L[:n])]))
         with Saat('bakis'): c = yolla(J['donus'], dict(asama='secim', no=J.get('no'), paftalar=P), 125)   # on a busy hour the choice comes at the third try
         if not c or 'sira' not in c: return dict(ok=False, neden='secim cevabi yok', elenen=neden)
         for n in c.get('gol') or []:
@@ -499,7 +515,9 @@ def calis(J, klasor):
     for si, s in enumerate(K):                                 # best template first; every try is another photo
         if len(kart) >= J.get('adet', 1): break
         iki = s.get('two') is not None
-        if iki and (len(A) < 2 or not A[1]): dene.append((s['t'], 'ikinci kisinin fotosu yok')); continue
+        coklu = s['t'] == 'halka' and s.get('uc') is not None and len(A) > 2      # several players of one story: the ring takes the one with the better photo (Maguire, Shaw, Lisandro, 29 Dec)
+        havuz = [x for k in range(3) for L_ in (A[1], A[2]) for x in L_[k:k + 1]] if coklu else A[1][:4] if len(A) > 1 else []
+        if iki and not havuz: dene.append((s['t'], 'ikinci kisinin fotosu yok')); continue
         if s['t'] == 'uclu' and (len(A) < 3 or not A[2]): dene.append((s['t'], 'ucuncu kisinin fotosu yok')); continue
         if s['t'] == 'yaris' and any(r.get('portre') and r['portre'] not in yuzler_ for r in s['rows']): dene.append((s['t'], 'kucuk yuz gelmedi')); continue
         yb = s.get('yalnizBugun'); s0 = {k: v for k, v in s.items() if k != 'yalnizBugun'}
@@ -510,7 +528,7 @@ def calis(J, klasor):
             if len(kart) >= J.get('adet', 1) or time.time() - T0 - max(0, sure.get('bakis', 0) - 12) > J.get('sure', 150) or J.get('her') and any(k['sira'] == si for k in kart): break   # her = one card of each template (tests)
             tekan = bool(s.get('klasik') and s.get('an') and s['t'] in ('temiz', 'cift') and len(a.get('yuzler') or []) == 1 and len(a.get('hepsi') or [0]) == 1)   # a club story whose photo shows one man alone: he is framed like any single man, head and body in the middle (Maguire hung to the right, 26 Dec)
             if tekan: s, a = {k: v for k, v in s.items() if k != 'an'}, {**a, 'yuzler': None, 'hepsi': None}
-            q = {**s}; a_ = s.get('crest') or (s.get('lose') or {}).get('crest')
+            q = {**s, **({'yan': a['yan']} if a.get('yan') and iki else {})}; a_ = s.get('crest') or (s.get('lose') or {}).get('crest')
             if not s.get('klasik'): q.setdefault('tint', GRI if s.get('carpi') else renk(a_) if a_ and s['t'] != 'yer' else '#3a0a18' if s['t'] == 'kelimeArka' else None)
             tam = s['t'] in ('arma', 'duello', 'atisma') if s.get('klasik') else s['t'] in TAM; tam = tam or (s['t'] in ('soz', 'soru') and bool(s.get('crest'))); kesik = None; tepe = None
             if s['t'] == 'yer' or not a['yuz'] or a['kim'] == 'yer' and not tekan: pass
@@ -531,7 +549,7 @@ def calis(J, klasor):
             if s.get('klasik') and s.get('carpi') and os.path.exists(f'{KOK}/kart/arma/{a_}-beyaz.png') and (lambda c: c and int(c[1:3], 16) > 1.6 * max(int(c[3:5], 16), int(c[5:7], 16)))(renk(a_)): q['beyaz'] = 1   # a red X on a red crest: the white crest
             elif s.get('carpi') and not s.get('klasik') and os.path.exists(f'{KOK}/kart/arma/{a_}-beyaz.png') and (lambda c: c and int(c[1:3], 16) > 1.6 * max(int(c[3:5], 16), int(c[5:7], 16)))(renk(a_)): q['crest'] = a_ + '-beyaz'   # a red X on a red crest: the white crest
             ucuncu = None
-            for ikinci in A[1][:4] if iki else [None]:
+            for ikinci in havuz if iki else [None]:
                 if iki:
                     if s['t'] in SERIT:                          # strips: nobody is cut out, every head must be whole
                         L3 = [ikinci] + ([next((x for x in A[2][:5] if not kes.tepe(x)['kesik'] and serit_net([a, ikinci, x]) <= SERIT_NET), None)] if s['t'] == 'uclu' else []); kb = all(x is not None and not kes.tepe(x)['kesik'] for x in L3) and serit_net([a, *L3]) <= SERIT_NET; n = ['kafa ustten kesik ya da yan yana yumusak']; ucuncu = L3[1] if kb and len(L3) > 1 else None
