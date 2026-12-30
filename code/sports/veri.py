@@ -68,11 +68,12 @@ def matches(t,day):   # singles matches of the tournaments played on this day
 LEGENDS=['Roger Federer','Rafael Nadal','Serena Williams','Venus Williams','Andy Murray','Nick Kyrgios','Maria Sharapova','Stan Wawrinka','Daniel Ricciardo','Sebastian Vettel']
 KIND={'s:850':'tennis','s:2000':'rpm','s:600':'soccer','s:40~l:46':'nba','s:1100':'golf'};SPORT={'rpm':'f1','tennis':'tennis','soccer':'football','nba':'nba','golf':'golf'}
 def find(name,want=('tennis','rpm')):   # ESPN's own search -> (sport, id)
+    F=[]
     for r in g('https://site.web.api.espn.com/apis/search/v2?type=player&limit=8&query='+urllib.parse.quote(name)).get('results',[]):
         for c in r.get('contents',[]):
-            m=re.search(r'~a:(\d+)$',c.get('uid') or '')
-            k=next((v for q,v in KIND.items() if q in (c.get('uid') or '')),None)
-            if m and k in want and flat(last(c.get('displayName') or ''))==flat(last(name)): return k,m[1]
+            m=re.search(r'~a:(\d+)$',c.get('uid') or '');k=next((v for q,v in KIND.items() if q in (c.get('uid') or '')),None)
+            if m and k in want: F.append((flat(c.get('displayName') or ''),k,m[1]))
+    return next((f[1:] for f in F if f[0]==flat(name)),None) or next((f[1:] for f in F if flat(last(f[0]))==flat(last(name)) and f[0][:1]==flat(name)[:1]),None)   # the whole name first: Stephen Curry has a brother, LeBron James a son
 def roster():   # [[name, folder of the portrait, id]]: this year's drivers, the 60 best of both tours, a few legends; kept for the next run
     F=D+'/kadro.json'
     if os.path.exists(F) and time.time()-os.path.getmtime(F)<6*86400: return json.load(open(F))

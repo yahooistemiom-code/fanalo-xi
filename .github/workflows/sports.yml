@@ -29,8 +29,8 @@ jobs:
             hd/portre.npz
             hd/yuz.json
             hd/kadro.json
-          key: sports-lib2-${{ github.run_id }}
-          restore-keys: sports-lib2-
+          key: sports-lib3-${{ github.run_id }}
+          restore-keys: sports-lib3-
       - run: pip install -q onnxruntime pillow numpy "opencv-python-headless<5"
       - name: draw
         env:

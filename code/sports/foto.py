@@ -8,7 +8,7 @@ from veri import g,get,once,D,flat,last,sport,now,season,races,shirt,PATH
 from yuz import faces,who,known,learn,again,alone,SURE,GAP
 C=D+'/cache';os.makedirs(C,exist_ok=True);SEEN=D+'/yuz.json'
 BASE=r'mugshot|court(?:house|room)|arrest\w*|police|funeral|memorial|vigil|logo|graphic|illustration|podcast|statue|mural|wax|movie|premiere|gala|red carpet|draft'
-OTHER={'f1':'|soccer|football|golf|basketball','tennis':'|soccer|football|golf|basketball','golf':'|soccer|football|basketball','football':'|jersey swap|shirt number|warm-?ups?|world cup|friendly|legends?|charity|awards?','nba':r'|jersey swap|media day|all-star|olympic\w*|team usa|summer league|street clothes|bench|sidelines?|warm-?ups?|parade'}
+OTHER={'f1':'|soccer|football|golf|basketball','tennis':'|soccer|football|golf|basketball','golf':'|soccer|football|basketball','football':'|arriv\\w*|outfit|jersey swap|shirt number|warm-?ups?|world cup|friendly|legends?|charity|awards?','nba':r'|arriv\w*|outfit|tunnel|jersey swap|media day|all-star|olympic\w*|team usa|summer league|street clothes|bench|sidelines?|warm-?ups?|parade'}
 _N={}
 def NOT(name): k=sport(name) or 'f1';return _N.setdefault(k,re.compile(r'\b(%s)\b'%(BASE+OTHER[k]),re.I))
 ANY=[False]   # True: no photo in the shirt of today, a story of that very moment may show him in another one
@@ -69,7 +69,7 @@ def note(url):   # -> [day it was taken, the agency's words]; the photo itself s
     im.save(jp,quality=94);json.dump([d,w],open(t,'w'));return [d,w]
 def fits(p,name,day=None,free=False):   # '' = this photo may stand for this person now
     d,w=note(p['url'])
-    if not d and sport(name)!='f1' and flat(name) in flat(w or p.get('cap')): d=p['day']   # tennis: the day ESPN put it up is enough; a driver could wear the overall of his old team
+    if not d and sport(name)=='tennis' and flat(name) in flat(w or p.get('cap')): d=p['day']   # tennis: the day ESPN put it up is enough; a driver or a footballer could wear the shirt of his old team, a coach could be 15 years younger (Mourinho, 30 Dec 2026)
     if not d: return 'no date in the file'
     w=w or p.get('cap') or ''   # some files carry only a date: then ESPN's own caption must name the person
     if not since(name)<=d: return 'taken on '+d
