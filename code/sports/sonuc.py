@@ -21,7 +21,7 @@ def race_text(R,i):   # R: all races of the year so far, i: this one
 def race(day,used=(),near=True):   # the Grand Prix that ended on this day (UTC)
     R=races();i=next((k for k,x in enumerate(R) if x['day']==day),None)
     if i is None: raise Exception('no finished race on '+day)
-    w=R[i]['race'][0];p=kare.best(w,used,(day,day) if near else None,('win','podium','celebrat','first'),plain=True) or near and kare.best(w,used,None,('win','podium'),plain=True);return p and out('sonuc:f1-'+R[i]['id'],[w],[p],race_text(R,i))
+    w=R[i]['race'][0];p=kare.best(w,used,(day,day) if near else None,('win','podium','celebrat','first'),plain='win') or near and kare.best(w,used,None,('win','podium'),plain='win');return p and out('sonuc:f1-'+R[i]['id'],[w],[p],race_text(R,i))
 def level(m):   # how big is this match? 3 = final of a big one, 2 = shock at a Grand Slam, 0 = leave it
     import re
     W=ranks(m['tour']);a,b=W.get(m['win'],(999,))[0],W.get(m['lose'],(999,))[0];slam=m['major'] or re.search(FLAG,m['event'])
@@ -44,7 +44,7 @@ def match(t,i,day,used=(),near=True):
     if not m: raise Exception('the match is not in the table')
     if not level(m): return None
     hero=m['lose'] if level(m)==2 and not known_(m['win']) else m['win'];d=(day,str(int((datetime.datetime.strptime(day,'%Y%m%d')+datetime.timedelta(1)).strftime('%Y%m%d'))))
-    p=kare.best(hero,used,d if near else None,('win','trophy','celebrat','final','champion') if hero==m['win'] else ('loss','los','react'),plain=True if hero==m['win'] else 'calm') or near and kare.best(hero,used,None,('win',),plain=True if hero==m['win'] else 'calm');return p and out('sonuc:t-'+m['id'],[hero]+[n for n in(m['win'],m['lose']) if n!=hero],[p],match_text(m),)|dict(faces=[hero])
+    p=kare.best(hero,used,d if near else None,('win','trophy','celebrat','final','champion') if hero==m['win'] else ('loss','los','react'),plain='win' if hero==m['win'] else 'calm') or near and kare.best(hero,used,None,('win',),plain='win' if hero==m['win'] else 'calm');return p and out('sonuc:t-'+m['id'],[hero]+[n for n in(m['win'],m['lose']) if n!=hero],[p],match_text(m),)|dict(faces=[hero])
 def known_(n):
     from yuz import known
     return known(n)

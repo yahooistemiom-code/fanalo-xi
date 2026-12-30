@@ -130,10 +130,10 @@ def ahead(L,n=4):   # the next photos load while this one is looked at
             except Exception: pass   # the caller loads it again and tells why
             yield p
     finally: ex.shutdown(wait=False,cancel_futures=True)
-def best(name,used=(),day=None,words=(),ratio=.8,logo=True,look=5,good=1.45,plain=False):   # the best of the first good photos -> (picture, key); plain: no trophy of another event; 'calm': no joy either, for bad news
+def best(name,used=(),day=None,words=(),ratio=.8,logo=True,look=5,good=1.45,plain=False):   # the best of the first good photos -> (picture, key); plain: no trophy of another event; 'win': the same, a happy photo first; 'calm': no joy either, for bad news
     if day is None:   # first the photos somebody has looked at and approved
         import havuz
-        for p in havuz.chosen(name,used):
+        for p in sorted(havuz.chosen(name,used),key=lambda p:plain=='win' and not p.get('happy')):   # a winner is shown happy
             if plain and p.get('cup') or plain=='calm' and p.get('happy'): continue
             try: im=havuz.crop(p,None if logo else ratio);print('   chosen photo',p['key'],im.size);return (mark(im) if logo else im),p['key']
             except Exception as e: print('   chosen photo',p['key'],e)
