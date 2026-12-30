@@ -6,8 +6,10 @@ from sonuc import out
 # widths of the letters in X's own font (measured on 28 Dec 2026, 1000 = the letter size), so that the second column stands straight under its photo
 CW=dict(zip(' 0123456789.-ABCDEFGHIJKLMNOPQRSTUVWXYZ:\'',(226,663,448,589,594,641,601,604,524,610,604,270,458,672,655,690,724,572,531,735,738,270,397,663,534,871,733,770,618,770,646,632,599,718,644,933,643,613,575,270,223)))
 def table(a,b,rows,head):   # as the big accounts write it: two columns, the left one for the left photo
-    one=lambda v,u:'%s %s'%(v,u[:-1] if str(v)=='1' and u.endswith('S') and u!='AHEAD' else u);nm=lambda n:flat(last(n)).upper();w=lambda t:sum(CW.get(c,650) for c in t)
+    one=lambda v,u:('%s %s'%(v,u[:-1] if str(v)=='1' and u.endswith('S') else u)).strip();nm=lambda n:flat(last(n)).upper();w=lambda t:sum(CW.get(c,650) for c in t)
+    rows=[r for r in rows if w(one(r[0],r[2]))+1500+w(one(r[1],r[2]))<=19300]   # a phone shows about 20,000 of these in one line: a longer row would break the columns
     L,R=[[nm(n)+':']+[one(r[i],r[2]) for r in rows] for i,n in enumerate((a,b))];c=max(max(map(w,L))+1500,9500)
+    while c+max(map(w,R))>20000 and c>max(map(w,L))+700: c-=100
     return head+' 🔥\n\n'+'\n'.join(l+' '*round((c-w(l))/CW[' '])+r for l,r in zip(L,R))
 def drivers(a,b):   # two drivers over the whole season: only races both of them started
     R=[r for r in races() if a in r['race'] and b in r['race']];Q=[r for r in R if a in r['qual'] and b in r['qual']]
@@ -19,7 +21,7 @@ def drivers(a,b):   # two drivers over the whole season: only races both of them
     return rows,'%d F1 SEASON'%season()
 def players(a,b):
     A,B=career(a),career(b);W=ranks(tour(a))
-    return [('NO. %d'%W[a][0],'NO. %d'%W[b][0],'IN THE WORLD'),(A['titles'],B['titles'],'TITLES'),(A['won'],B['won'],'WINS'),(A['lost'],B['lost'],'LOSSES')],'CAREER SO FAR'
+    return [('WORLD NO. %d'%W[a][0],'WORLD NO. %d'%W[b][0],''),(A['titles'],B['titles'],'TITLES'),(A['won'],B['won'],'WINS'),(A['lost'],B['lost'],'LOSSES')],'CAREER SO FAR'
 F1=[('Lewis Hamilton','Charles Leclerc'),('Kimi Antonelli','George Russell'),('Lando Norris','Oscar Piastri'),('Kimi Antonelli','Max Verstappen'),('Max Verstappen','Lewis Hamilton'),('Max Verstappen','Lando Norris'),('Kimi Antonelli','Lewis Hamilton'),('Lando Norris','Charles Leclerc')]
 TENNIS=[('Jannik Sinner','Carlos Alcaraz'),('Aryna Sabalenka','Iga Swiatek'),('Coco Gauff','Iga Swiatek'),('Alexander Zverev','Jannik Sinner'),('Novak Djokovic','Carlos Alcaraz'),('Elena Rybakina','Aryna Sabalenka'),('Naomi Osaka','Coco Gauff'),('Taylor Fritz','Ben Shelton'),('Alexander Zverev','Daniil Medvedev'),('Novak Djokovic','Jannik Sinner')]
 def pairs(avoid=(),rest=()):   # what may be shown today, the closest and biggest first; the sport that was not shown last comes first

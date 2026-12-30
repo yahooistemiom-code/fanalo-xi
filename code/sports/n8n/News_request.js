@@ -18,7 +18,8 @@ for (let i = 1; i + 1 < B.length; i += 2) {
   mine = by.test(after) || (pre.test(before) && new RegExp('\\b' + me + '\\b').test(before.slice(-160))) || (mine && before.length < 60 && !/\b(said|says|added|told)\b/.test(before));
   if (!mine) continue;
   const S = B[i].trim().replace(/,$/, '.').split(/(?<=[.!?])\s+/).map(x => x.trim()), good = x => /^[A-Z]/.test(x) && /[.!]$/.test(x) && !/[?#@()\[\]…*]|\.\.\.|https?:/.test(x);
-  S.forEach((x, k) => { if (!good(x)) return; if (x.length >= 25 && x.length <= 190) lines.push(x); const y = S[k + 1], z = S[k + 2]; if (y && good(y) && x.length + y.length <= 200) lines.push(x + ' ' + y); if (y && z && good(y) && good(z) && x.length + y.length + z.length <= 200) lines.push(x + ' ' + y + ' ' + z); });
+  S.forEach((x, k) => { if (!good(x) || /^(?:Then|And|But|So|Or|Because|Also|Which|That's why|Otherwise)\b/.test(x)) return;   // a line that hangs on the one before says nothing alone
+    if (x.length >= 25 && x.length <= 190) lines.push(x); const y = S[k + 1], z = S[k + 2]; if (y && good(y) && x.length + y.length <= 200) lines.push(x + ' ' + y); if (y && z && good(y) && good(z) && x.length + y.length + z.length <= 200) lines.push(x + ' ' + y + ' ' + z); });
 }
 const T = a.title.replace(/[“”]/g, '"').match(/^"([A-Z][^"?…]{22,150})[,.!]?" ?[-–—:]* ?(.*)$/);   // a headline that is his own words
 if (T && new RegExp('^(?:[a-z]+ )?' + me + ' (?:says|jokes|admits|insists|explains|on|reveals|warns)\\b').test(flat(T[2]))) lines.unshift(T[1].trim() + '.');
