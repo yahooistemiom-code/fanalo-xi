@@ -56,11 +56,12 @@ def frame(url,name,ratio=.8,want=(.17,.18,.19,.2,.155,.21,.14,.222,.235,.125,.24
     if M is None: return None,'does not come off the ground'
     clear=lambda q:sharp(A,*q[0])>max(60,.3*k)   # a blurred face in the crowd or on a big screen disturbs nobody
     crown=np.where(M[:int((y+.3*s)*k_)+1,max(0,int((cx-.45*fw)*k_)):int((cx+.45*fw)*k_)+1].any(1))[0];crown=crown[0]/k_ if len(crown) else 0   # the real top of the hair or cap, from the cut-out
+    if tall and crown<y-.6*s: crown=y-.35*s   # arms up for a shot: that is no hair
     R=[];why='does not fit the frame';LOG.clear()
     for ratio in (ratio,):   # always upright 4:5, never square or wide (the owner, 27 Dec 2026)
         if R: break
         wide=s/min(h,w/ratio)*1.0005
-        for f in want+((wide,) if (.08 if tall else .105)<=wide<=.37 else ()):
+        for f in want+((wide,) if (.065 if tall else .105)<=wide<=.37 else ()):
             Hc=s/f;Wc=Hc*ratio;top=y-.17*Hc
             if Hc>h or Wc>w or Hc<need: continue
             t=min(max(0,top),h-Hc);head=(y-.42*s-t)/Hc;x0,x1,g0=sides(M,k_,t,Hc);mid=(x0+x1)/2;whole=x1-x0<=.955*Wc
