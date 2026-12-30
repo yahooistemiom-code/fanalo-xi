@@ -40,7 +40,7 @@ def small(kv):   # the small web version of one photo
     return kv[0],None
 def meet(name,S):   # somebody ESPN has no portrait of (Ben Shelton): learn the face once from captioned photos
     if again(name): return print('portrait of',name,'loaded late')
-    I=sorted([(k,v) for k,v in S.items() if v['day']>=since(name) and flat(name) in flat(v['cap']) and alone(v['cap'],name)],key=lambda x:x[1]['day'])[-30:];V=[]
+    I=sorted([(k,v) for k,v in S.items() if v['day']>=('%d0101'%(now().year-4) if sport(name) in PATH else since(name)) and flat(name) in flat(v['cap']) and alone(v['cap'],name)],key=lambda x:x[1]['day'])[-30:];V=[]
     with T(6) as p: B=list(p.map(small,I))
     for (k,v),(_,b) in zip(I,B):
         im=cv2.imdecode(np.frombuffer(b,'u1'),1) if b else None;F=faces(im,1300) if im is not None else []
