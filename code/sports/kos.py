@@ -18,7 +18,7 @@ def look(im,name,note=''):   # the finished photo with fresh eyes: this person i
     a=np.asarray(im)[...,::-1].copy();h,w=a.shape[:2];F=faces(a,1620);me=[f for f in F if who(f[2],2)[0][0]==name and who(f[2],2)[0][1]>=.34];bad=[]
     if len(me)!=1: return ['no clear face of '+name]
     x,y,q,s=me[0][0]
-    if not .1*h<s<.38*h: bad.append('face size %.2f'%(s/h))
+    if not (.075 if veri.sport(name)=='nba' else .1)*h<s<.38*h: bad.append('face size %.2f'%(s/h))
     if abs(x+q/2-w/2)>.17*w or y<.03*h: bad.append('stands at the edge')
     from kare import sharp
     A=np.asarray(im);mine=sharp(A,x,y,q,s)

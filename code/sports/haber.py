@@ -12,10 +12,10 @@ def news(n,used=()):
     if kind=='cross' and n.get('person',True):   # both of them in one picture of these days; one of them alone would not tell the story
         G=[P[0],n['other']];p=kare.moment(G,used,(day(-3),day(0)),[flat(last(n['other']))],free=True);return p and dict(out(key,P,[p],n['caption']),faces=[],group=G)
     near=(day(-2),day(0));p=None
+    import foto;foto.WEB[0]=kind=='news' and sport(P[0])=='nba'
     if kind in('moment','look','result','record'): p=kare.best(P[0],used,near,words,look=2,good=1.2)   # these live from the picture of that very day
     if not p and kind!='look': p=kare.best(P[0],used,None,words,look=2,good=1.2,plain='calm' if kind=='news' or kind=='result' and re.search(r'\b(out|lost|loses|beaten|knocked)\b',n['caption'].split('\n')[0]) else 'win' if kind in('result','record','moment') else False)   # otherwise a chosen photo, without the trophy of another event
     if not p and sport(P[0]) in PATH and kind!='look':   # first a photo of last season in the shirt of the same team, then his country's shirt or a suit
-        import foto
         for flag in(foto.WIDE,foto.ANY):
             flag[0]=True
             try: p=kare.best(P[0],used,None,words,look=2,good=1.2,plain='calm' if kind=='news' else True)

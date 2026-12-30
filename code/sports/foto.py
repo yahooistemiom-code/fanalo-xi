@@ -11,6 +11,7 @@ BASE=r'mugshot|court(?:house|room)|arrest\w*|police|funeral|memorial|vigil|logo|
 OTHER={'f1':'|soccer|football|golf|basketball','tennis':'|soccer|football|golf|basketball','golf':'|soccer|football|basketball','football':'|arriv\\w*|outfit|jersey swap|shirt number|warm-?ups?|world cup|friendly|legends?|charity|awards?','nba':r'|arriv\w*|outfit|tunnel|jersey swap|media day|all-star|olympic\w*|team usa|summer league|street clothes|bench|sidelines?|warm-?ups?|parade'}
 _N={}
 def NOT(name): k=sport(name) or 'f1';return _N.setdefault(k,re.compile(r'\b(%s)\b'%(BASE+OTHER[k]),re.I))
+WEB=[False]   # True: a trade or a move of these days may use ESPN's own picture of the story when the agency's file is not out yet (then it has no note)
 WIDE=[False]  # True: nothing good from this season, then up to a year older, still in the shirt of the same team
 ANY=[False]   # True: no photo in the shirt of today, a story of that very moment may show him in another one
 def search(name,more=()):   # press photos from every ESPN story about this person -> {key: {url, day, cap}}
@@ -62,14 +63,21 @@ def look(items):   # {key: {name: [share of the height his face takes, other big
 def note(url):   # -> [day it was taken, the agency's words]; the photo itself stays in the cache
     k=url.split('/')[-1][:-4];jp=C+'/'+k+'.jpg';t=C+'/'+k+'.note.json'
     if os.path.exists(t) and os.path.exists(jp): return json.load(open(t))
-    raw=open(jp+'.raw','rb').read() if os.path.exists(jp+'.raw') else get(url,60);im=Image.open(io.BytesIO(raw));e=im.getexif();w=re.sub(r'\s+',' ',str(e.get(270) or '')).strip();d=str(e.get_ifd(0x8769).get(36867) or '')[:10].replace(':','')
+    web=False
+    try: raw=open(jp+'.raw','rb').read() if os.path.exists(jp+'.raw') else get(url,60)
+    except Exception as x:
+        if not WEB[0] or '404' not in str(x): raise
+        raw=get(url.replace('.jpg','_1296x1296_1-1.jpg'),60);web=True
+    im=Image.open(io.BytesIO(raw));e=im.getexif();w=re.sub(r'\s+',' ',str(e.get(270) or '')).strip();d=str(e.get_ifd(0x8769).get(36867) or '')[:10].replace(':','')
     if not re.fullmatch(r'20\d{6}',d):
         m=re.search(r'\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? (\d{1,2}),? (20\d\d)',w);d='%s%02d%02d'%(m[3],'JanFebMarAprMayJunJulAugSepOctNovDec'.index(m[1])//3+1,int(m[2])) if m else ''
+    if web: d,w='','WEB'
     im=im.convert('RGB')
     if min(im.size)>=1000: im.thumbnail((5400,5400),Image.LANCZOS)   # the agency's files are about 6000 px wide: a small person in a big photo stays sharp
     im.save(jp,quality=94);json.dump([d,w],open(t,'w'));return [d,w]
 def fits(p,name,day=None,free=False):   # '' = this photo may stand for this person now
     d,w=note(p['url'])
+    if w=='WEB': return '' if WEB[0] and p['day']>=(now()-datetime.timedelta(4)).strftime('%Y%m%d') and flat(last(name)) in flat(p.get('cap')) and not NOT(name).search(p.get('cap') or '') else 'no note in the file'
     if not d and sport(name)=='tennis' and flat(name) in flat(w or p.get('cap')): d=p['day']   # tennis: the day ESPN put it up is enough; a driver or a footballer could wear the shirt of his old team, a coach could be 15 years younger (Mourinho, 30 Dec 2026)
     if not d: return 'no date in the file'
     w=w or p.get('cap') or ''   # some files carry only a date: then ESPN's own caption must name the person

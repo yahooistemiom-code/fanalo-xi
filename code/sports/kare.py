@@ -1,7 +1,7 @@
 # The photo stays a photo: one person whole and in the middle, our flat emblem top left. The rules are the owner's (27 and 29 Dec 2026).
 import re,os,time,numpy as np,cv2
 from PIL import Image
-from veri import D
+from veri import D,sport
 from foto import photos,fits,note,C
 from yuz import faces,is_him,maybe,who
 H=os.path.dirname(os.path.abspath(__file__));END=[time.time()+480];_S={};LOG=[]
@@ -42,11 +42,12 @@ def sides(M,k,t,Hc):   # inside these rows: left end, right end, middle of the w
 def picture(url): note(url);return np.asarray(Image.open(C+'/'+url.split('/')[-1][:-4]+'.jpg').convert('RGB'))
 def find(F,name,words):   # the one face of this person: sure by likeness, or a little less sure and named alone by the agency
     me=[f for f in F if is_him(f[2],name)] or [f for f in F if maybe(f[2],name,words)];return me[0] if len(me)==1 else None
-def frame(url,name,ratio=.8,want=(.17,.18,.19,.2,.155,.21,.14,.222,.235,.125,.247,.26,.29),need=1080,emblem=True,loose=False):   # -> (score, picture) or (None, why); loose: a little less air above the head or on one side, only when a star has no better photo
+def frame(url,name,ratio=.8,want=(.17,.18,.19,.2,.155,.21,.14,.222,.235,.125,.247,.26,.29),tall=False,need=1080,emblem=True,loose=False):   # -> (score, picture) or (None, why); loose: a little less air above the head or on one side, only when a star has no better photo
     w_=note(url)[1];A=picture(url);h,w=A.shape[:2];F=faces(A[...,::-1].copy());me=find(F,name,w_)
     if not me: return None,'face check: not surely this person'
     x,y,fw,s=me[0];cx=x+fw/2;k=sharp(A,x,y,fw,s)
-    if s<110 or k<80: return None,'face small or soft (%d, %d)'%(s,k)
+    if tall: want=want+(.115,.105,.095,.085)   # basketball: the whole player in the middle is the look the owner approved for Hoops
+    if s<(80 if tall else 110) or k<80: return None,'face small or soft (%d, %d)'%(s,k)
     hide,hand=mood(A,x,y,fw,s)
     if hide>.14: return None,'the mouth is covered (%.2f)'%hide
     ALL=people(A[...,::-1]);P=[b for b in ALL if b[0]<cx<b[2] and b[1]-.3*s<y+s/2<b[3]]
@@ -59,7 +60,7 @@ def frame(url,name,ratio=.8,want=(.17,.18,.19,.2,.155,.21,.14,.222,.235,.125,.24
     for ratio in (ratio,):   # always upright 4:5, never square or wide (the owner, 27 Dec 2026)
         if R: break
         wide=s/min(h,w/ratio)*1.0005
-        for f in want+((wide,) if .105<=wide<=.37 else ()):
+        for f in want+((wide,) if (.08 if tall else .105)<=wide<=.37 else ()):
             Hc=s/f;Wc=Hc*ratio;top=y-.17*Hc
             if Hc>h or Wc>w or Hc<need: continue
             t=min(max(0,top),h-Hc);head=(y-.42*s-t)/Hc;x0,x1,g0=sides(M,k_,t,Hc);mid=(x0+x1)/2;whole=x1-x0<=.955*Wc
@@ -144,7 +145,7 @@ def best(name,used=(),day=None,words=(),ratio=.8,logo=True,look=5,good=1.45,plai
             if time.time()>END[0]: print('out of time');break
             try:
                 no='' if loose else fits(p,name,day);r=None
-                if not no: r,no=frame(p['url'],name,ratio,emblem=logo,loose=loose)
+                if not no: r,no=frame(p['url'],name,ratio,emblem=logo,loose=loose,tall=sport(name)=='nba')
             except Exception as e: r,no=None,'%s %s'%(type(e).__name__,str(e)[:80])
             print('  ',p['key'],('ok %.2f %s%s'%(r[0],r[1].size,' (milder)' if loose else '')) if r else no)
             if r: R.append((r[0],p['key'],r[1]))
