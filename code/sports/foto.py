@@ -58,10 +58,11 @@ def note(url):   # -> [day it was taken, the agency's words]; the photo itself s
     if not re.fullmatch(r'20\d{6}',d):
         m=re.search(r'\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? (\d{1,2}),? (20\d\d)',w);d='%s%02d%02d'%(m[3],'JanFebMarAprMayJunJulAugSepOctNovDec'.index(m[1])//3+1,int(m[2])) if m else ''
     im=im.convert('RGB')
-    if min(im.size)>=1000: im.thumbnail((2600,2600),Image.LANCZOS)
+    if min(im.size)>=1000: im.thumbnail((5400,5400),Image.LANCZOS)   # the agency's files are about 6000 px wide: a small person in a big photo stays sharp
     im.save(jp,quality=94);json.dump([d,w],open(t,'w'));return [d,w]
 def fits(p,name,day=None,free=False):   # '' = this photo may stand for this person now
     d,w=note(p['url'])
+    if not d and not day and sport(name)!='f1' and flat(name) in flat(w or p.get('cap')): d=p['day']   # tennis: the day ESPN put it up is enough; a driver could wear the overall of his old team
     if not d: return 'no date in the file'
     w=w or p.get('cap') or ''   # some files carry only a date: then ESPN's own caption must name the person
     if not since(name)<=d: return 'taken on '+d

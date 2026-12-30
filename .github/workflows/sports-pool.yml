@@ -1,0 +1,87 @@
+name: sports-pool
+on:
+  workflow_dispatch:
+    inputs:
+      job: { description: 'resume address as JSON', required: true }
+permissions:
+  contents: read
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    timeout-minutes: 28
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { i: 0, names: '["Max Verstappen", "Isack Hadjar", "Iga Swiatek"]' }
+          - { i: 1, names: '["Lewis Hamilton", "Oliver Bearman", "Coco Gauff"]' }
+          - { i: 2, names: '["Charles Leclerc", "Jannik Sinner", "Elena Rybakina"]' }
+          - { i: 3, names: '["Lando Norris", "Carlos Alcaraz", "Naomi Osaka"]' }
+          - { i: 4, names: '["Oscar Piastri", "Novak Djokovic", "Madison Keys"]' }
+          - { i: 5, names: '["George Russell", "Alexander Zverev", "Jessica Pegula"]' }
+          - { i: 6, names: '["Kimi Antonelli", "Daniil Medvedev", "Mirra Andreeva"]' }
+          - { i: 7, names: '["Fernando Alonso", "Taylor Fritz", "Emma Navarro"]' }
+          - { i: 8, names: '["Carlos Sainz", "Ben Shelton", "Joao Fonseca"]' }
+          - { i: 9, names: '["Franco Colapinto", "Aryna Sabalenka", "Frances Tiafoe"]' }
+    env:
+      SPORTS_DATA: ${{ github.workspace }}/hd
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: code }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.u2net
+          key: sports-tools-v1
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            hd/yuz-model
+            hd/portre.npz
+            hd/yuz.json
+            hd/kadro.json
+          key: sports-lib1-none
+          restore-keys: sports-lib1-
+      - run: pip install -q onnxruntime pillow numpy "opencv-python-headless<5"
+      - name: find
+        env:
+          NAMES: ${{ matrix.names }}
+        run: python code/sports/havuz.py find "$NAMES" pool/${{ matrix.i }}
+      - uses: actions/cache/save@v4
+        if: always()
+        with: { path: 'pool/${{ matrix.i }}', key: 'sports-pool-${{ github.run_id }}-${{ matrix.i }}' }
+  send:
+    needs: find
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: code }
+      - uses: actions/cache/restore@v4
+        with: { path: pool/0, key: 'sports-pool-${{ github.run_id }}-0' }
+      - uses: actions/cache/restore@v4
+        with: { path: pool/1, key: 'sports-pool-${{ github.run_id }}-1' }
+      - uses: actions/cache/restore@v4
+        with: { path: pool/2, key: 'sports-pool-${{ github.run_id }}-2' }
+      - uses: actions/cache/restore@v4
+        with: { path: pool/3, key: 'sports-pool-${{ github.run_id }}-3' }
+      - uses: actions/cache/restore@v4
+        with: { path: pool/4, key: 'sports-pool-${{ github.run_id }}-4' }
+      - uses: actions/cache/restore@v4
+        with: { path: pool/5, key: 'sports-pool-${{ github.run_id }}-5' }
+      - uses: actions/cache/restore@v4
+        with: { path: pool/6, key: 'sports-pool-${{ github.run_id }}-6' }
+      - uses: actions/cache/restore@v4
+        with: { path: pool/7, key: 'sports-pool-${{ github.run_id }}-7' }
+      - uses: actions/cache/restore@v4
+        with: { path: pool/8, key: 'sports-pool-${{ github.run_id }}-8' }
+      - uses: actions/cache/restore@v4
+        with: { path: pool/9, key: 'sports-pool-${{ github.run_id }}-9' }
+      - name: send
+        env:
+          JOB: ${{ inputs.job }}
+        run: python3 code/sports/havuz.py send pool "$(python3 -c 'import os,json;print(json.loads(os.environ["JOB"])["resume"])')"

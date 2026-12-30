@@ -42,7 +42,7 @@ def sides(M,k,t,Hc):   # inside these rows: left end, right end, middle of the w
 def picture(url): note(url);return np.asarray(Image.open(C+'/'+url.split('/')[-1][:-4]+'.jpg').convert('RGB'))
 def find(F,name,words):   # the one face of this person: sure by likeness, or a little less sure and named alone by the agency
     me=[f for f in F if is_him(f[2],name)] or [f for f in F if maybe(f[2],name,words)];return me[0] if len(me)==1 else None
-def frame(url,name,ratio=.8,want=(.17,.18,.19,.2,.155,.21,.14,.222,.235,.125,.247,.26,.29),need=900,emblem=True,loose=False):   # -> (score, picture) or (None, why); loose: a little less air above the head or on one side, only when a star has no better photo
+def frame(url,name,ratio=.8,want=(.17,.18,.19,.2,.155,.21,.14,.222,.235,.125,.247,.26,.29),need=1080,emblem=True,loose=False):   # -> (score, picture) or (None, why); loose: a little less air above the head or on one side, only when a star has no better photo
     w_=note(url)[1];A=picture(url);h,w=A.shape[:2];F=faces(A[...,::-1].copy());me=find(F,name,w_)
     if not me: return None,'face check: not surely this person'
     x,y,fw,s=me[0];cx=x+fw/2;k=sharp(A,x,y,fw,s)
@@ -84,7 +84,7 @@ def frame(url,name,ratio=.8,want=(.17,.18,.19,.2,.155,.21,.14,.222,.235,.125,.24
             if not spot: why='no calm corner for the emblem';LOG.append((ratio,round(f,3),why));continue
             im=Image.fromarray(A[int(t):int(t+Hc),int(l):int(l+Wc)]);g=(1440,int(1440/ratio))
             if im.height>g[1]: im=im.resize(g,Image.LANCZOS)
-            im.info['spot']=spot;q=min(k,900)/900+.5*(1-abs(f-.18)/.1)-.12*sum(clear(q) for q in O)-2*off+.35*whole-1.5*abs(cx-l-Wc/2)/Wc-3*near-.25*(hand>.16)-.45*bool(high)-{.8:0,1:.1,1.25:.2}.get(ratio,0)   # a fist or a trophy beside the head is fine in sport, a free head is nicer
+            im.info['spot']=spot;im.info['box']=(int(l),int(t),int(l+Wc),int(t+Hc));q=min(k,900)/900+.5*(1-abs(f-.18)/.1)-.12*sum(clear(q) for q in O)-2*off+.35*whole-1.5*abs(cx-l-Wc/2)/Wc-3*near-.25*(hand>.16)-.45*bool(high)-{.8:0,1:.1,1.25:.2}.get(ratio,0)   # a fist or a trophy beside the head is fine in sport, a free head is nicer
             if q<.55: why='not good enough (%.2f)'%q;LOG.append((ratio,round(f,3),why));continue
             R.append((q,im))
     return (max(R,key=lambda v:v[0]),'') if R else (None,why)
