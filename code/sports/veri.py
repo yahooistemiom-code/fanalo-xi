@@ -83,7 +83,7 @@ def roster():   # [[name, folder of the portrait, id]]: this year's drivers, the
             f=find(n)
             if f and f[0]: R.append([n,f[0],f[1]])
         except Exception as e: print('legend',n,e)
-    for sp,k in(('football','soccer'),('nba','nba'),('golf','golf')):   # a coach has no player page: his face is learned from captioned photos
+    for sp,k in(('football','soccer'),('nba','nba'),('golf','golf'),('f1','rpm')):   # a coach has no player page: his face is learned from captioned photos
         for n in NAMES[sp]:
             try: f=find(n,(k,))
             except Exception as e: print('star',n,e);f=None
