@@ -60,19 +60,20 @@ def note(url):   # -> [day it was taken, the agency's words]; the photo itself s
     im=im.convert('RGB')
     if min(im.size)>=1000: im.thumbnail((2600,2600),Image.LANCZOS)
     im.save(jp,quality=94);json.dump([d,w],open(t,'w'));return [d,w]
-def fits(p,name,day=None):   # '' = this photo may stand for this person now
+def fits(p,name,day=None,free=False):   # '' = this photo may stand for this person now
     d,w=note(p['url'])
     if not d: return 'no date in the file'
     w=w or p.get('cap') or ''   # some files carry only a date: then ESPN's own caption must name the person
     if not since(name)<=d: return 'taken on '+d
     if day and not day[0]<=d<=day[1]: return 'not from that day: '+d
     if flat(last(name)) not in flat(w): return 'the note does not name this person'
+    if free: return ''   # a meeting with another sport: football or basketball in the note is right
     m=NOT.search(re.split(r'NOTE TO USER|Mandatory',w)[0]);return 'not from the sport: '+m[0] if m else ''
-def photos(name,used=(),day=None,words=(),enough=40):   # best first; day: (first, last) for a photo of the event itself; words: of the story, a caption that shares them comes first
+def photos(name,used=(),day=None,words=(),enough=40,free=False):   # best first; day: (first, last) for a photo of the event itself; words: of the story, a caption that shares them comes first
     S=once('search'+name,lambda:search(name));a=since(name)
     if not known(name): once('meet'+name,lambda:meet(name,S))
     near=lambda v:day is None or day[0]<=v['day']<=str(int(day[1])+1)   # ESPN's folder day can be one day later
-    I=sorted([(k,v) for k,v in S.items() if v['day']>=a and near(v) and k not in used and not NOT.search(v['cap'])],key=lambda x:(flat(last(name)) not in flat(x[1]['cap']),-int(x[1]['day'])))[:110];J=look(I);o=[]   # captions that name him first: the newest F1 photos are mostly cars and helmets
+    I=sorted([(k,v) for k,v in S.items() if v['day']>=a and near(v) and k not in used and (free or not NOT.search(v['cap']))],key=lambda x:(flat(last(name)) not in flat(x[1]['cap']),-int(x[1]['day'])))[:110];J=look(I);o=[]   # captions that name him first: the newest F1 photos are mostly cars and helmets
     for k,v in I:
         r=J.get(k,{}).get(name)
         if not r or r[0]<.06: continue

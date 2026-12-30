@@ -136,11 +136,11 @@ def best(name,used=(),day=None,words=(),ratio=.8,logo=True,look=5,good=1.45):   
             if len(R)==look or r and r[0]>=good: break
     if not R: print('no clean photo of',name);return None
     _,k,im=max(R,key=lambda x:x[0]);return (mark(im) if logo else im),k
-def moment(names,used=(),day=None,words=()):   # one photo with all of them, from the day of the story
-    for p in photos(names[0],used,day,words):
+def moment(names,used=(),day=None,words=(),free=False):   # one photo with all of them, from the day of the story
+    for p in photos(names[0],used,day,words,free=free):
         if time.time()>END[0]: break
         try:
-            no=fits(p,names[0],day) or ('' if any(v in flat_(p) for v in words) else 'the note does not show this moment')
+            no=fits(p,names[0],day,free) or ('' if any(v in flat_(p) for v in words) else 'the note does not show this moment')
             r=None
             if not no: r,no=group(p['url'],names)
         except Exception as e: r,no=None,'%s %s'%(type(e).__name__,str(e)[:80])

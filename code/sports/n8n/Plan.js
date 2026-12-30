@@ -7,10 +7,12 @@ const parse = r => { try { return JSON.parse(r.players || '[]'); } catch (e) { r
 const mine = list(20 / 24).filter(r => !/^repost:/.test(r.k)), night = ny.hour < 9 || ny.hour >= 23;
 const base = { avoid: list(60).map(r => r.k), used: [...new Set(list(30).flatMap(parse).filter(photo))], rest: [...new Set(list(3).flatMap(parse).filter(p => !photo(p)))] };
 // At most four posts a day; one place is kept for the winner of a race or a big final. 9:00-23:00 in Toronto, at night only such a result.
-if (mine.length >= (job.slot === 'result' && job.big ? 5 : 4)) return [];
+if (job.slot !== 'repost' && mine.length >= (job.slot === 'result' && job.big ? 5 : 4)) return [];
 if (night && !(job.slot === 'result' && job.big)) return [];
 if (job.slot === 'result') return [{ json: { slot: 'result', dry: !!job.dry, job: { ...base, ...job.job, resume: $execution.resumeUrl } } }];
+if (job.slot === 'repost' && (list(20 / 24).some(r => /^repost:/.test(r.k)) || rows.some(r => String(r.story) === String(job.k)))) return [];
 if (list(40 / 1440).length) return [];   // 40 minutes between two posts
+if (job.slot === 'repost') return [{ json: { ...job, dry: !!job.dry } }];
 if (job.slot === 'plan') return [{ json: { slot: 'plan', dry: !!job.dry, job: { ...base, ...job.job, resume: $execution.resumeUrl } } }];
 // the same person once in 12 hours, the same story never again
 if (rows.some(r => String(r.story) === String(job.article.id)) || list(.5).some(r => flat(parse(r)[0]) === flat(job.article.who[0]))) return [];

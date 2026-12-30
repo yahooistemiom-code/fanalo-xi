@@ -9,5 +9,7 @@ def news(n,used=()):
     kind=n['kind'];t=datetime.datetime.fromtimestamp(n['first']/1000,datetime.timezone.utc);day=lambda k:(t+datetime.timedelta(k)).strftime('%Y%m%d');words=[flat(w) for w in n.get('words') or []];key='haber:%s:%s'%(kind,n['id'])
     if kind=='moment' and len(P)>=2:   # everybody in one picture, taken at that moment
         p=kare.moment(P,used,(day(-2),day(0)),words);return p and dict(out(key,P,[p],n['caption']),faces=[],group=P)
+    if kind=='cross' and n.get('person',True):   # both of them in one picture of these days; one of them alone would not tell the story
+        G=[P[0],n['other']];p=kare.moment(G,used,(day(-3),day(0)),[flat(last(n['other']))],free=True);return p and dict(out(key,P,[p],n['caption']),faces=[],group=G)
     near=(day(-2),day(0)) if kind in('moment','look','result') else None   # these three live from the picture of that very day
     p=kare.best(P[0],used,near,words,look=2,good=1.2);return p and dict(out(key,P,[p],n['caption']),faces=P[:1])
