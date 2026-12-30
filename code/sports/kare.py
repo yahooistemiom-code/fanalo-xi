@@ -67,7 +67,7 @@ def frame(url,name,ratio=.8,want=(.17,.18,.19,.2,.155,.21,.14,.222,.235,.125,.24
             l=min(max(0,mid-Wc/2),w-Wc);off=abs(l+Wc/2-mid)/Wc;a,z=(x0-l)/Wc,(l+Wc-x1)/Wc
             if whole and (min(a,z)<.012 or abs(a-z)>(.12 if loose else .05)): why='not the same air on both sides (%.2f, %.2f)'%(a,z);LOG.append((ratio,round(f,3),why));continue
             if whole and abs(g0-l-Wc/2)>.09*Wc: why='one arm reaches far out (%.2f)'%((g0-l)/Wc);LOG.append((ratio,round(f,3),why));continue
-            if not whole and ((max(a,z)>.08 or min(a,z)<-.14) if loose else (max(a,z)>-.01 or abs(a-z)>.2)): why='one arm in, the other one out (%.2f, %.2f)'%(a,z);LOG.append((ratio,round(f,3),why));continue
+            if not whole and ((max(a,z)>.08 or min(a,z)<-.14) if loose else (max(a,z)>-.01 or abs(a-z)>(.2 if max(a,z)>-.06 else .45))): why='one arm in, the other one out (%.2f, %.2f)'%(a,z);LOG.append((ratio,round(f,3),why));continue
             if whole and (x0<=2/k_ and l<=2 or x1>=w-2/k_ and l+Wc>=w-2): why='the photo itself cuts an arm';LOG.append((ratio,round(f,3),why));continue
             if off>(.065 if loose else .02) or abs(cx-l-Wc/2)>(.08 if whole else .07)*Wc: why='would not stand in the middle';LOG.append((ratio,round(f,3),why));continue
             if (crown-t)/Hc<(.012 if loose else .025): why='no air above the head';LOG.append((ratio,round(f,3),why));continue
