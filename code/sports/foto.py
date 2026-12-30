@@ -30,7 +30,7 @@ def search(name,more=()):   # press photos from every ESPN story about this pers
 def since(name):   # first day of photos that still look like today: a driver in the overall of this season's team, a tennis player of the last 12 months
     y=season();k=sport(name)
     if k in PATH:
-        s=shirt(name);y1=(now()-datetime.timedelta(365)).strftime('%Y%m%d');return (min(s[1],y1) if WIDE[0] else s[1]) if s else (now()-datetime.timedelta(200)).strftime('%Y%m%d')
+        s=shirt(name);y1=(now()-datetime.timedelta(365)).strftime('%Y%m%d');return (min(s[1],y1) if WIDE[0] else s[1]) if s else (now()-datetime.timedelta(365 if WIDE[0] else 200)).strftime('%Y%m%d')
     if k!='f1': return '%d%s'%(now().year-1,now().strftime('%m%d'))
     return '%d0125'%y if races(y) else '%d0125'%(y-1)
 SAD=re.compile(r'\b(?:loses?|lost|loss|losing|defeat(?:ed)? (?:by|to|against)|dejected|frustrat\w*|sad|injur\w*|retires|medical|smash\w*|argu\w*)\b',re.I)
