@@ -40,6 +40,6 @@ def pair(avoid=(),rest=(),used=(),only=None):
         except Exception as e: print(k,'numbers:',e);continue
         if not d: continue
         rows,head=d
-        p=kare.best(a,used,None,HAPPY,ratio=.875,logo=False,look=3);q=p and kare.best(b,list(used)+[p[1]],None,HAPPY,ratio=.875,logo=False,look=3)
+        p=kare.best(a,used,None,HAPPY,ratio=.8,logo=False,look=3);q=p and kare.best(b,list(used)+[p[1]],None,HAPPY,ratio=.8,logo=False,look=3)
         if not q: continue
         yield out(k,[a,b],[p,q],table(a,b,rows,head))

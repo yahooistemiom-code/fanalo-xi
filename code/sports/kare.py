@@ -56,20 +56,20 @@ def frame(url,name,ratio=.8,want=(.17,.18,.19,.2,.155,.21,.14,.222,.235,.125,.24
     clear=lambda q:sharp(A,*q[0])>max(60,.3*k)   # a blurred face in the crowd or on a big screen disturbs nobody
     crown=np.where(M[:int((y+.3*s)*k_)+1,max(0,int((cx-.45*fw)*k_)):int((cx+.45*fw)*k_)+1].any(1))[0];crown=crown[0]/k_ if len(crown) else 0   # the real top of the hair or cap, from the cut-out
     R=[];why='does not fit the frame';LOG.clear()
-    for ratio in ((ratio,) if ratio!=.8 else (.8,1,1.25)):   # wide arms or a racket: a square or wide picture keeps all of it in
+    for ratio in (ratio,):   # always upright 4:5, never square or wide (the owner, 27 Dec 2026)
         if R: break
         wide=s/min(h,w/ratio)*1.0005
         for f in want+((wide,) if .105<=wide<=.37 else ()):
             Hc=s/f;Wc=Hc*ratio;top=y-.17*Hc
             if Hc>h or Wc>w or Hc<need: continue
             t=min(max(0,top),h-Hc);head=(y-.42*s-t)/Hc;x0,x1,g0=sides(M,k_,t,Hc);mid=(x0+x1)/2;whole=x1-x0<=.955*Wc
-            if not whole: mid=min(max(mid,cx-.09*Wc),cx+.09*Wc)   # a close-up: both arms leave the picture, the same on both sides
+            if not whole: mid=min(max(mid,cx-.05*Wc),cx+.05*Wc)   # a close-up: both arms leave the picture, the same on both sides
             l=min(max(0,mid-Wc/2),w-Wc);off=abs(l+Wc/2-mid)/Wc;a,z=(x0-l)/Wc,(l+Wc-x1)/Wc
             if whole and (min(a,z)<.012 or abs(a-z)>(.12 if loose else .05)): why='not the same air on both sides (%.2f, %.2f)'%(a,z);LOG.append((ratio,round(f,3),why));continue
             if whole and abs(g0-l-Wc/2)>.09*Wc: why='one arm reaches far out (%.2f)'%((g0-l)/Wc);LOG.append((ratio,round(f,3),why));continue
             if not whole and ((max(a,z)>.08 or min(a,z)<-.14) if loose else (max(a,z)>-.01 or abs(a-z)>.2)): why='one arm in, the other one out (%.2f, %.2f)'%(a,z);LOG.append((ratio,round(f,3),why));continue
             if whole and (x0<=2/k_ and l<=2 or x1>=w-2/k_ and l+Wc>=w-2): why='the photo itself cuts an arm';LOG.append((ratio,round(f,3),why));continue
-            if off>(.065 if loose else .02) or abs(cx-l-Wc/2)>(.11 if whole else .09)*Wc: why='would not stand in the middle';LOG.append((ratio,round(f,3),why));continue
+            if off>(.065 if loose else .02) or abs(cx-l-Wc/2)>(.08 if whole else .07)*Wc: why='would not stand in the middle';LOG.append((ratio,round(f,3),why));continue
             if (crown-t)/Hc<(.012 if loose else .025): why='no air above the head';LOG.append((ratio,round(f,3),why));continue
             if head>.26: why='would stand too low';LOG.append((ratio,round(f,3),why));continue
             O=[q for q in F if q is not me and l<q[0][0]+q[0][2]/2<l+Wc and t<q[0][1]+q[0][3]/2<t+Hc]
@@ -84,7 +84,7 @@ def frame(url,name,ratio=.8,want=(.17,.18,.19,.2,.155,.21,.14,.222,.235,.125,.24
             if not spot: why='no calm corner for the emblem';LOG.append((ratio,round(f,3),why));continue
             im=Image.fromarray(A[int(t):int(t+Hc),int(l):int(l+Wc)]);g=(1440,int(1440/ratio))
             if im.height>g[1]: im=im.resize(g,Image.LANCZOS)
-            im.info['spot']=spot;im.info['box']=(int(l),int(t),int(l+Wc),int(t+Hc));q=min(k,900)/900+.5*(1-abs(f-.18)/.1)-.12*sum(clear(q) for q in O)-2*off+.35*whole-1.5*abs(cx-l-Wc/2)/Wc-3*near-.25*(hand>.16)-.45*bool(high)-{.8:0,1:.1,1.25:.2}.get(ratio,0)   # a fist or a trophy beside the head is fine in sport, a free head is nicer
+            im.info['spot']=spot;im.info['box']=(int(l),int(t),int(l+Wc),int(t+Hc));q=min(k,900)/900+.5*(1-abs(f-.18)/.1)-.12*sum(clear(q) for q in O)-2*off+.35*whole-3*abs(cx-l-Wc/2)/Wc-3*near-.25*(hand>.16)-.45*bool(high)-{.8:0,1:.1,1.25:.2}.get(ratio,0)   # a fist or a trophy beside the head is fine in sport, a free head is nicer
             if q<.55: why='not good enough (%.2f)'%q;LOG.append((ratio,round(f,3),why));continue
             R.append((q,im))
     return (max(R,key=lambda v:v[0]),'') if R else (None,why)
@@ -94,8 +94,8 @@ def group(url,names,need=900):   # a human moment: everybody of the story is in 
     if not sure or len(named)<len(names) or len(big)<min(2,len(names)) or len(big)>5: return None,'the group is not sure: %s, %d big faces'%(sure,len(big))
     if sharp(A,*big[0][0])<70 or big[0][0][3]<80: return None,'soft or small'
     x0=min(f[0][0] for f in big);x1=max(f[0][0]+f[0][2] for f in big);y0=min(f[0][1] for f in big);s=max(f[0][3] for f in big);M,k=cut(url,A);R=[]
-    for ratio in(1.25,1,.8):
-        for f in(.2,.17,.15,.13,.22,.11):
+    for ratio in(.8,):
+        for f in(.2,.17,.15,.13,.22,.11,.1,.09):
             Hc=min(h,s/f);Wc=Hc*ratio
             if Wc>w or Hc<need: continue
             X=np.where(M[:,:].any(0))[0]/k;P=X[(X>x0-1.6*s)&(X<x1+1.6*s)]
@@ -107,16 +107,16 @@ def group(url,names,need=900):   # a human moment: everybody of the story is in 
             im=Image.fromarray(A[int(t):int(t+Hc),int(l):int(l+Wc)]);g=(1600,int(1600/ratio));im=im.resize(g,Image.LANCZOS) if im.width>g[0] else im;im.info['spot']=spot;R.append((1-abs(f-.17)*3-{1.25:0,1:.1,.8:.2}[ratio],im))
     return (max(R,key=lambda v:v[0]),'') if R else (None,'the group does not fit')
 MARK=(54/1080,52/1080,74/1080)   # left, top, width
-def corner(A,M,k,l,t,W,Hc):   # -> (white or black, how far down): the emblem top left on calm ground; where an advert or a hand is in its way it goes lower on the same line, at most to .24 of the width
+def corner(A,M,k,l,t,W,Hc):   # -> (white or black, how far down): the emblem top left on calm ground
     x,y,z=[v*W for v in MARK];p=.18*z
-    for down in(0,.035,.07,.105,.14,.175):
+    for down in(0,):   # one place and one size on every picture (the owner, 30 Dec 2026); no calm ground there = another frame or another photo
         d=down*W;x0,x1,y0,y1=l+x-p,l+x+z+p,t+y-p+d,t+y+z+p+d
         if y1>t+.4*Hc: break
         if M[max(0,int(y0*k)):int(y1*k)+1,int(x0*k):int(x1*k)+1].any(): continue
-        q=cv2.resize(A[int(max(0,y0)):int(y1),int(x0):int(x1)],(48,48),interpolation=cv2.INTER_AREA);v=(q@np.array([.2126,.7152,.0722])/255);a,b=np.percentile(v,[4,96])
-        if b-a>.42 or cv2.Laplacian((v*255).astype('f4'),cv2.CV_32F).var()>420: continue   # letters, a fence, a crowd
-        if b<.52: return 'white',MARK[1]+down
-        if a>.56: return 'black',MARK[1]+down
+        q=cv2.resize(A[int(max(0,y0)):int(y1),int(x0):int(x1)],(48,48),interpolation=cv2.INTER_AREA);v=(q@np.array([.2126,.7152,.0722])/255);a,c,b=np.percentile(v,[4,50,96])
+        if b-a>.55 or cv2.Laplacian((v*255).astype('f4'),cv2.CV_32F).var()>650: continue   # letters, a fence, a crowd
+        if b<.66 and c<.5: return 'white',MARK[1]+down
+        if a>.46 and c>.6: return 'black',MARK[1]+down
     return ''
 def mark(im):
     c,d=im.info.get('spot') or ('white',MARK[1]);im=im.convert('RGBA');x,y,z=int(MARK[0]*im.width),int(d*im.width),int(MARK[2]*im.width);m=Image.open(H+'/assets/fanalo_%s.png'%c).convert('RGBA');m=m.crop(m.getbbox());m=m.resize((z,int(z*m.height/m.width)),Image.LANCZOS);im.alpha_composite(m,(x,y));return im.convert('RGB')
@@ -133,7 +133,7 @@ def ahead(L,n=4):   # the next photos load while this one is looked at
 def best(name,used=(),day=None,words=(),ratio=.8,logo=True,look=5,good=1.45,plain=False):   # the best of the first good photos -> (picture, key); plain: no trophy of another event; 'calm': no joy either, for bad news
     if day is None:   # first the photos somebody has looked at and approved
         import havuz
-        for p in havuz.chosen(name,used,logo):
+        for p in havuz.chosen(name,used):
             if plain and p.get('cup') or plain=='calm' and p.get('happy'): continue
             try: im=havuz.crop(p,None if logo else ratio);print('   chosen photo',p['key'],im.size);return (mark(im) if logo else im),p['key']
             except Exception as e: print('   chosen photo',p['key'],e)

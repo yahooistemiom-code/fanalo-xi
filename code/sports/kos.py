@@ -72,7 +72,7 @@ def sheet(jobs):   # test only: the posts of several jobs side by side, with the
             for r in posts(j):
                 b=Image.new('RGB',(648,810),'white')
                 if len(r['imgs'])==2:
-                    for q,i in enumerate(r['imgs']): b.paste(i.resize((321,367),Image.LANCZOS),(q*327,0))
+                    for q,i in enumerate(r['imgs']): b.paste(i.resize((321,401),Image.LANCZOS),(q*327,0))
                 else: i=r['imgs'][0].copy();i.thumbnail((648,810));b.paste(i,((648-i.width)//2,0))
                 I.append(b);T.append('%s %ds\n%s'%(r['key'],time.time()-t,r['text']));n+=1
                 if n>=j.get('n',1): break

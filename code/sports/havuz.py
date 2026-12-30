@@ -3,10 +3,10 @@
 import sys,os,re,json,time,glob,base64,io,urllib.request
 H=os.path.dirname(os.path.abspath(__file__));sys.path.insert(0,H)
 F=H+'/havuz.json'
-def chosen(name,used=(),wide=True):   # [(key, entry)], best first, not shown lately, still the clothes of today
+def chosen(name,used=()):   # [(key, entry)], best first, not shown lately, still the clothes of today
     from foto import since
     P=json.load(open(F)).get(name,[]) if os.path.exists(F) else []
-    return [p for p in P if p['key'] not in used and p['day']>=since(name) and (wide or p['box'][3]-p['box'][1]>1.2*(p['box'][2]-p['box'][0]))]
+    return [p for p in P if p['key'] not in used and p['day']>=since(name) and abs((p['box'][2]-p['box'][0])/(p['box'][3]-p['box'][1])-.8)<.01 and abs(p['spot'][1]-52/1080)<.001]   # upright 4:5 and the emblem in its one place, always
 def crop(p,ratio=None):   # the approved frame; ratio: a little less at the bottom, for two photos side by side
     import kare
     from PIL import Image
@@ -14,7 +14,7 @@ def crop(p,ratio=None):   # the approved frame; ratio: a little less at the bott
     if [A.shape[1],A.shape[0]]!=p['size']: raise Exception('the photo has another size now: '+p['key'])
     if ratio: y1=min(y1,int(y0+(x1-x0)/ratio))
     im=Image.fromarray(A[y0:y1,x0:x1]);im=im.resize((1440,int(1440*(y1-y0)/(x1-x0))),Image.LANCZOS) if im.width>1440 else im;im.info['spot']=tuple(p['spot']);return im
-def find(names,out,keep=6,secs=1000):
+def find(names,out,keep=6,secs=560):
     import veri,kos;kos.models();veri.roster()
     import kare,foto
     from concurrent.futures import ThreadPoolExecutor as T
