@@ -41,6 +41,13 @@ if (a.kind === 'quote') {
   if (!flat(text).includes(flat(P[0])) && !new RegExp('\\b' + flat(P[0]).split(' ')[0] + ' and [a-z]+ ' + last(P[0]) + '\\b').test(flat(text))) return stop('the post does not name ' + P[0]);
   if (a.kind === 'cross') { const o = flat(clean(a.other)); if (o.length < 4 || !src.includes(o) || !flat(text).includes(o.split(' ').pop()) || s.who.some(p => flat(p) === o)) return stop('the famous name from the other sport is not sure: ' + clean(a.other)); }
   if (a.kind === 'record' && !/\b(first|most|youngest|oldest|record|history|longest|fastest|highest|only|never)\b|\d/.test(flat(text).replace(/\b20\d\d\b|\bf1\b|formula 1/g, ''))) return stop('a record without a number or a first');
+  // no match reports (the owner, 30 Dec 2026): a line with the score of a game falls away, a goal or the points of an ordinary match is no story
+  if (/^(football|nba)$/.test(s.sport)) {
+    const L = text.split(/\n+/), score = /\b\d{1,3} ?[-–] ?\d{1,3}\b/; if (score.test(L[0])) return stop('a match result');
+    text = [L[0], ...L.slice(1).filter(x => !score.test(x))].join('\n\n');
+    if (['news', 'result', 'moment'].includes(a.kind) && /\b(scor(?:es?|ed|ing)|(?:first|winning|late|stunning) (?:[a-z]+ ){0,3}goals?|goal drought|brace|hat-trick|triple-double|double-double|\d+ points)\b/.test(flat(L[0]))) return stop('a goal or points of an ordinary match');
+    if (a.kind === 'result' && !/\b(champions?|title|trophy|cup|final|league|crown\w*)\b/.test(flat(L[0]))) return stop('a match result');
+  }
   if (a.kind === 'result' && !/\b(wins?|won|beats?|beaten|defeat\w*|out|lost|loses|knock\w*|champion)\b/.test(flat(text.split('\n')[0]))) return stop('the first line does not tell who won');
   // an NBA trade: who goes where is never taken from Gemini alone (it once sent the wrong man away at Fanalo Hoops). The source's own sentence must send this man to this team.
   if (s.sport === 'nba' && /\b(trad(?:e[sd]?|ing)|acquir\w+)\b/.test(flat(s.title + ' ' + s.about + ' ' + text)) && a.kind === 'news') {
