@@ -5,9 +5,11 @@ const rows = $input.all().map(x => x.json).filter(r => r.k), row = rows.find(r =
 const quiet = (why, stop) => [{ json: { why, run, jobs: [], stop, k: 'hold', players: '[]', at: now, story: why } }];
 if (!row) return quiet('no memory', false);   // better silent than twice
 let st = {}; try { st = JSON.parse(row.story || '{}'); } catch (e) {}
-if (st.run && st.run !== run && now - Number(row.at) < 15 * 6e4 && !($runIndex === 0 && ny.hour === 6)) return quiet('another watch is awake', true);
-st.run = run;
-if (st.day !== DAY) st = { run, day: DAY, seen: st.seen || null, done: (st.done || []).slice(-60), wait: st.wait || [], asks: 0, plan: 0, next: 0, rp: st.rp || [], weighed: 0 };
+// The newest watch takes over at its first look and the older one goes to sleep at its next look: so there is never a gap and never two for long.
+const byHand = $('Test start').isExecuted;
+if (Number(st.run) > Number(run) && now - Number(row.at) < 15 * 6e4 && !byHand) return quiet('a newer watch is awake', true);
+if (!byHand) st.run = run;
+if (st.day !== DAY) st = { run: st.run, day: DAY, seen: st.seen || null, done: (st.done || []).slice(-60), wait: st.wait || [], asks: 0, plan: 0, next: 0, rp: st.rp || [], weighed: 0 };
 const H = { 'User-Agent': 'FanaloMatchDesk/1.0' }, get = url => this.helpers.httpRequest({ url, json: true, timeout: 15000, headers: H }), jobs = [], log = [];
 const flat = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘]/g, "'").toLowerCase(), esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), last = p => flat(p).split(' ').slice(1).join(' '), named = (t, l) => new RegExp('\\b' + esc(l) + '\\b').test(flat(t));
 // 1. Who counts. The first group is known by everybody, the second only with something really big.
