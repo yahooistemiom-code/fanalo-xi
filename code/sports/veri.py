@@ -14,7 +14,8 @@ def once(k,f):
     if k not in _M: _M[k]=f()
     return _M[k]
 flat=lambda t:unicodedata.normalize('NFKD',str(t or '')).encode('ascii','ignore').decode().lower()
-last=lambda n:re.sub(r' (Jr|Sr|II|III)\.?$','',n).split(' ',1)[-1]
+NAMES=json.load(open(os.path.dirname(os.path.abspath(__file__))+'/isim.json',encoding='utf8'))   # football, basketball and golf: the names the whole world knows
+last=lambda n:NAMES['short'].get(n) or re.sub(r' (Jr|Sr|II|III)\.?$','',n).split(' ',1)[-1]
 NOW=[None]   # tests may set another day
 def now(): return NOW[0] or datetime.datetime.now(datetime.timezone.utc)
 def season(): return now().year
@@ -65,11 +66,13 @@ def matches(t,day):   # singles matches of the tournaments played on this day
     return o
 # --- people we can recognise
 LEGENDS=['Roger Federer','Rafael Nadal','Serena Williams','Venus Williams','Andy Murray','Nick Kyrgios','Maria Sharapova','Stan Wawrinka','Daniel Ricciardo','Sebastian Vettel']
-def find(name):   # ESPN's own search -> (sport, id)
-    for r in g('https://site.web.api.espn.com/apis/search/v2?type=player&limit=5&query='+urllib.parse.quote(name)).get('results',[]):
+KIND={'s:850':'tennis','s:2000':'rpm','s:600':'soccer','s:40~l:46':'nba','s:1100':'golf'};SPORT={'rpm':'f1','tennis':'tennis','soccer':'football','nba':'nba','golf':'golf'}
+def find(name,want=('tennis','rpm')):   # ESPN's own search -> (sport, id)
+    for r in g('https://site.web.api.espn.com/apis/search/v2?type=player&limit=8&query='+urllib.parse.quote(name)).get('results',[]):
         for c in r.get('contents',[]):
             m=re.search(r'~a:(\d+)$',c.get('uid') or '')
-            if m and flat(c.get('displayName'))==flat(name): return ('tennis' if 's:850' in c['uid'] else 'rpm' if 's:2000' in c['uid'] else None),m[1]
+            k=next((v for q,v in KIND.items() if q in (c.get('uid') or '')),None)
+            if m and k in want and flat(last(c.get('displayName') or ''))==flat(last(name)): return k,m[1]
 def roster():   # [[name, folder of the portrait, id]]: this year's drivers, the 60 best of both tours, a few legends; kept for the next run
     F=D+'/kadro.json'
     if os.path.exists(F) and time.time()-os.path.getmtime(F)<6*86400: return json.load(open(F))
@@ -79,6 +82,11 @@ def roster():   # [[name, folder of the portrait, id]]: this year's drivers, the
             f=find(n)
             if f and f[0]: R.append([n,f[0],f[1]])
         except Exception as e: print('legend',n,e)
+    for sp,k in(('football','soccer'),('nba','nba'),('golf','golf')):   # a coach has no player page: his face is learned from captioned photos
+        for n in NAMES[sp]:
+            try: f=find(n,(k,))
+            except Exception as e: print('star',n,e);f=None
+            R.append([n,k,f[1] if f else ''])
     o={}
     for r in R: o.setdefault(r[0],r)
     R=list(o.values())
@@ -86,4 +94,22 @@ def roster():   # [[name, folder of the portrait, id]]: this year's drivers, the
     old=json.load(open(F)) if os.path.exists(F) else []
     if {x[0] for x in R}-{x[0] for x in old} and os.path.exists(D+'/portre.npz'): os.remove(D+'/portre.npz')
     json.dump(R,open(F,'w'));return R
-def sport(name): return next(('f1' if r[1]=='rpm' else 'tennis' for r in roster() if r[0]==name),None)
+def sport(name): return next((SPORT[r[1]] for r in roster() if r[0]==name),None)
+PATH={'football':'soccer/all','nba':'basketball/nba'}
+def shirt(name):   # -> (words of his team, first day in its shirt, '99999999'); a man who has just moved: his old team and the days until then; None = nobody we can check (a coach, a retired player)
+    def f():
+        i=next((r[2] for r in roster() if r[0]==name),'');p=PATH.get(sport(name))
+        if not i or not p: return None
+        U='https://site.web.api.espn.com/apis/common/v3/sports/%s/athletes/%s'%(p,i)
+        try: E=g(U+'/gamelog').get('events') or {}
+        except Exception as e: print('games of',name,e);return None
+        E=sorted((e for e in(E.values() if isinstance(E,dict) else E) if e.get('gameDate') and (e.get('team') or {}).get('id')),key=lambda e:e['gameDate'],reverse=True)
+        if not E: return None
+        t=E[0]['team'];d=E[0]['gameDate']
+        for e in E:
+            if e['team']['id']!=t['id']: break
+            d=e['gameDate']
+        y=now().year;m=now().month;start='%d0801'%(y if m>=8 else y-1) if p[0]=='s' else '%d1001'%(y if m>=10 else y-1)
+        T=g('https://site.api.espn.com/apis/site/v2/sports/%s/teams/%s'%(p,t['id']))['team'];N=[T.get('displayName'),T.get('shortDisplayName'),T.get('nickname'),T.get('name')]
+        return sorted({flat(x) for x in N if x and len(x)>3}),d[:10].replace('-','') if len({e['team']['id'] for e in E})>1 else start
+    return once('shirt'+name,f)
