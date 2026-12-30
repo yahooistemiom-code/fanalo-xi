@@ -13,5 +13,5 @@ def news(n,used=()):
         G=[P[0],n['other']];p=kare.moment(G,used,(day(-3),day(0)),[flat(last(n['other']))],free=True);return p and dict(out(key,P,[p],n['caption']),faces=[],group=G)
     near=(day(-2),day(0));p=None
     if kind in('moment','look','result','record'): p=kare.best(P[0],used,near,words,look=2,good=1.2)   # these live from the picture of that very day
-    if not p and kind not in('moment','look'): p=kare.best(P[0],used,None,words,look=2,good=1.2,plain='calm' if kind=='news' or kind=='result' and re.search(r'\b(out|lost|loses|beaten|knocked)\b',n['caption'].split('\n')[0]) else kind in('result','record'))   # otherwise a chosen photo, without the trophy of another event
+    if not p and kind!='look': p=kare.best(P[0],used,None,words,look=2,good=1.2,plain='calm' if kind=='news' or kind=='result' and re.search(r'\b(out|lost|loses|beaten|knocked)\b',n['caption'].split('\n')[0]) else kind in('result','record','moment'))   # otherwise a chosen photo, without the trophy of another event
     return p and dict(out(key,P,[p],n['caption']),faces=P[:1])
