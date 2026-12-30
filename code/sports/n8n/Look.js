@@ -21,8 +21,6 @@ const NBA = 'LeBron James|Stephen Curry|Kevin Durant|Giannis Antetokounmpo|Luka 
 const GOLF = 'Tiger Woods|Rory McIlroy|Scottie Scheffler|Bryson DeChambeau|Jon Rahm|Brooks Koepka|Jordan Spieth|Phil Mickelson|Xander Schauffele|Nelly Korda'.split('|');
 const ONE = 'Cristiano Ronaldo|Lionel Messi|Kylian Mbappé|Erling Haaland|Lamine Yamal|Vinícius Júnior|Jude Bellingham|Mohamed Salah|José Mourinho|Pep Guardiola|Jürgen Klopp|LeBron James|Luka Doncic|Nikola Jokic|Victor Wembanyama|Giannis Antetokounmpo|Rory McIlroy|Bryson DeChambeau'.split('|');   // their last name alone says who it is
 const STAR = [...TOP, ...MORE, ...FOOT, ...NBA, ...GOLF], OF = { football: FOOT, nba: NBA, golf: GOLF }, starsOf = sp => OF[sp] || [...TOP, ...MORE];
-const FIRST = 'LeBron James|Stephen Curry|Kevin Durant|Giannis Antetokounmpo|Luka Doncic|Nikola Jokic|Victor Wembanyama|Shai Gilgeous-Alexander|Anthony Edwards|Jayson Tatum'.split('|');
-const GIANT = 'Real Madrid|Barcelona|Atlético Madrid|Manchester United|Manchester City|Liverpool|Arsenal|Chelsea|Bayern Munich|Borussia Dortmund|Juventus|AC Milan|Internazionale|Napoli|Paris Saint-Germain'.split('|');
 // People and clubs from outside that the whole world knows: a star of ours together with one of them is a story of its own ("cross"). Cities that also stage a race or a tournament count only as a club name.
 const WORLD = /\b(messi|cristiano ronaldo|neymar|mbappe|haaland|lamine yamal|bellingham|vinicius|beckham|zidane|ronaldinho|mohamed salah|harry kane|modric|guardiola|mourinho|klopp|tevez|ibrahimovic|lebron|(?:steph(?:en)? )curry|kevin durant|antetokounmpo|doncic|wembanyama|jokic|michael jordan|shaquille|real madrid|fc barcelona|manchester (?:united|city)|man (?:united|utd|city)|arsenal|liverpool|chelsea|juventus|ac milan|inter milan|bayern|paris saint-germain|psg|boca juniors|river plate|lakers|golden state warriors|knicks|celtics|champions league|premier league|fifa world cup|nba)\b/;
 // 2. The safe sources. One is enough.
@@ -90,36 +88,11 @@ if (now >= (st.next || 0)) try {
   }
   if (busy) st.next = now + 2 * 6e4;
 } catch (e) { log.push('results: ' + e.message); }
-// The great night of a basketball star and the big football result: from the tables, told by code (yildiz.py checks it all once more with the same rules).
-if (now >= (st.star || 0)) {
-  st.star = now + 5 * 6e4; const day = DAY.replace(/-/g, ''), U = 'https://site.api.espn.com/apis/site/v2/sports/', n2 = x => flat(x).replace(/[^a-z0-9]+/g, ' ').trim().replace(/ /g, '-');
-  try {
-    for (const e of (await get(U + 'basketball/nba/scoreboard?dates=' + day)).events || []) {
-      const c = e.competitions[0], k = 'nba-' + e.id; if (done.has(k) || !c.status.type.completed) continue; done.add(k);
-      if (now - Date.parse(c.date) > 4.5 * 36e5) continue;
-      const B = [];
-      for (const t of ((await get(U + 'basketball/nba/summary?event=' + e.id)).boxscore || {}).players || []) for (const q of (t.statistics || []).slice(0, 1)) for (const a of q.athletes || []) {
-        const n = NBA.find(x => flat(x) === flat(a.athlete.displayName)); if (!n || (a.stats || []).length !== q.names.length) continue;
-        const s = ['PTS', 'REB', 'AST', 'STL', 'BLK'].map(x => Number(a.stats[q.names.indexOf(x)]) || 0), [p, r, as, , b] = s, tens = s.filter(x => x >= 10).length, top = FIRST.includes(n);
-        if (p >= (top ? 40 : 45) || (tens >= 3 && (p >= (top ? 28 : 35) || n === 'LeBron James')) || (p >= 30 && (r >= 18 || as >= 16)) || b >= 9 || tens >= 4) B.push([p + r + as + (top ? 10 : 0), n]);
-      }
-      B.sort((a, b) => b[0] - a[0]); if (B.length) st.wait.push({ k: 'sonuc:nba-' + e.id + '-' + n2(B[0][1]), at: now, n: 0, sport: 'nba', job: { try: ['night'], event: String(e.id), who: B[0][1] } });
-    }
-  } catch (e) { log.push('nba nights: ' + e.message); }
-  try {
-    for (const e of (await get(U + 'soccer/all/scoreboard?limit=300&dates=' + day)).events || []) {
-      const c = e.competitions[0], k = 'fb-' + e.id, slug = (e.season || {}).slug || ''; if (done.has(k) || !c.status.type.completed) continue; done.add(k);
-      if (now - Date.parse(c.date) > 3 * 36e5 || !['STATUS_FULL_TIME', 'STATUS_FINAL'].includes(c.status.type.name) || /women|wsl|nwsl|youth|u-?\d\d|friendl|reserve/i.test(slug)) continue;
-      const T = c.competitors, G = {}; for (const d of c.details || []) if (d.scoringPlay && !d.shootout && !d.ownGoal) { const n = FOOT.find(x => flat(x) === flat(((d.athletesInvolved || [])[0] || {}).displayName)); if (n) G[n] = (G[n] || 0) + 1; }
-      const big = T.map(x => GIANT.includes(x.team.displayName)), two = Object.values(G).some(v => v >= 2), five = T.some((x, i) => big[i] && x.winner && Number(x.score) >= 5);
-      if (two || (big[0] && big[1]) || five) st.wait.push({ k: 'sonuc:' + k, at: now, n: 0, sport: 'football', job: { try: ['score'], event: String(e.id), day } });
-    }
-  } catch (e) { log.push('football results: ' + e.message); }
-}
+// No match results and no box scores of football or basketball: only news, as at Fanalo Hoops (the owner, 30 Dec 2026).
 st.done = [...done].slice(-400);
 // A result first looks for a photo of that very day, again after 12 and 30 minutes; then any good photo of the winner will do.
 const shown = new Set(rows.map(r => r.k));
-st.wait = (st.wait || []).filter(w => !shown.has(w.k) && now - w.at < 100 * 6e4 && w.n < (w.sport ? 5 : 4));
+st.wait = (st.wait || []).filter(w => !/^sonuc:(fb|nba)/.test(w.k) && !shown.has(w.k) && now - w.at < 100 * 6e4 && w.n < (w.sport ? 5 : 4));
 let star = 0;   // two great games that end together: one now, the other a little later
 for (const w of st.wait) if (now - w.at >= (w.sport ? [0, 15, 38, 60, 85] : [0, 12, 30, 48])[w.n] * 6e4 && jobs.length < 3 && !(w.sport && star++)) { w.n++; jobs.push({ slot: 'result', sport: w.sport || '', big: w.final || w.job.try[0] === 'race', job: { ...w.job, near: w.n < 3 } }); }
 // Only news: no planned posts and no reposts any more (the owner, 30 Dec 2026).

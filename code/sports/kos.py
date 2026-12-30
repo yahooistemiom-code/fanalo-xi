@@ -1,5 +1,5 @@
 # Fanalo Sports post, made on a GitHub runner with nobody looking afterwards: every picture must pass look() or nothing is sent.
-# job: { try: ['race'|'match'|'pair'|'news'|'night'|'score'], day, tour, match, near, news: {...}, avoid: [keys, newest first], rest: [names], used: [photo keys], resume }
+# job: { try: ['race'|'match'|'pair'|'news'], day, tour, match, near, news: {...}, avoid: [keys, newest first], rest: [names], used: [photo keys], resume }
 # answer: { ok, key, players, photos, text, jpg, jpg2? } or { ok: false, why }. Photos stay on the runner; nothing is stored in the repo.
 import os,sys,json,base64,io,re,hashlib,time,contextlib,urllib.request
 H=os.path.dirname(os.path.abspath(__file__));sys.path.insert(0,H)
@@ -39,13 +39,13 @@ def words(t):
     return bad
 WHY=[]
 def posts(job):
-    import sonuc,ikili,haber,yildiz
+    import sonuc,ikili,haber
     a,z,u=job.get('avoid') or [],set(job.get('rest') or []),set(job.get('used') or [])
     def one(f):
         r=f()
         if r: yield r
     near=job.get('near',True)
-    G=dict(race=lambda:one(lambda:sonuc.race(job['day'],u,near)),match=lambda:one(lambda:sonuc.match(job['tour'],job['match'],job['day'],u,near)),pair=lambda:ikili.pair(a,z,u,job.get('only')),news=lambda:one(lambda:haber.news(job['news'],u)),night=lambda:one(lambda:yildiz.night(job['event'],job['who'],u)),score=lambda:one(lambda:yildiz.score(job['event'],job['day'],u)))
+    G=dict(race=lambda:one(lambda:sonuc.race(job['day'],u,near)),match=lambda:one(lambda:sonuc.match(job['tour'],job['match'],job['day'],u,near)),pair=lambda:ikili.pair(a,z,u,job.get('only')),news=lambda:one(lambda:haber.news(job['news'],u)))
     for t in job['try']:
         try:
             for again in range(3):   # refused because of its photo: two more tries with other photos

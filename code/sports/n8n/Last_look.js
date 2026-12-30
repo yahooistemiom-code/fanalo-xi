@@ -8,6 +8,7 @@ const who = JSON.parse(x.players || '[]')[0], him = r => { try { return JSON.par
 if (!/^sonuc:/.test(x.k) && posts.some(r => Date.now() - Number(r.at) < 12 * 36e5 && him(r) === who)) return no('this person was shown a moment ago');
 if (/^sonuc:/.test(x.k) && posts.some(r => Date.now() - Number(r.at) < 5 * 36e5 && him(r) === who && /^(haber:(result|record)|sonuc)/.test(r.k))) return no('this result was already told');
 if (/^sonuc:(nba|fb)/.test(x.k) && posts.some(r => Date.now() - Number(r.at) < 25 * 6e4)) return no('another post went out a moment ago, this one waits');
+if (/^sonuc:(fb|nba)/.test(x.k) || /^(full[- ]time|ft)\b/i.test(x.text)) return no('no match results');
 const len = [...String(x.text || '')].reduce((n, q) => n + (q.codePointAt(0) > 0x10ff && !(q.codePointAt(0) >= 0x2010 && q.codePointAt(0) <= 0x201f) ? 2 : 1), 0);
 if (len < 20 || len > 278 || /#|https?:|@|\?|undefined|null|NaN/.test(x.text)) return no('the text breaks a rule');
 if (!(x.size > 60000 && x.size < 4800000)) return no('picture size ' + x.size);
