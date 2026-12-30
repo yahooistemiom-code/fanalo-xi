@@ -16,7 +16,7 @@ if (a.kind === 'quote') {
   if (on.length < 5 || on.length > 60 || on.split(' ').length > 9 || /[?#@"“”:]/.test(on) || !W(on).every(w => w.length < 4 || page.has(w.slice(0, 4))) || W(on).includes(last(P[0]))) return stop('the subject is not good: ' + on);
   text = '🗣️ ' + P[0] + ' on ' + on + ':\n\n“' + q.replace(/'/g, '’') + '”';
 } else {
-  text = clean(a.caption).replace(/\p{Extended_Pictographic}|\uFE0F/gu, '').replace(/ +\n/g, '\n').replace(/^(?:BREAKING|STAT|OFFICIAL|JUST IN): */i, '').trim();
+  text = clean((s.twin || []).length && a.kind !== 'ranking' && String(a.fresh || '').length > 34 ? a.fresh : a.caption).replace(/\p{Extended_Pictographic}|\uFE0F/gu, '').replace(/ +\n/g, '\n').replace(/^(?:BREAKING|STAT|OFFICIAL|JUST IN): */i, '').trim();
   const stem = w => w.replace(/'s$/, '').slice(0, 5), few = new Set('the and with will from that this have has been was were his her she him after against during more than about into over there their they said while when what which year years time just then still only every also ever first won wins win race season title'.split(' '));
   const parts = [s.title, ...String(s.about).split(/(?<=[.!?])\s+/), ...String(s.text).split(/(?<=[.!?])\s+/)].map(flat).filter(Boolean), pool = parts.map((p, i) => new Set((p + ' ' + (parts[i + 1] || '') + ' ' + (parts[i + 2] || '')).match(/[a-z0-9']+/g).map(stem))), all = new Set(src.match(/[a-z0-9']+/g).map(stem));
   const english = (src.match(/\b(the|and|with|his|was|for)\b/g) || []).length / Math.max(1, (src.match(/\S+/g) || []).length) > .05, NEAR = english ? [.5, .66] : [.3, .4];   // a story in another language: the names, the numbers and the second check carry the proof
@@ -42,7 +42,7 @@ if (a.kind === 'quote') {
   if (a.kind === 'cross') { const o = flat(clean(a.other)); if (o.length < 4 || !src.includes(o) || !flat(text).includes(o.split(' ').pop()) || s.who.some(p => flat(p) === o)) return stop('the famous name from the other sport is not sure: ' + clean(a.other)); }
   if (a.kind === 'record' && !/\b(first|most|youngest|oldest|record|history|longest|fastest|highest|only|never)\b|\d/.test(flat(text).replace(/\b20\d\d\b|\bf1\b|formula 1/g, ''))) return stop('a record without a number or a first');
   if (a.kind === 'result' && !/\b(wins?|won|beats?|beaten|defeat\w*|out|lost|loses|knock\w*|champion)\b/.test(flat(text.split('\n')[0]))) return stop('the first line does not tell who won');
-  if (a.kind === 'said' && !/\b(says?|said|reveal(?:s|ed)|admit(?:s|ted)|insist(?:s|ed)|claim(?:s|ed)|believes?|jok(?:es|ed)|warn(?:s|ed)|tells?|told|promis(?:es|ed)|names?|named|picks?|picked|wants?)\b/.test(flat(text.split('\n')[0]))) return stop('it does not tell that these are words');
+  if (a.kind === 'said' && !/\b(says?|said|reveal(?:s|ed)|admit(?:s|ted)|insist(?:s|ed)|claim(?:s|ed)|believes?|jok(?:es|ed)|warn(?:s|ed)|tells?|told|promis(?:es|ed)|names?|named|picks?|picked|wants?|according to|thinks?|vows?|vowed)\b/.test(flat(text.split('\n')[0]))) return stop('it does not tell that these are words');
   // labels and emojis are set here, never by Gemini
   const one = flat(text), end = { record: '🤯', result: '🏆', moment: /\b(funny|jok\w*|cheeky|humou?r\w*|laugh\w*|prank)\b/i.test(a.why) ? '😂' : '❤️', cross: '🤝', look: { football: '⚽', nba: '🏀', tennis: '🎾', golf: '⛳' }[s.sport] || '🏎️', ranking: '👀' }[a.kind];
   if (a.kind === 'news') { const official = /\b(announced|officially|official|confirmed)\b/.test(flat(s.title + ' ' + s.about + ' ' + s.text.slice(0, 500))); text = '🚨 ' + bold(official ? 'OFFICIAL' : 'BREAKING') + ': ' + text; }
@@ -52,7 +52,8 @@ if (a.kind === 'quote') {
   else text += ' ' + end;
 }
 // X does not allow the same words on two accounts of one owner: too close to what Fanalo FC wrote = no post
-const W = t => new Set((flat(String(t).normalize('NFKD')).match(/[a-z0-9]{4,}/g) || [])), mineW = W(text); if (a.kind !== 'quote' && (s.twin || []).some(t => { const o = W(t), n = [...mineW].filter(w => o.has(w)).length; return n / Math.min(mineW.size, o.size) > .75; })) return stop('too close to the words of Fanalo FC');
+const near = new Set(s.who.flatMap(p => flat(p).split(' '))), W = t => new Set((flat(String(t).normalize('NFKD')).match(/[a-z]{4,}|\d[\d.,]*/g) || []).filter(w => !near.has(w)).map(w => w.slice(0, 5))), one1 = t => flat(String(t).normalize('NFKD')).replace(/^[^a-z]*(?:(?:breaking|official|just in|new|stat):)?[^a-z]*/, '').split('\n')[0], mineW = W(text), first3 = t => one1(t).split(' ').slice(0, 4).join(' ');
+if (a.kind !== 'quote' && (s.twin || []).some(t => { const o = W(t), n = [...mineW].filter(w => o.has(w)).length / Math.max(1, Math.min(mineW.size, o.size)); return n > .8 || n > .55 && first3(t) === first3(text); })) return stop('too close to the words of Fanalo FC');
 if (text.length < 35 || text.length > 268) return stop('the text has a wrong length: ' + text.length);
 const news = { id: s.id, src: s.src, link: s.link, kind: a.kind, players: P, first: s.first, words: (a.words || []).map(w => flat(w).trim()).filter(w => /^[a-z]{3,14}$/.test(w)).slice(0, 5), caption: text, ...(a.kind === 'cross' ? { other: clean(a.other), person: a.person !== false } : {}) };
 const bool = { type: 'boolean' }, str = { type: 'string' };

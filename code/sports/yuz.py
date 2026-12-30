@@ -4,7 +4,11 @@ import numpy as np,cv2
 from veri import D,get,roster
 M=D+'/yuz-model/'
 _d=cv2.FaceDetectorYN.create(M+'face_detection_yunet_2023mar.onnx','',(320,320),.6,.3,50);_r=cv2.FaceRecognizerSF.create(M+'face_recognition_sface_2021dec.onnx','')
-def faces(im,side=1600):   # bgr -> [(box x,y,w,h in the photo, detector score, feature)], biggest first
+import threading
+_L=threading.Lock()   # the portraits load four at a time, but the finder is one and not made for that: without the lock the runner crashed once (30 Dec 2026)
+def faces(im,side=1600):
+    with _L: return _faces(im,side)
+def _faces(im,side):   # bgr -> [(box x,y,w,h in the photo, detector score, feature)], biggest first
     h,w=im.shape[:2];s=min(1,side/max(h,w));a=cv2.resize(im,None,fx=s,fy=s,interpolation=cv2.INTER_AREA) if s<1 else im
     _d.setInputSize((a.shape[1],a.shape[0]));_,F=_d.detect(a);o=[]
     for f in F if F is not None else []:
