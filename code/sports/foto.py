@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor as T
 import numpy as np,cv2
 from PIL import Image
 from veri import g,get,once,D,flat,last,sport,now,season,races
-from yuz import faces,who,known,learn,alone,SURE,GAP
+from yuz import faces,who,known,learn,again,alone,SURE,GAP
 C=D+'/cache';os.makedirs(C,exist_ok=True);SEEN=D+'/yuz.json'
 NOT=re.compile(r'\b(mugshot|court(?:house|room)|arrest\w*|police|funeral|memorial|vigil|logo|graphic|illustration|podcast|statue|mural|wax|movie|premiere|gala|red carpet|draft|soccer|football|golf|basketball)\b',re.I)
 def search(name):   # press photos from every ESPN story about this person -> {key: {url, day, cap}}
@@ -31,6 +31,7 @@ def small(kv):   # the small web version of one photo
         except Exception: pass
     return kv[0],None
 def meet(name,S):   # somebody ESPN has no portrait of (Ben Shelton): learn the face once from captioned photos
+    if again(name): return print('portrait of',name,'loaded late')
     I=sorted([(k,v) for k,v in S.items() if v['day']>=since(name) and flat(name) in flat(v['cap']) and alone(v['cap'],name)],key=lambda x:x[1]['day'])[-30:];V=[]
     with T(6) as p: B=list(p.map(small,I))
     for (k,v),(_,b) in zip(I,B):

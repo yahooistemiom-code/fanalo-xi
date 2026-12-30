@@ -15,16 +15,20 @@ def portraits():
     P=D+'/portre.npz'
     if os.path.exists(P): z=np.load(P);return list(z['names']),z['v']
     from concurrent.futures import ThreadPoolExecutor as T
-    def one(r):
-        try:
-            a=cv2.imdecode(np.frombuffer(get('https://a.espncdn.com/i/headshots/%s/players/full/%s.png'%(r[1],r[2]),20,2),'u1'),cv2.IMREAD_UNCHANGED).astype('f4')
-            if a.shape[2]==4: k=a[...,3:]/255;a=a[...,:3]*k+200*(1-k)
-            f=faces(a[...,:3].astype('u1'));return r[0],f[0][2] if f else None
-        except Exception: return r[0],None
-    with T(4) as p: R=[x for x in p.map(one,roster()) if x[1] is not None]
+    with T(4) as p: R=[x for x in p.map(official,roster()) if x[1] is not None]
     if len(R)<60: raise Exception('only %d portraits'%len(R))
     n=[x[0] for x in R];v=np.array([x[1] for x in R]);np.savez(P,names=np.array(n),v=v);return n,v
+def official(r):   # ESPN's own portrait of one person
+    try:
+        a=cv2.imdecode(np.frombuffer(get('https://a.espncdn.com/i/headshots/%s/players/full/%s.png'%(r[1],r[2]),25,4),'u1'),cv2.IMREAD_UNCHANGED).astype('f4')
+        if a.shape[2]==4: k=a[...,3:]/255;a=a[...,:3]*k+200*(1-k)
+        f=faces(a[...,:3].astype('u1'));return r[0],f[0][2] if f else None
+    except Exception: return r[0],None
 _P=None
+def again(name):   # his portrait did not load when the list was made
+    global _P;r=next((r for r in roster() if r[0]==name),None);v=r and official(r)[1]
+    if v is None or v is False: return False
+    _P=(list(_P[0])+[name],np.vstack([_P[1],v[None]]));np.savez(D+'/portre.npz',names=np.array(_P[0]),v=_P[1]);return True
 def who(v,top=3):
     global _P;_P=_P or portraits();n,V=_P;s=V@v;i=np.argsort(-s)[:top];return [(str(n[k]),round(float(s[k]),3)) for k in i]
 def known(name):

@@ -1,5 +1,5 @@
 # The photo stays a photo: one person whole and in the middle, our flat emblem top left. The rules are the owner's (27 and 29 Dec 2026).
-import os,time,numpy as np,cv2
+import re,os,time,numpy as np,cv2
 from PIL import Image
 from veri import D
 from foto import photos,fits,note,C
@@ -42,7 +42,7 @@ def sides(M,k,t,Hc):   # inside these rows: left end, right end, middle of the w
 def picture(url): note(url);return np.asarray(Image.open(C+'/'+url.split('/')[-1][:-4]+'.jpg').convert('RGB'))
 def find(F,name,words):   # the one face of this person: sure by likeness, or a little less sure and named alone by the agency
     me=[f for f in F if is_him(f[2],name)] or [f for f in F if maybe(f[2],name,words)];return me[0] if len(me)==1 else None
-def frame(url,name,ratio=.8,want=(.17,.18,.19,.2,.155,.21,.14,.222,.235,.125,.247,.26,.29),need=900,emblem=True):   # -> (score, picture) or (None, why)
+def frame(url,name,ratio=.8,want=(.17,.18,.19,.2,.155,.21,.14,.222,.235,.125,.247,.26,.29),need=900,emblem=True,loose=False):   # -> (score, picture) or (None, why); loose: a little less air above the head or on one side, only when a star has no better photo
     w_=note(url)[1];A=picture(url);h,w=A.shape[:2];F=faces(A[...,::-1].copy());me=find(F,name,w_)
     if not me: return None,'face check: not surely this person'
     x,y,fw,s=me[0];cx=x+fw/2;k=sharp(A,x,y,fw,s)
@@ -64,12 +64,12 @@ def frame(url,name,ratio=.8,want=(.17,.18,.19,.2,.155,.21,.14,.222,.235,.125,.24
             t=min(max(0,top),h-Hc);head=(y-.42*s-t)/Hc;x0,x1,g0=sides(M,k_,t,Hc);mid=(x0+x1)/2;whole=x1-x0<=.955*Wc
             if not whole: mid=min(max(mid,cx-.09*Wc),cx+.09*Wc)   # a close-up: both arms leave the picture, the same on both sides
             l=min(max(0,mid-Wc/2),w-Wc);off=abs(l+Wc/2-mid)/Wc;a,z=(x0-l)/Wc,(l+Wc-x1)/Wc
-            if whole and (min(a,z)<.012 or abs(a-z)>.05): why='not the same air on both sides (%.2f, %.2f)'%(a,z);LOG.append((ratio,round(f,3),why));continue
+            if whole and (min(a,z)<.012 or abs(a-z)>(.12 if loose else .05)): why='not the same air on both sides (%.2f, %.2f)'%(a,z);LOG.append((ratio,round(f,3),why));continue
             if whole and abs(g0-l-Wc/2)>.09*Wc: why='one arm reaches far out (%.2f)'%((g0-l)/Wc);LOG.append((ratio,round(f,3),why));continue
-            if not whole and (max(a,z)>-.01 or abs(a-z)>.2): why='one arm in, the other one out (%.2f, %.2f)'%(a,z);LOG.append((ratio,round(f,3),why));continue
+            if not whole and ((max(a,z)>.08 or min(a,z)<-.14) if loose else (max(a,z)>-.01 or abs(a-z)>.2)): why='one arm in, the other one out (%.2f, %.2f)'%(a,z);LOG.append((ratio,round(f,3),why));continue
             if whole and (x0<=2/k_ and l<=2 or x1>=w-2/k_ and l+Wc>=w-2): why='the photo itself cuts an arm';LOG.append((ratio,round(f,3),why));continue
-            if off>.02 or abs(cx-l-Wc/2)>(.15 if whole else .1)*Wc: why='would not stand in the middle';LOG.append((ratio,round(f,3),why));continue
-            if head<.03: why='no air above the head';LOG.append((ratio,round(f,3),why));continue
+            if off>(.065 if loose else .02) or abs(cx-l-Wc/2)>(.15 if whole else .1)*Wc: why='would not stand in the middle';LOG.append((ratio,round(f,3),why));continue
+            if head<(.012 if loose else .03): why='no air above the head';LOG.append((ratio,round(f,3),why));continue
             if head>.26: why='would stand too low';LOG.append((ratio,round(f,3),why));continue
             O=[q for q in F if q is not me and l<q[0][0]+q[0][2]/2<l+Wc and t<q[0][1]+q[0][3]/2<t+Hc]
             if any(q[0][3]>.62*s and clear(q) for q in O): why='another big face in the picture';LOG.append((ratio,round(f,3),why));continue
@@ -120,17 +120,19 @@ def corner(A,M,k,l,t,W,Hc):   # -> (white or black, how far down): the emblem to
 def mark(im):
     c,d=im.info.get('spot') or ('white',MARK[1]);im=im.convert('RGBA');x,y,z=int(MARK[0]*im.width),int(d*im.width),int(MARK[2]*im.width);m=Image.open(H+'/assets/fanalo_%s.png'%c).convert('RGBA');m=m.crop(m.getbbox());m=m.resize((z,int(z*m.height/m.width)),Image.LANCZOS);im.alpha_composite(m,(x,y));return im.convert('RGB')
 def best(name,used=(),day=None,words=(),ratio=.8,logo=True,look=5,good=1.45):   # the best of the first good photos -> (picture, key)
-    R=[]
-    for p in photos(name,used,day,words):
-        if time.time()>END[0]: break
-        try:
-            no=fits(p,name,day)
-            if no: print('  ',p['key'],no);continue
-            r,no=frame(p['url'],name,ratio,emblem=logo)
-        except Exception as e: print('  ',p['key'],type(e).__name__,str(e)[:80]);continue
-        if not r: print('  ',p['key'],no);continue
-        print('  ',p['key'],'ok %.2f'%r[0],r[1].size);R.append((r[0],p['key'],r[1]))
-        if len(R)==look or r[0]>=good: break
+    R=[];near=[]
+    for loose in(False,True):   # the cut-outs of the first round are kept: a second, milder look at the nearly good ones costs a second each
+        if loose and R: break
+        for p in (near[:8] if loose else photos(name,used,day,words)):
+            if time.time()>END[0]: print('out of time');break
+            try:
+                no='' if loose else fits(p,name,day);r=None
+                if not no: r,no=frame(p['url'],name,ratio,emblem=logo,loose=loose)
+            except Exception as e: r,no=None,'%s %s'%(type(e).__name__,str(e)[:80])
+            print('  ',p['key'],('ok %.2f %s%s'%(r[0],r[1].size,' (milder)' if loose else '')) if r else no)
+            if r: R.append((r[0],p['key'],r[1]))
+            elif not loose and re.match('no air above|not the same air|would not stand in the middle|one arm in',no): near.append(p)
+            if len(R)==look or r and r[0]>=good: break
     if not R: print('no clean photo of',name);return None
     _,k,im=max(R,key=lambda x:x[0]);return (mark(im) if logo else im),k
 def moment(names,used=(),day=None,words=()):   # one photo with all of them, from the day of the story
