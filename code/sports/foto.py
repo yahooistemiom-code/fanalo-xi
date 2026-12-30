@@ -11,6 +11,7 @@ BASE=r'mugshot|court(?:house|room)|arrest\w*|police|funeral|memorial|vigil|logo|
 OTHER={'f1':'|soccer|football|golf|basketball','tennis':'|soccer|football|golf|basketball','golf':'|soccer|football|basketball','football':'|arriv\\w*|outfit|jersey swap|shirt number|warm-?ups?|world cup|friendly|legends?|charity|awards?','nba':r'|arriv\w*|outfit|tunnel|jersey swap|media day|all-star|olympic\w*|team usa|summer league|street clothes|bench|sidelines?|warm-?ups?|parade'}
 _N={}
 def NOT(name): k=sport(name) or 'f1';return _N.setdefault(k,re.compile(r'\b(%s)\b'%(BASE+OTHER[k]),re.I))
+WIDE=[False]  # True: nothing good from this season, then up to a year older, still in the shirt of the same team
 ANY=[False]   # True: no photo in the shirt of today, a story of that very moment may show him in another one
 def search(name,more=()):   # press photos from every ESPN story about this person -> {key: {url, day, cap}}
     o={}
@@ -28,7 +29,7 @@ def search(name,more=()):   # press photos from every ESPN story about this pers
 def since(name):   # first day of photos that still look like today: a driver in the overall of this season's team, a tennis player of the last 12 months
     y=season();k=sport(name)
     if k in PATH:
-        s=shirt(name);return s[1] if s else (now()-datetime.timedelta(200)).strftime('%Y%m%d')
+        s=shirt(name);y1=(now()-datetime.timedelta(365)).strftime('%Y%m%d');return (min(s[1],y1) if WIDE[0] else s[1]) if s else (now()-datetime.timedelta(200)).strftime('%Y%m%d')
     if k!='f1': return '%d%s'%(now().year-1,now().strftime('%m%d'))
     return '%d0125'%y if races(y) else '%d0125'%(y-1)
 SAD=re.compile(r'\b(?:loses?|lost|loss|losing|defeat(?:ed)? (?:by|to|against)|dejected|frustrat\w*|sad|injur\w*|retires|medical|smash\w*|argu\w*)\b',re.I)

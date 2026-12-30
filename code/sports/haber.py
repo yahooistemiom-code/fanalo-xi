@@ -14,9 +14,11 @@ def news(n,used=()):
     near=(day(-2),day(0));p=None
     if kind in('moment','look','result','record'): p=kare.best(P[0],used,near,words,look=2,good=1.2)   # these live from the picture of that very day
     if not p and kind!='look': p=kare.best(P[0],used,None,words,look=2,good=1.2,plain='calm' if kind=='news' or kind=='result' and re.search(r'\b(out|lost|loses|beaten|knocked)\b',n['caption'].split('\n')[0]) else 'win' if kind in('result','record','moment') else False)   # otherwise a chosen photo, without the trophy of another event
-    if not p and sport(P[0]) in PATH and kind!='look':   # nothing in his team's shirt: his country's shirt or a suit is right too
+    if not p and sport(P[0]) in PATH and kind!='look':   # first a photo of last season in the shirt of the same team, then his country's shirt or a suit
         import foto
-        foto.ANY[0]=True
-        try: p=kare.best(P[0],used,None,words,look=2,good=1.2,plain='calm' if kind=='news' else True)
-        finally: foto.ANY[0]=False
+        for flag in(foto.WIDE,foto.ANY):
+            flag[0]=True
+            try: p=kare.best(P[0],used,None,words,look=2,good=1.2,plain='calm' if kind=='news' else True)
+            finally: flag[0]=False
+            if p: break
     return p and dict(out(key,P,[p],n['caption']),faces=P[:1])
