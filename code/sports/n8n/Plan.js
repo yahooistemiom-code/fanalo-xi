@@ -16,6 +16,8 @@ if (job.slot === 'repost') return [{ json: { ...job, dry: !!job.dry } }];
 if (job.slot === 'plan') return [{ json: { slot: 'plan', dry: !!job.dry, job: { ...base, ...job.job, resume: $execution.resumeUrl } } }];
 // the mix: most of it football and basketball; Formula 1, tennis and golf together one story a day (their big results come on top)
 if (job.slot === 'news') { const sp = r => (String(r.k).match(/^haber:[a-z]+:([a-z0-9]+)\./) || [])[1], n = L => mine.filter(r => L.includes(sp(r))).length; if (/^(football|nba)$/.test(job.article.sport) ? n([job.article.sport]) >= (job.article.sport === 'nba' ? 2 : 3) : n(['f1', 'tennis', 'golf']) >= 1) return []; }
+if (job.slot === 'news' && job.article.src === 'fc' && mine.filter(r => /\.fc-/.test(r.k)).length >= 2) return [];   // we are no second Fanalo FC
 // the same person once in 12 hours, the same story never again
 if (rows.some(r => String(r.story) === String(job.article.id)) || list(.5).some(r => flat(parse(r)[0]) === flat(job.article.who[0]))) return [];
-return [{ json: { slot: 'news', article: { ...job.article, night }, base, dry: !!job.dry } }];
+return [{ json: { slot: 'news', article: { ...job.article, night }, base: { ...base, used: [...new Set([...base.used, ...(job.article.taken || [])])] },   // never the photo our football or basketball account has just shown
+  dry: !!job.dry } }];
