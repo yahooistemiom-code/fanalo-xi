@@ -39,7 +39,7 @@ for (const [lg, sport] of [['soccer/all', 'football'], ['basketball/nba', 'nba']
 } catch (e) { log.push(lg + ': ' + e.message); }
 // what our football desk has posted: it reads far more sources than we do. Taken 20 minutes later, in other words and with another photo; its table is only read
 const table = n => { try { return $(n).all().map(x => x.json); } catch (e) { log.push(n + ': ' + e.message); return []; } }, same = n => STAR.find(q => flat(q) === flat(n)), FC = table('Football posts').filter(r => r.durum === 'YAYINDA' && r.metin && r.tweet), taken = [...new Set([...table('Basketball posts').map(r => String(r.players || '')), ...FC.map(r => r.foto_url + ' ' + r.foto)].flatMap(t => t.match(/\br\d{6,}(?:_\d+)?/g) || []))], toldFC = n => FC.filter(r => now - Number(r.atildi_ms) < 8 * 36e5 && flat(String(r.metin).normalize('NFKD')).includes(last(n))).map(r => String(r.metin).normalize('NFKD').slice(0, 300)).slice(0, 3);
-const fromFC = FC.filter(r => r.tur === 'haber' && ['kesin', 'resmi', 'anlasma'].includes(r.kesinlik) && r.baslik && /^https?:/.test(r.kaynak) && !/reportedly|per reports/i.test(r.baslik) && now - Number(r.atildi_ms) > 20 * 6e4 && now - Number(r.atildi_ms) < 60 * 6e4 && now - Number(r.ilk_ms) < 4 * 36e5).map(r => ({ src: 'fc', sport: 'football', id: 'football.fc-' + r.kimlik, link: String(r.kaynak), title: String(r.baslik), about: '', text: '', at: Math.max(Number(r.ilk_ms) || 0, now - 58 * 6e4), who: [...new Set(String(r.kisi).split('|').map(same).filter(Boolean))] })).filter(x => x.who.length);
+const fromFC = FC.filter(r => r.tur === 'haber' && ['kesin', 'resmi', 'anlasma'].includes(r.kesinlik) && r.baslik && /^https?:/.test(r.kaynak) && !/reportedly|per reports/i.test(r.baslik) && now - Number(r.atildi_ms) > 20 * 6e4 && now - Number(r.atildi_ms) < 110 * 6e4 && now - Number(r.ilk_ms) < 4 * 36e5).map(r => ({ src: 'fc', sport: 'football', id: 'football.fc-' + r.kimlik, link: String(r.kaynak), title: String(r.baslik), about: '', text: '', at: Math.max(Number(r.ilk_ms) || 0, now - 58 * 6e4), who: [...new Set(String(r.kisi).split('|').map(same).filter(Boolean))] })).filter(x => x.who.length);
 items.push(...fromFC);
 const load = async L => { const R = await Promise.allSettled(L.map(feed)); L.forEach((s, i) => { if (R[i].status === 'fulfilled') { items.push(...R[i].value); if (!R[i].value.length) log.push(s + ': empty'); } else log.push(s + ': ' + String((R[i].reason || {}).message).slice(0, 60)); }); };
 await load(Math.floor(now / 18e4) % 2 && !first ? FAST : Object.keys(FEEDS));
@@ -47,7 +47,11 @@ if (first) { for (const x of items) seen.add(x.id); log.push('first look: ' + it
 else {
   const fresh = items.filter(x => !seen.has(x.id) && now - x.at > -10 * 6e4 && now - x.at < 120 * 6e4).sort((a, b) => b.at - a.at);
   for (const x of items) if (now - x.at >= 120 * 6e4) seen.add(x.id);
-  for (const x of fresh) {
+  // within an hour of the last post nothing is asked and nothing is marked as seen: the story waits instead of being lost (six were lost on 30 Dec 2026)
+  const posted = Math.max(0, ...rows.filter(r => !['state', 'hold'].includes(r.k)).map(r => Number(r.at) || 0)), waits = now - posted < 61 * 6e4, dark = ny.hour >= 1 && ny.hour < 6;
+  if (waits && fresh.length) log.push(fresh.length + ' new stories wait for the hour after the last post');
+  for (const x of waits ? [] : fresh) {
+    if (dark && !/^(football|nba)$/.test(x.sport)) continue;   // the other sports wait for the morning
     if ((st.asks || 0) >= 45 || jobs.length >= 2) break;
     seen.add(x.id);
     const K = kindOf(x.title).filter(k => k !== 'cross' || !OF[x.sport]); if (!OF[x.sport] && !K.includes('cross') && WORLD.test(flat(x.about))) K.push('cross');   // inside football and basketball every story names a famous club: that alone is nothing
