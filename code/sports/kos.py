@@ -69,6 +69,14 @@ def sheet(jobs):   # test only: the posts of several jobs side by side, with the
         t=time.time();WHY.clear();n=0
         import datetime;veri.NOW[0]=datetime.datetime.fromisoformat(j['asof']+'+00:00') if j.get('asof') else None;veri._M.clear()
         with contextlib.redirect_stdout(B):
+            if j.get('faces'):   # which of our stars has no face to check against, and can it be learned
+                import foto
+                from yuz import known
+                F=[x for v in(veri.NAMES['football'],veri.NAMES['nba'],veri.NAMES['golf']) for x in v if not known(x)];T.append('no portrait: %s'%F)
+                for x in F[j['faces'][0]:j['faces'][1]]:
+                    try: foto.meet(x,foto.search(x,()))
+                    except Exception as e: print(x,type(e).__name__,str(e)[:80])
+                continue
             for r in posts(j):
                 if j.get('yan'): import arka;r=arka.add(r,j['yan'])
                 b=Image.new('RGB',(648,810),'white')
