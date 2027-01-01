@@ -63,7 +63,7 @@ def shots(name,used,day,words,most=26,club=False):   # club: an emblem stands be
     o={}
     for wide in (None,foto.WIDE,foto.ANY):
         if wide is not None:
-            if len(o)>=16 or sport(name) not in PATH or club and wide is foto.ANY: break
+            if len(o)>=(4 if wide is foto.ANY else 16) or sport(name) not in PATH or club and wide is foto.ANY: break   # the shirt of the country only when there is hardly another photo
             wide[0]=True
         try:
             L=[p for p in foto.photos(name,used,day,words) if p['key'] not in o][:most]
