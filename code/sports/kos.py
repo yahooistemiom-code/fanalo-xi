@@ -31,6 +31,11 @@ def together(im,names):   # a moment: as many clear faces as people in the story
     from yuz import faces,who
     a=np.asarray(im)[...,::-1].copy();F=[f for f in faces(a,1620) if f[1]>.7];F=[f for f in F if f[0][3]>.45*F[0][0][3]] if F else [];ok=any(who(f[2],1)[0][0] in names and who(f[2],1)[0][1]>=.42 for f in F)
     return [] if ok and min(2,len(names))<=len(F)<=5 and min(a.shape[:2])>=680 else ['the group is not clear any more (%d faces)'%len(F)]
+def seen(r):   # a card of the football desk's box: its own gates measured the place; here only that this person is on it
+    import numpy as np
+    from yuz import faces,who
+    a=np.asarray(r['imgs'][0])[...,::-1].copy();F=[f for f in faces(a,1620) if f[0][3]>.09*a.shape[0]];n=r['faces'][0]
+    return [] if F and any(who(f[2],1)[0][0]==n and who(f[2],1)[0][1]>=.34 for f in F[:2]) else ['no clear face of '+n]
 def words(t):
     bad=[];n=sum(2 if ord(c)>0x10ff and not 0x2010<=ord(c)<=0x201f else 1 for c in t)   # as X counts
     if not 20<=n<=278: bad.append('text length %d'%n)
@@ -54,7 +59,8 @@ def posts(job):
                     if r['key'] in a: bad=['already shown']
                     else:
                         bad=words(r['text'])
-                        if not bad: bad=together(r['imgs'][0],r['group']) if r.get('group') else [b for i,m in zip(r['imgs'],r['faces']) for b in look(i,m)]
+                        if not bad and r.get('box'): bad=seen(r)
+                        elif not bad: bad=together(r['imgs'][0],r['group']) if r.get('group') else [b for i,m in zip(r['imgs'],r['faces']) for b in look(i,m)]
                         if bad: u.update(r['photos'])
                     if bad: print('REFUSED',r['key'],bad);WHY.append('%s %s'%(r['key'],bad[0]));continue
                     n+=1;yield r
@@ -64,7 +70,7 @@ def jpg(im): o=io.BytesIO();im.convert('RGB').save(o,'JPEG',quality=92,subsampli
 def sheet(jobs):   # test only: the posts of several jobs side by side, with their words; nothing is posted
     from PIL import Image
     import kare
-    I=[];T=[];B=io.StringIO();kare.END[0]=time.time()+660
+    I=[];T=[];FULL=[];B=io.StringIO();kare.END[0]=time.time()+660
     for j in jobs:
         t=time.time();WHY.clear();n=0
         import datetime;veri.NOW[0]=datetime.datetime.fromisoformat(j['asof']+'+00:00') if j.get('asof') else None;veri._M.clear()
@@ -83,11 +89,14 @@ def sheet(jobs):   # test only: the posts of several jobs side by side, with the
                 if len(r['imgs'])==2:
                     for q,i in enumerate(r['imgs']): b.paste(i.resize((321,401),Image.LANCZOS),(q*327,0))
                 else: i=r['imgs'][0].copy();i.thumbnail((648,810));b.paste(i,((648-i.width)//2,0))
-                I.append(b);T.append('%s %ds\n%s'%(r['key'],time.time()-t,r['text']));n+=1
+                I.append(b);FULL.extend(r['imgs']);T.append('%s %ds\n%s'%(r['key'],time.time()-t,r['text']));n+=1
                 if n>=j.get('n',1): break
         if not n: T.append('NOTHING %s: %s'%(j,'; '.join(WHY)))
     c=min(4,max(1,len(I)));S=Image.new('RGB',(658*c,820*max(1,-(-len(I)//c))),'white')
     for i,im in enumerate(I): S.paste(im,(658*(i%c),820*(i//c)))
+    z=next((j['full'] for j in jobs if j.get('full')),0)
+    if z and FULL:   # one picture in its real size
+        S=FULL[min(z,len(FULL))-1]
     return dict(ok=True,key='sheet',players=[],photos=[],text='\n\n'.join(T),log=B.getvalue()[-7000:],jpg=jpg(S))
 def run(job):
     models();veri.roster()
