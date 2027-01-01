@@ -49,6 +49,7 @@ def posts(job):
     def one(f):
         r=f()
         if r: yield r
+        else: WHY.insert(0,'no fitting photo')   # n8n reads this and asks Google
     near=job.get('near',True)
     G=dict(race=lambda:one(lambda:sonuc.race(job['day'],u,near)),match=lambda:one(lambda:sonuc.match(job['tour'],job['match'],job['day'],u,near)),pair=lambda:ikili.pair(a,z,u,job.get('only')),news=lambda:one(lambda:haber.news(job['news'],u)))
     for t in job['try']:
