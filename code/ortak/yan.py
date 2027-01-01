@@ -6,7 +6,7 @@ from PIL import Image,ImageDraw
 RING=10/1440
 def place(M,face,kind,shape,pface=None,seen=None):   # M: his cut-out (0..255), face: (x,y,w,h) in pixels, shape(d) -> (size, mask) -> (left, top, d) or None
     H,W=M.shape;U=min(W,H*.8);x,y,w,h=face;best=None
-    for k in ((.44,.42,.40,.38,.36,.34) if kind=='photo' else (.40,.38,.36,.34,.32,.30,.28)):   # logos a little smaller (Derin, 1 Jan 2027: .48 stood too big)
+    for k in ((.44,.43,.42,.41) if kind=='photo' else (.42,.41,.40,.39,.38)):   # never smaller than this: no room = None, and the caller slides the man aside or takes another photo, as FC does (Derin, 1 Jan 2027, on the small ones: "Armalar kucuk, FC'ye benzemiyor"; FC's ring is 41-44 %; a logo of .48 stood too big)
         d=int(k*U);(pw,ph),mask=shape(d);l=int(W-.045*U-pw)
         if x+w-l>.2*pw: continue   # it would stand behind his face
         for t in range(int(.035*H),int(.2*H),max(8,H//75)):
@@ -26,7 +26,7 @@ def logo(im,M,face,logos):   # logos: transparent pictures of the same emblem (n
     for g in logos:
         g=g.convert('RGBA');g=g.crop(g.getbbox());memo={}
         def size(d,g=g,memo=memo):
-            if d not in memo: z=min(d/g.width,1.06*d/g.height);p=g.resize((int(g.width*z),int(g.height*z)),Image.LANCZOS);memo[d]=(p,np.asarray(p)[...,3]>200)
+            if d not in memo: z=min(1.2*d/g.width,1.06*d/g.height,d/(g.width*g.height)**.5*1.03);p=g.resize((int(g.width*z),int(g.height*z)),Image.LANCZOS);memo[d]=(p,np.asarray(p)[...,3]>200)
             return memo[d]
         def clear(l,t,d,ret=False):   # how much of the emblem differs from the ground behind it
             p,m=size(d);q=np.asarray(p).astype(float)[...,:3][m];b=A[t:t+p.height,l:l+p.width][m];v=(np.sqrt(((q-b)**2).sum(1))>90).mean();return v if ret else v>=.4   # measured on all 30 clubs: the darkest (Bucks, Spurs, .43) are still plain to see

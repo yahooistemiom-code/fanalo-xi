@@ -95,7 +95,7 @@ def takim(a,rest,used):   # one man against a whole team
 def seri(a,rest,used):
     import arka
     for o in F.streak(a,rest,used,plain=solo):   # the story is the club: its emblem stands behind him
-        o['imgs']=[arka.logo((o['imgs'][0],''),o['players'][0],o['key'].split(':')[1])[0]];yield o
+        o['imgs']=[arka.logo((o['imgs'][0],(o.get('photos') or [''])[0]),o['players'][0],o['key'].split(':')[1])[0]];yield o
 def sicak(a,rest,used):   # five games on fire, told as a list
     for r in sorted(season()[:40],key=lambda r:fame(r['name'])):
         n=r['name'];key='sicak:'+n
