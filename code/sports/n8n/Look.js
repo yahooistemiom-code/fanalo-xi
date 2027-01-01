@@ -48,10 +48,9 @@ else {
   const fresh = items.filter(x => !seen.has(x.id) && now - x.at > -10 * 6e4 && now - x.at < 120 * 6e4).sort((a, b) => b.at - a.at);
   for (const x of items) if (now - x.at >= 120 * 6e4) seen.add(x.id);
   // within an hour of the last post nothing is asked and nothing is marked as seen: the story waits instead of being lost (six were lost on 30 Dec 2026)
-  const posted = Math.max(0, ...rows.filter(r => !['state', 'hold'].includes(r.k)).map(r => Number(r.at) || 0)), waits = now - posted < 61 * 6e4, dark = ny.hour >= 1 && ny.hour < 6;
+  const posted = Math.max(0, ...rows.filter(r => !['state', 'hold'].includes(r.k)).map(r => Number(r.at) || 0)), waits = now - posted < 61 * 6e4;
   if (waits && fresh.length) log.push(fresh.length + ' new stories wait for the hour after the last post');
   for (const x of waits ? [] : fresh) {
-    if (dark && !/^(football|nba)$/.test(x.sport)) continue;   // the other sports wait for the morning
     if ((st.asks || 0) >= 45 || jobs.length >= 2) break;
     seen.add(x.id);
     const K = kindOf(x.title).filter(k => k !== 'cross' || !OF[x.sport]); if (!OF[x.sport] && !K.includes('cross') && WORLD.test(flat(x.about))) K.push('cross');   // inside football and basketball every story names a famous club: that alone is nothing

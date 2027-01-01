@@ -4,9 +4,10 @@ if (!rows.length) throw new Error('the list of shown posts could not be read');
 const job = $('Order').isExecuted ? $('Order').first().json : { slot: 'plan', dry: true, job: { try: ['pair'] } }, ny = DateTime.now().setZone('America/New_York');
 const list = d => rows.filter(r => !['state', 'hold'].includes(r.k) && Date.now() - Number(r.at) < d * 864e5).sort((a, b) => Number(b.at) - Number(a.at));
 const parse = r => { try { return JSON.parse(r.players || '[]'); } catch (e) { return []; } }, photo = p => /^r\d+/.test(p), flat = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const mine = list(20 / 24).filter(r => !/^repost:/.test(r.k)), night = ny.hour >= 1 && ny.hour < 6, star = job.slot === 'result' && /^(football|nba)$/.test(job.sport || '');   // basketball ends late: until 1:00 it is still day, a star's night may come until 2:00
+const mine = list(20 / 24).filter(r => !/^repost:/.test(r.k)), night = false,   // news goes out when it breaks, day and night (the owner, 1 Jan 2027: "suandan itibaren basla")
+   star = job.slot === 'result' && /^(football|nba)$/.test(job.sport || '');   // basketball ends late: until 1:00 it is still day, a star's night may come until 2:00
 const base = { avoid: list(60).map(r => r.k), used: [...new Set(list(30).flatMap(parse).filter(photo))], rest: [...new Set(list(3).flatMap(parse).filter(p => !photo(p)))] };
-// At most four posts a day, a fifth only for a result. 6:00-1:00 in Toronto (the European morning is the hour of football news), at night only a big result.
+// At most four posts a day, a fifth only for a result. Day and night alike.
 if (job.slot !== 'repost' && mine.length >= (job.slot === 'result' && (job.big || star) ? 5 : 4)) return [];
 if (night && !(job.slot === 'result' && job.big) && !(star && ny.hour < 2) && !(job.slot === 'news' && /^(football|nba)$/.test(job.article.sport))) return [];   // at night Read.js lets only a giant story through
 const sp = r => (String(r.k).match(/^haber:[a-z]+:([a-z0-9]+)\./) || [])[1] || (/^sonuc:nba/.test(r.k) ? 'nba' : /^sonuc:fb/.test(r.k) ? 'football' : ''), n = L => mine.filter(r => L.includes(sp(r))).length;
