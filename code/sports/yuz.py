@@ -42,7 +42,7 @@ def learn(name,V):   # no official portrait: the same face in at least four phot
     if name in n or len(V)<4: return False
     A=np.array([v for _,v in V]);S=A@A.T;i=int(np.argmax((S>.45).sum(1)));k=np.where(S[i]>.45)[0];m=A[k].mean(0);m/=np.linalg.norm(m)
     q=W@m;j=int(q.argmax());print('   faces of %s: %d alike of %d, on %d days, nearest portrait %s %.2f'%(name,len(k),len(V),len({V[j_][0] for j_ in k}),n[j],q[j]))
-    if len({V[j][0] for j in k})<4 or len(k)<.5*len(V) or q.max()>.4: return False
+    if len({V[j][0] for j in k})<4 or len(k)<.5*len(V) or q.max()>.5: return False   # above .5 it would be somebody we know already. It was .4: a mean of many photos lies near everybody, Yamal, Bellingham, Saka and five more were never learned (.40 to .44, 1 Jan 2027)
     _P=(list(n)+[name],np.vstack([W,m[None]]));np.savez(D+'/portre.npz',names=np.array(_P[0]),v=_P[1]);return True
 SURE,GAP=.50,.10
 def is_him(v,name): w=who(v,2);return w[0][0]==name and (w[0][1]>=SURE and w[0][1]-w[1][1]>=GAP or w[0][1]>=.42 and w[0][1]-w[1][1]>=.18)
