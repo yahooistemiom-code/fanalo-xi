@@ -11,8 +11,9 @@ from foto import C
 H=os.path.dirname(os.path.abspath(__file__));FC=H+'/../fc';PY=os.environ.get('FC_PY','');BOX=[None]
 def box():   # FC's folder once per run; the emblems of the NBA beside the football ones; our logo as small as on every other Sports picture
     if BOX[0]: return BOX[0]
-    d=tempfile.mkdtemp()+'/fc';shutil.copytree(FC,d);p=d+'/kart/klasik.mjs';s=open(p).read();a='.logo{left:54px;top:50px;width:78px}'
-    if a in s: open(p,'w').write(s.replace(a,'.logo{left:54px;top:52px;width:74px}'))
+    d=tempfile.mkdtemp()+'/fc';shutil.copytree(FC,d)
+    for f in('klasik','motor'):
+        p=d+'/kart/%s.mjs'%f;s=open(p).read();open(p,'w').write(re.sub(r'\.logo\{left:\d+px;top:\d+px;width:\d+px\}','.logo{left:54px;top:52px;width:74px}',s))
     L=H+'/../hoops/assets/logo/'
     for f in os.listdir(L):
         if f.endswith('.png'): shutil.copy(L+f,d+'/kart/arma/nba-'+f[:-4].lower()+'.png')
@@ -57,11 +58,12 @@ def face(name):   # our measured face of this person, in the box's own writing
     if not known(name): foto.photos(name)
     if not known(name): return None
     N,V=yuz._P;return base64.b64encode((V[list(N).index(name)]*127).round().astype('i1').tobytes()).decode()
-def shots(name,used,day,words,most=26):   # press photos that may stand for this person: date, team and caption are checked here, as for every Sports photo
+CALM=re.compile(r'\b(train(s|ing)|warm(s|ing)?[- ]?up|press conference|arriv\w+|bench|inspects?)\b',re.I)   # a photo from the match goes first
+def shots(name,used,day,words,most=26,club=False):   # club: an emblem stands beside this person, so no shirt of the country (Bellingham, 1 Jan 2027); press photos that may stand for this person: date, team and caption are checked here, as for every Sports photo
     o={}
     for wide in (None,foto.WIDE,foto.ANY):
         if wide is not None:
-            if len(o)>=8 or sport(name) not in PATH: break
+            if len(o)>=16 or sport(name) not in PATH or club and wide is foto.ANY: break
             wide[0]=True
         try:
             L=[p for p in foto.photos(name,used,day,words) if p['key'] not in o][:most]
@@ -69,7 +71,7 @@ def shots(name,used,day,words,most=26):   # press photos that may stand for this
                 try: return p if not foto.fits(p,name,day) else None
                 except Exception: return None
             with T(8) as x: G=[p for p in x.map(ok,L) if p]
-            for p in G: o.setdefault(p['key'],dict(u='file://'+C+'/'+p['key']+'.jpg',b=(p.get('cap') or '')[:110],s=''))
+            for p in G: o.setdefault(p['key'],dict(u='file://'+C+'/'+p['key']+'.jpg',b=(p.get('cap') or '')[:110],s='',on=0 if CALM.search(p.get('cap') or '') else 1))
         finally:
             if wide is not None: wide[0]=False
     print('   %s: %d photos for the box'%(name,len(o)));return list(o.values())[:most]
@@ -78,7 +80,7 @@ def card(n,P,used=(),pics=None,day=None,words=()):   # -> dict(t, imgs, photos) 
     t0=time.time();L=looks(n,P);two=any(k.get('two') for k in L);who=P[:1]+([n['ring']] if two else []);V=[face(x) for x in who]
     if V[0] is None: print('   box: no face of',P[0]);return None
     if two and V[1] is None: L=[k for k in L if not k.get('two')];who=who[:1];V=V[:1]
-    F=[pics if pics is not None else shots(P[0],used,day,words)]+[shots(x,used,None,()) for x in who[1:]]
+    F=[pics if pics is not None else shots(P[0],used,day,words,club=any(k.get('crest') for k in L))]+[shots(x,used,None,()) for x in who[1:]]
     if len(F)>1 and not F[1]: L=[k for k in L if not k.get('two')];F=F[:1];who=who[:1];V=V[:1]
     d=tempfile.mkdtemp();json.dump(dict(donus=None,klasik=True,adet=1,tur=2,bakis=False,sure=170,kisi=[dict(ad=x,v=[v]) for x,v in zip(who,V)],foto=F,kart=L),open(d+'/is.json','w'));print('   looks:',[k['t']+(':'+k['crest'] if k.get('crest') else '') for k in L])
     try: r=subprocess.run([PY,box()+'/kutu.py',d+'/is.json',d+'/o'],capture_output=True,text=True,timeout=330,env={**{k:v for k,v in os.environ.items() if k not in('JOB','PYTHONPATH','PYTHONHOME','LD_LIBRARY_PATH','pythonLocation')}})

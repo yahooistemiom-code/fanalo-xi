@@ -13,5 +13,5 @@ const len = [...String(x.text || '')].reduce((n, q) => n + (q.codePointAt(0) > 0
 if (len < 20 || len > 278 || /#|https?:|@|\?|undefined|null|NaN/.test(x.text)) return no('the text breaks a rule');
 if (!(x.size > 60000 && x.size < 4800000)) return no('picture size ' + x.size);
 if (j.first && Date.now() - j.first > 160 * 6e4) return no('not fresh any more');
-if (/^ikili:/.test(x.k) !== !!x.two) return no('two people need two pictures');
+if (/^ikili:/.test(x.k) && !x.two) return no('two people need two pictures');
 return [{ json: { ...x, go: true }, pairedItem: { item: 0 }, binary: c.binary }];
