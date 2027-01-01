@@ -2,7 +2,7 @@
 import re,datetime,unicodedata,html
 from veri import g,get,teams
 from ortak import *
-import duz
+import duz,arka
 BIG={'Stephen Curry','LeBron James','Kevin Durant','Kawhi Leonard','Damian Lillard','Jimmy Butler III','Ja Morant','Jaylen Brown','Kyrie Irving','Anthony Davis','Joel Embiid','Paul George','James Harden','Russell Westbrook','Klay Thompson','Draymond Green','Zion Williamson','Trae Young','Tyrese Haliburton','Jayson Tatum','Giannis Antetokounmpo','Luka Doncic','Nikola Jokic','Victor Wembanyama','Shai Gilgeous-Alexander','Devin Booker','Donovan Mitchell','Anthony Edwards','Jalen Brunson','Cooper Flagg'}
 API='https://content.core.api.espn.com/v1/sports/news/'
 flat=lambda t:unicodedata.normalize('NFKD',str(t)).encode('ascii','ignore').decode().lower()
@@ -29,10 +29,12 @@ def news(n,used=(),limit=90,check=True):
     if tr and team(P[0]) not in(tr['from'],tr['to']): raise Exception('the roster does not fit the trade: %s'%team(P[0]))
     if tr:
         y=true(P[0]);r=duz.best(P[0],used,tr['from'],quick=True)
-        return r and clean(n,P[:1],[r],n['caption']+('\n\nHe is averaging %.1f points this season.'%y['ppg'] if y else ''))
+        return r and clean(n,P[:1],[arka.logo(r,P[0],tr['to'])],n['caption']+('\n\nHe is averaging %.1f points this season.'%y['ppg'] if y else ''))
     if len(P)==2:
-        r=duz.best(P[0],used,ratio=.875,logo=False,quick=True);z=r and duz.best(P[1],used,ratio=.875,logo=False,quick=True)
-        if z: return clean(n,P,[r,z],n['caption'])
-    r=duz.best(P[0],used,quick=True)
+        r=duz.best(P[0],used,quick=True);z=r and duz.best(P[1],used,logo=False,quick=True);o=z and arka.ring(r,P[0],z,P[1])   # the second man in the ring behind him, as on FC (Derin, 1 Jan 2027)
+        if o: return dict(clean(n,P[:1],[(o,r[1])],n['caption']),players=P,photos=[r[1],z[1]])
+        return r and clean(n,P[:1],[r],n['caption'])
+    r=duz.best(P[0],used,quick=True);c=r and not n.get('quote') and arka.club(n['caption'],teams())
+    if c: r=arka.logo(r,P[0],c)
     return r and clean(n,P[:1],[r],n['caption'])
 def clean(n,P,R,text): return dict(key='%s:%s'%('soz' if n.get('quote') else 'news',n['id']),players=P,photos=[x[1] for x in R],imgs=[x[0] for x in R],html='',text=text,faces=P)

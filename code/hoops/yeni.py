@@ -93,7 +93,9 @@ def ogun(a,rest,used):   # years ago today: a monster night of a man who still p
 def takim(a,rest,used):   # one man against a whole team
     for o in F.team_man(a,rest,used,plain=solo): yield o
 def seri(a,rest,used):
-    for o in F.streak(a,rest,used,plain=solo): yield o
+    import arka
+    for o in F.streak(a,rest,used,plain=solo):   # the story is the club: its emblem stands behind him
+        o['imgs']=[arka.logo((o['imgs'][0],''),o['players'][0],o['key'].split(':')[1])[0]];yield o
 def sicak(a,rest,used):   # five games on fire, told as a list
     for r in sorted(season()[:40],key=lambda r:fame(r['name'])):
         n=r['name'];key='sicak:'+n

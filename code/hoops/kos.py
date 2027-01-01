@@ -37,7 +37,9 @@ def shot(page):
 def look(im,name):   # a finished clean photo: he is in it, whole, near the middle, and nobody else is as big
     import numpy as np
     from yuz import faces,who
-    a=np.asarray(im)[...,::-1].copy();h,w=a.shape[:2];F=faces(a,1620);me=[f for f in F if who(f[2],2)[0][0]==name and who(f[2],2)[0][1]>=.42];bad=[]
+    a=np.asarray(im)[...,::-1].copy();h,w=a.shape[:2];F=faces(a,1620);v=im.info.get('yan')
+    if v: F=[f for f in F if not(v[0]*w<f[0][0]+f[0][2]/2<(v[0]+v[2])*w and v[1]*h<f[0][1]+f[0][3]/2<(v[1]+v[3])*h)]   # the man in the ring was checked when he was put there
+    me=[f for f in F if who(f[2],2)[0][0]==name and who(f[2],2)[0][1]>=.42];bad=[]
     if len(me)!=1: return ['no clear face of '+name]
     x,y,q,s=me[0][0]
     if not .1*h<s<.27*h: bad.append('face size %.2f'%(s/h))
