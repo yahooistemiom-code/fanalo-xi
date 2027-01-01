@@ -7,7 +7,7 @@
      "interval": [
       {
        "field": "cronExpression",
-       "expression": "26 1,4,7,10,13,16,19,22 * * *"
+       "expression": "26 * * * *"
       }
      ]
     }
@@ -18,8 +18,8 @@
     0,
     0
    ],
-   "id": "f2567b6e-7204-4f99-a3cb-49a9b29b8cdb",
-   "name": "Every 3 hours"
+   "id": "3e90d7b5-8e9c-41a4-ae63-7ed85cd540ad",
+   "name": "Every hour"
   },
   {
    "parameters": {},
@@ -354,7 +354,7 @@
   }
  ],
  "connections": {
-  "Every 3 hours": {
+  "Every hour": {
    "main": [
     [
      {
