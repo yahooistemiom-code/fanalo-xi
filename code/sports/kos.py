@@ -70,6 +70,7 @@ def sheet(jobs):   # test only: the posts of several jobs side by side, with the
         import datetime;veri.NOW[0]=datetime.datetime.fromisoformat(j['asof']+'+00:00') if j.get('asof') else None;veri._M.clear()
         with contextlib.redirect_stdout(B):
             for r in posts(j):
+                if j.get('yan'): import arka;r=arka.add(r,j['yan'])
                 b=Image.new('RGB',(648,810),'white')
                 if len(r['imgs'])==2:
                     for q,i in enumerate(r['imgs']): b.paste(i.resize((321,401),Image.LANCZOS),(q*327,0))
