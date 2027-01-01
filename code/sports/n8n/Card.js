@@ -1,3 +1,6 @@
 const r = $json.body || {}, j = $('Job').first().json;
-if (!r.ok || !r.jpg) return [{ json: { ok: false, why: String(r.why || 'the picture did not come back in time').slice(0, 300), what: j.job.news ? j.job.news.caption : j.job.try.join() } }];
+// nothing good at ESPN: Google is asked once, at most four times a day (250 searches a month, shared with Fanalo Hoops). A group photo, a coach and Formula 1 are not searched
+const n = j.job.news, S = $getWorkflowStaticData('global'), today = new Date(Date.now() - 5 * 36e5).toISOString().slice(0, 10); if (S.day !== today) { S.day = today; S.asked = 0; }
+const ask = !r.ok && $runIndex === 0 && !!n && /^(football|nba|tennis|golf)\./.test(String(n.id)) && !/^(moment|cross|look)$/.test(n.kind) && /^no fitting photo|no clear face|face size|big face|edge|small picture|too dark/.test(String(r.why || '')) && S.asked < 4; if (ask) S.asked++;
+if (!r.ok || !r.jpg) return [{ json: { ok: false, ask, why: String(r.why || 'the picture did not come back in time').slice(0, 300), what: j.job.news ? j.job.news.caption : j.job.try.join() } }];
 return [{ json: { ok: true, text: r.text, k: r.key, players: JSON.stringify([...(r.players || []), ...(r.photos || [])]), story: j.job.news ? String(j.job.news.id) : '', at: Date.now(), two: !!r.jpg2, size: Buffer.from(r.jpg, 'base64').length }, pairedItem: { item: 0 }, binary: { data: await this.helpers.prepareBinaryData(Buffer.from(r.jpg, 'base64'), 'fanalo-sports.jpg', 'image/jpeg') } }];

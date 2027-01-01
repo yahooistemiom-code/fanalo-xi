@@ -42,7 +42,7 @@ def sides(M,k,t,Hc):   # inside these rows: left end, right end, middle of the w
 def picture(url): note(url);return np.asarray(Image.open(C+'/'+url.split('/')[-1][:-4]+'.jpg').convert('RGB'))
 def find(F,name,words):   # the one face of this person: sure by likeness, or a little less sure and named alone by the agency
     me=[f for f in F if is_him(f[2],name)] or [f for f in F if maybe(f[2],name,words)];return me[0] if len(me)==1 else None
-def frame(url,name,ratio=.8,want=(.17,.18,.19,.2,.155,.21,.14,.222,.235,.125,.247,.26,.29),tall=False,need=1080,emblem=True,loose=False):   # -> (score, picture) or (None, why); loose: a little less air above the head or on one side, only when a star has no better photo
+def frame(url,name,ratio=.8,want=(.17,.18,.19,.2,.155,.21,.14,.222,.235,.125,.247,.26,.29),tall=False,need=1080,emblem=True,loose=False,web=False):   # web: a photo from Google, there are few of them: small flaws pass, as on Fanalo Hoops; -> (score, picture) or (None, why); loose: a little less air above the head or on one side, only when a star has no better photo
     w_=note(url)[1];A=picture(url);h,w=A.shape[:2];F=faces(A[...,::-1].copy());me=find(F,name,w_)
     if not me: return None,'face check: not surely this person'
     x,y,fw,s=me[0];cx=x+fw/2;k=sharp(A,x,y,fw,s)
@@ -67,12 +67,12 @@ def frame(url,name,ratio=.8,want=(.17,.18,.19,.2,.155,.21,.14,.222,.235,.125,.24
             t=min(max(0,top),h-Hc);head=(y-.42*s-t)/Hc;x0,x1,g0=sides(M,k_,t,Hc);mid=(x0+x1)/2;whole=x1-x0<=.955*Wc
             if not whole: mid=min(max(mid,cx-.05*Wc),cx+.05*Wc)   # a close-up: both arms leave the picture, the same on both sides
             l=min(max(0,mid-Wc/2),w-Wc);off=abs(l+Wc/2-mid)/Wc;a,z=(x0-l)/Wc,(l+Wc-x1)/Wc
-            if whole and (min(a,z)<.012 or abs(a-z)>(.12 if loose else .05)): why='not the same air on both sides (%.2f, %.2f)'%(a,z);LOG.append((ratio,round(f,3),why));continue
-            if whole and abs(g0-l-Wc/2)>.09*Wc: why='one arm reaches far out (%.2f)'%((g0-l)/Wc);LOG.append((ratio,round(f,3),why));continue
-            if not whole and ((max(a,z)>.08 or min(a,z)<-.14) if loose else (max(a,z)>-.01 or abs(a-z)>(.2 if max(a,z)>-.06 else .45))): why='one arm in, the other one out (%.2f, %.2f)'%(a,z);LOG.append((ratio,round(f,3),why));continue
-            if whole and (x0<=2/k_ and l<=2 or x1>=w-2/k_ and l+Wc>=w-2): why='the photo itself cuts an arm';LOG.append((ratio,round(f,3),why));continue
-            if off>(.065 if loose else .02) or abs(cx-l-Wc/2)>(.08 if whole else .07)*Wc: why='would not stand in the middle';LOG.append((ratio,round(f,3),why));continue
-            if (crown-t)/Hc<(.012 if loose else .025): why='no air above the head';LOG.append((ratio,round(f,3),why));continue
+            if whole and (min(a,z)<(-.02 if web else .012) or abs(a-z)>(.14 if web else .12 if loose else .05)): why='not the same air on both sides (%.2f, %.2f)'%(a,z);LOG.append((ratio,round(f,3),why));continue
+            if whole and abs(g0-l-Wc/2)>(.12 if web else .09)*Wc: why='one arm reaches far out (%.2f)'%((g0-l)/Wc);LOG.append((ratio,round(f,3),why));continue
+            if not whole and ((max(a,z)>.05 or abs(a-z)>.26) if web else (max(a,z)>.08 or min(a,z)<-.14) if loose else (max(a,z)>-.01 or abs(a-z)>(.2 if max(a,z)>-.06 else .45))): why='one arm in, the other one out (%.2f, %.2f)'%(a,z);LOG.append((ratio,round(f,3),why));continue
+            if whole and not web and (x0<=2/k_ and l<=2 or x1>=w-2/k_ and l+Wc>=w-2): why='the photo itself cuts an arm';LOG.append((ratio,round(f,3),why));continue
+            if off>(.08 if web else .065 if loose else .02) or abs(cx-l-Wc/2)>(.1 if web else .08 if whole else .07)*Wc: why='would not stand in the middle';LOG.append((ratio,round(f,3),why));continue
+            if (crown-t)/Hc<(.006 if web else .012 if loose else .025): why='no air above the head';LOG.append((ratio,round(f,3),why));continue
             if head>.26: why='would stand too low';LOG.append((ratio,round(f,3),why));continue
             O=[q for q in F if q is not me and l<q[0][0]+q[0][2]/2<l+Wc and t<q[0][1]+q[0][3]/2<t+Hc]
             if any(q[0][3]>.62*s and clear(q) for q in O): why='another big face in the picture';LOG.append((ratio,round(f,3),why));continue
@@ -86,8 +86,10 @@ def frame(url,name,ratio=.8,want=(.17,.18,.19,.2,.155,.21,.14,.222,.235,.125,.24
             if not spot: why='no calm corner for the emblem';LOG.append((ratio,round(f,3),why));continue
             im=Image.fromarray(A[int(t):int(t+Hc),int(l):int(l+Wc)]);g=(1440,int(1440/ratio))
             if im.height>g[1]: im=im.resize(g,Image.LANCZOS)
+            if web and im.width<1080: im=im.resize((1080,int(1080/ratio)),Image.LANCZOS)
             im.info['spot']=spot;im.info['box']=(int(l),int(t),int(l+Wc),int(t+Hc));q=min(k,900)/900+.5*(1-abs(f-.18)/.1)-.12*sum(clear(q) for q in O)-2*off+.35*whole-3*abs(cx-l-Wc/2)/Wc-3*near-.25*(hand>.16)-.45*bool(high)-{.8:0,1:.1,1.25:.2}.get(ratio,0)   # a fist or a trophy beside the head is fine in sport, a free head is nicer
-            if q<.55: why='not good enough (%.2f)'%q;LOG.append((ratio,round(f,3),why));continue
+            if web: q-=.5*max(0,1-Wc/1000)
+            if q<(.35 if web else .55): why='not good enough (%.2f)'%q;LOG.append((ratio,round(f,3),why));continue
             R.append((q,im))
     return (max(R,key=lambda v:v[0]),'') if R else (None,why)
 def group(url,names,need=900):   # a human moment: everybody of the story is in it, whole heads, the group in the middle; 5:4, else square

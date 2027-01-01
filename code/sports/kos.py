@@ -15,7 +15,7 @@ def models():
 def look(im,name,note=''):   # the finished photo with fresh eyes: this person is in it, whole face, near the middle, nobody else as big
     import numpy as np
     from yuz import faces,who
-    a=np.asarray(im)[...,::-1].copy();h,w=a.shape[:2];F=faces(a,1620);me=[f for f in F if who(f[2],2)[0][0]==name and who(f[2],2)[0][1]>=.34];bad=[]
+    a=np.asarray(im)[...,::-1].copy();h,w=a.shape[:2];F=faces(a,1620);q=im.info.get('yan');F=[f for f in F if not(q and q[0]<(f[0][0]+f[0][2]/2)/w<q[0]+q[2] and q[1]<(f[0][1]+f[0][3]/2)/h<q[1]+q[3])];me=[f for f in F if who(f[2],2)[0][0]==name and who(f[2],2)[0][1]>=.34];bad=[]
     if len(me)!=1: return ['no clear face of '+name]
     x,y,q,s=me[0][0]
     if not (.06 if veri.sport(name)=='nba' else .1)*h<s<.38*h: bad.append('face size %.2f'%(s/h))
