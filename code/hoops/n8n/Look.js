@@ -12,7 +12,7 @@ st.run = run;
 if (st.day !== DAY) st = { run, day: DAY, seen: st.seen || null, done: [], big: '', star: false, slot: [], news: 0, fresh: 0, next: 0, asked: 0 };
 const H = { 'User-Agent': 'FanaloMatchDesk/1.0' }, get = url => this.helpers.httpRequest({ url, json: true, timeout: 15000, headers: H }), jobs = [], log = [];
 // 1. News. Seen once = never again. One safe source is enough (the owner's word, 27 Dec 2026); the safe ones are ESPN and the five feeds below, nothing else.
-const FEEDS = { realgm: 'https://basketball.realgm.com/rss/wiretap/0/0.xml', athletic: 'https://www.nytimes.com/athletic/rss/nba/', yahoo: 'https://sports.yahoo.com/nba/rss/', cbs: 'https://www.cbssports.com/rss/headlines/nba/', rumors: 'https://www.hoopsrumors.com/feed' };
+const FEEDS = { realgm: 'https://basketball.realgm.com/rss/wiretap/0/0.xml', athletic: 'https://www.nytimes.com/athletic/rss/nba/', yahoo: 'https://sports.yahoo.com/nba/rss/', cbs: 'https://www.cbssports.com/rss/headlines/nba/', rumors: 'https://www.hoopsrumors.com/feed' }, EURO = { eurohoops: 'https://www.eurohoops.net/en/feed/', sportando: 'https://sportando.basketball/en/feed/' };
 const event = /\b(trad(e|es|ed|ing)|acquir\w+|deal|injur\w*|out (for|indefinitely|at least|vs|against|with)|ruled out|will miss|to miss|misses|torn?|tears?|tore|ruptur\w+|fractur\w+|broken|surgery|sprain\w*|strain\w*|sidelined|MRI|hyperexten\w*|concussion|achilles|ACL|meniscus|carted off|helped off|suspen\w+|ban(ned)?|eject\w*|waiv\w+|sign(s|ed|ing)?|agree\w*|extension|buyout|retir\w+|return(s|ing)?|record|history)\b/i;
 const soft = /\b(guide|proposals?|reflects?|could|might|may|rumou?rs?|interest(ed)?|talks|consider\w*|exploring|eyeing|target\w*|mock|rank\w*|grad(es?|ing)|predict\w*|fantasy|betting|odds|picks|preview|how to watch|schedule|podcast|why|what|how|best|top \d+|takeaways|debate|jersey|shoes?|sneakers?|says?|WNBA|college|lawsuit|police|arrest\w*|charged|dies|dead|death)\b/i;
 const softer = /\b(notes|observations|latest|hopes?|wants?|doubtful|questionable|probable|expected|likely|per report|month-by-month|poll|voting|winners|recap|score|salary|details|past|win over|loss to|in (?:a )?(?:win|loss|victory)|leads? \w+ (?:past|to)|\w+n't)\b|\?|:.*:|(?:^|\s)['"‘“]/i;
@@ -20,7 +20,7 @@ const kinds = t => Object.entries({ hurt: /injur|\bout\b|miss|\btor|tear|ruptur|
 const flat = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘]/g, "'").toLowerCase(), last = p => flat(p).replace(/[.,]/g, '').split(' ').filter(x => !/^(jr|sr|ii|iii|iv)$/.test(x)).pop(), named = (t, l) => new RegExp('\\b' + l + '\\b').test(flat(t));
 const ent = t => t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&(apos|rsquo|lsquo);/g, "'").replace(/&nbsp;/g, ' ').replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d)).replace(/&amp;/g, '&');
 const plain = t => ent(ent(String(t || '').replace(/<!\[CDATA\[|\]\]>/g, '')).replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
-const feed = async src => String(await this.helpers.httpRequest({ url: FEEDS[src], timeout: 10000, headers: H })).split(/<item[\s>]/).slice(1).map(x => { const tag = n => (x.match(new RegExp('<' + n + '[^>]*>([\\s\\S]*?)</' + n + '>')) || [])[1] || ''; const link = tag('link').trim(), a = plain(tag('description')), b = plain(tag('content:encoded')); return { src, link, id: src + '-' + ((link.match(/\d{5,}/) || [])[0] || link.replace(/\/$/, '').split('/').pop().slice(0, 70)), title: plain(tag('title')), about: a, text: b.length > a.length ? b : a, at: Date.parse(tag('pubDate')) }; })
+const feed = async src => String(await this.helpers.httpRequest({ url: FEEDS[src] || EURO[src], timeout: 10000, headers: H })).split(/<item[\s>]/).slice(1).map(x => { const tag = n => (x.match(new RegExp('<' + n + '[^>]*>([\\s\\S]*?)</' + n + '>')) || [])[1] || ''; const link = tag('link').trim(), a = plain(tag('description')), b = plain(tag('content:encoded')); return { src, link, id: src + '-' + ((link.match(/\d{5,}/) || [])[0] || link.replace(/\/$/, '').split('/').pop().slice(0, 70)), title: plain(tag('title')), about: a, text: b.length > a.length ? b : a, ...(EURO[src] ? { cats: plain((x.match(/<category[^>]*>[\s\S]*?<\/category>/g) || []).join(' ')), pic: (x.match(/https:\/\/images\.eurohoops\.net\/[^"'\s<>]+\.(?:jpe?g|png)/) || [])[0] || '' } : {}), at: Date.parse(tag('pubDate')) }; })
   // Yahoo's feed is mostly other sites; only its own newsroom counts
   .filter(x => x.at && x.link && (src !== 'yahoo' || /\/article\//.test(x.link)));
 st.out = Object.fromEntries(Object.entries(st.out || {}).filter(([, t]) => now - t < 8 * 6e4));   // whom the desk is busy with: a second source waits, and comes back only if the first gave no post
@@ -80,6 +80,27 @@ try {
     }
   }
 } catch (e) { log.push('more news: ' + e.message); }
+// EuroLeague (Derin, 1 Jan 2027): one post a day at most, only a star of the league and only what is done. ESPN has no EuroLeague, so two basketball sites that report it first-hand.
+if (Math.floor(now / 12e4) % 2 && !st.eu && st.news < MAX) try {
+  const E = (await Promise.allSettled(Object.keys(EURO).map(feed))).flatMap((r, i) => { if (r.status === 'rejected') log.push(Object.keys(EURO)[i] + ': ' + String((r.reason || {}).message).slice(0, 60)); return r.status === 'fulfilled' ? r.value : []; }).filter(x => /euroleague/i.test(x.cats));
+  const done = /\b(officially|joins?|inks?|completes?|part(s|ed)? ways|leaves|announces?)\b/i, maybe = /\b(reported(ly)?|reports?|set to|close to|near(s|ing)?|monitor\w*|linked|offers?|pursu\w*|coach\w*|appoint\w*|roundup|power ranking|EuroCup|fined?)\b/i, small = /\b(round \d+|week|month|MVP)\b/i, ok = t => (event.test(t) || done.test(t)) && !soft.test(t.replace(/picks up/i, '')) && !softer.test(t) && !maybe.test(t) && (!small.test(t) || /\b(history|record|weeks|months)\b/i.test(t));
+  const C = E.filter(x => !seen.has(x.id) && now - x.at < 45 * 6e4 && now - x.at > -5 * 6e4 && ok(x.title) && !/\breportedly\b/i.test(x.text.slice(0, 500)));
+  if (C.length) {
+    const FAME = /^(sasha vezenkov|vasilije micic|kendrick nunn|walter tavares|evan fournier|mario hezonja|nigel hayes davis|shane larkin|mathias lessort|tj shorts|nadir hifi|patty mills|jonas valanciunas|dario saric|kevin punter|wade baldwin|talen horton tucker|facundo campazzo|theo maledon|carsen edwards)$/, bare = n => flat(n).replace(/ (jr\.?|sr\.?|ii|iii|iv)$/, '').replace(/-/g, ' ').replace(/[^a-z ]/g, '');
+    const M = ((await get('https://api-live.euroleague.net/v3/competitions/E/statistics/players/traditional?SeasonMode=Single&SeasonCode=E2026&statisticMode=PerGame&limit=400')).players || []).map(p => { const [a, b] = p.player.name.split(', '); return { n: bare((b || '') + ' ' + a.replace(/ (JR|SR|II|III|IV)\.?$/, '')), pir: p.pir }; });
+    for (const x of C) {
+      const T = x.title.replace(/-/g, ' '), body = (x.title + ' ' + x.text).replace(/-/g, ' '), me = M.filter(m => (m.pir >= 14 || FAME.test(m.n)) && new RegExp('\\b' + m.n.split(' ').slice(1).join(' ') + '\\b').test(flat(T)) && flat(body).includes(m.n)).sort((a, b) => b.pir - a.pir)[0];
+      seen.add(x.id); if (!me || st.out[last(me.n)]) continue;
+      const S = x.text.split(/(?<=[.!?])\s+/); if (before.test(flat(x.title + '. ' + S.slice(0, 3).join(' ')))) { log.push(x.id + ' tells of an earlier day'); continue; }
+      const k = kinds(x.title), old = E.find(o => o !== x && now - o.at > 45 * 6e4 && now - o.at < 30 * 36e5 && new RegExp('\\b' + last(me.n) + '\\b').test(flat(o.title)) && ok(o.title) && kinds(o.title).some(q => k.includes(q))); if (old) { log.push(x.id + ' was already told: ' + old.id); continue; }
+      // his name as the page writes it, with its hyphens and capitals
+      const page = (x.title + ' ' + x.text).normalize('NFD').match(new RegExp(me.n.split(' ').map(w => [...w].map(c => c + '\\p{M}*').join('')).join('[ -]'), 'iu'));
+      if (!page) continue;
+      st.eu = x.id; log.push(x.id + ' ' + Math.round((now - x.at) / 6e4) + ' min');
+      send({ eu: true, id: x.id, src: x.src, link: x.link, pic: x.pic, title: x.title, about: x.about.split(/(?<=[.!?])\s+/)[0].slice(0, 320), text: x.text.slice(0, 3500), players: [page[0].normalize('NFC')], first: x.at }, [last(me.n)]); break;
+    }
+  }
+} catch (e) { log.push('euro: ' + e.message); }
 // Words of a star, told today. One post a day at most, never at night; the desk takes them only letter by letter from the page.
 const WORDS = false;   // Derin, 28 Dec 2026: only the labels and emojis for now; true = quotes on
 if (WORDS && !jobs.length && (st.asked || 0) < 5 && ny.hour >= 8) try {

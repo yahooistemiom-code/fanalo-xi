@@ -6,7 +6,7 @@ from PIL import Image,ImageDraw
 RING=10/1440
 def place(M,face,kind,shape,pface=None,seen=None):   # M: his cut-out (0..255), face: (x,y,w,h) in pixels, shape(d) -> (size, mask) -> (left, top, d) or None
     H,W=M.shape;U=min(W,H*.8);x,y,w,h=face;best=None
-    for k in ((.44,.42,.40,.38,.36,.34) if kind=='photo' else (.48,.46,.44,.42,.40,.38,.36,.34,.32)):
+    for k in ((.44,.42,.40,.38,.36,.34) if kind=='photo' else (.40,.38,.36,.34,.32,.30,.28)):   # logos a little smaller (Derin, 1 Jan 2027: .48 stood too big)
         d=int(k*U);(pw,ph),mask=shape(d);l=int(W-.045*U-pw)
         if x+w-l>.2*pw: continue   # it would stand behind his face
         for t in range(int(.035*H),int(.2*H),max(8,H//75)):
