@@ -98,10 +98,17 @@ def sheet(jobs):   # test only: the posts of several jobs side by side, with the
     if z and FULL:   # one picture in its real size
         S=FULL[min(z,len(FULL))-1]
     return dict(ok=True,key='sheet',players=[],photos=[],text='\n\n'.join(T),log=B.getvalue()[-7000:],jpg=jpg(S))
+def teams(P):   # the club of today, for the last look in n8n: the free Gemini knows only old transfers (it called Salah of Trabzonspor a fake, 1 Jan 2027)
+    o={}
+    for p in P:
+        try: s=veri.shirt(p) if veri.sport(p) in veri.PATH else None
+        except Exception: s=None
+        if s and s[0]: o[p]=' / '.join(s[0][:3])
+    return o
 def run(job):
     models();veri.roster()
     if job.get('sheet'): return sheet(job['sheet'])
-    for r in posts(job): return dict(ok=True,key=r['key'],players=r['players'],photos=r['photos'],text=r['text'],jpg=jpg(r['imgs'][0]),**({'jpg2':jpg(r['imgs'][1])} if len(r['imgs'])==2 else {}))
+    for r in posts(job): return dict(ok=True,key=r['key'],players=r['players'],photos=r['photos'],text=r['text'],teams=teams(r['players']),jpg=jpg(r['imgs'][0]),**({'jpg2':jpg(r['imgs'][1])} if len(r['imgs'])==2 else {}))
     return dict(ok=False,why='; '.join(WHY)[:280] or 'no fitting photo')
 if __name__=='__main__':
     job=json.loads(os.environ.get('JOB') or sys.argv[1])
