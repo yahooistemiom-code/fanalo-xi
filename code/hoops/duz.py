@@ -22,7 +22,7 @@ def body(A,x,y,fw,s):   # his own outline: the piece of the cut-out that holds h
 def sides(M,k,t,Hc):   # inside these rows: his left end, his right end, the middle of his weight (in photo pixels)
     q=M[max(0,int(t*k)):int((t+Hc)*k)];c=q.sum(0);X=np.where(c>max(1,.006*len(q)))[0]
     return X[0]/k,(X[-1]+1)/k,float((np.arange(len(c))*c).sum()/c.sum())/k
-def frame(url,name,ratio=.8,want=(.17,.18,.19,.2,.155,.21,.14,.222,.235,.125,.247,.26),need=900):   # -> (score, picture) or (None, why)
+def frame(url,name,ratio=.8,want=(.17,.18,.19,.2,.155,.21,.14,.222,.235,.125,.247,.26),need=900,web=False):   # web: a photo from Google. There are few of them, so small flaws pass (Derin, 1 Jan 2027: "futbol cok guzel fotolar buluyor"); Gemini has looked at his hands and his face   # -> (score, picture) or (None, why)
     if url.split('/')[-1][:-4] in NO: return None,'seen by eye: no'
     note(url);A=np.asarray(Image.open(C+'/'+url.split('/')[-1][:-4]+'.jpg').convert('RGB'));h,w=A.shape[:2]
     F=faces(A[...,::-1].copy());me=[f for f in F if is_him(f[2],name)]
@@ -31,12 +31,14 @@ def frame(url,name,ratio=.8,want=(.17,.18,.19,.2,.155,.21,.14,.222,.235,.125,.24
     if s<110 or k<90: return None,'face small or soft (%d, %d)'%(s,k)
     hide,hand=mood(A,x,y,fw,s)
     if hide>.10: return None,'his mouth is covered (%.2f)'%hide
-    if hand>.13: return None,'his hands are at his head (%.2f)'%hand
+    if hand>.13 and not web: return None,'his hands are at his head (%.2f)'%hand
     ALL=people(A[...,::-1]);P=[b for b in ALL if b[0]<cx<b[2] and b[1]-.3*s<y+s/2<b[3]]
     if not P: return None,'no clear body'
     b=min(P,key=lambda b:abs((b[0]+b[2])/2-cx)+abs(b[1]-y+.4*s))
     M,k_=body(A,x,y,fw,s)
     if M is None: return None,'he does not come off the ground'
+    crown=y-.42*s
+    if web: v=np.where(M[:,max(0,int((cx-.3*fw)*k_)):int((cx+.3*fw)*k_)+1].any(1))[0];crown=max(crown,v[0]/k_) if len(v) else crown   # the real top of his hair, not a guess
     R=[]
     why='does not fit the frame'
     for ratio in ((ratio,) if ratio!=.8 else (.8,1,1.25)):   # a man with wide arms: a square or wide picture keeps both arms in
@@ -45,15 +47,15 @@ def frame(url,name,ratio=.8,want=(.17,.18,.19,.2,.155,.21,.14,.222,.235,.125,.24
         for f in want+((wide,) if .105<=wide<=.27 else ()):
             Hc=s/f;Wc=Hc*ratio;top=y-.17*Hc
             if Hc>h or Wc>w or Hc<need: continue
-            t=min(max(0,top),h-Hc);head=(y-.42*s-t)/Hc;x0,x1,g0=sides(M,k_,t,Hc);mid=(x0+x1)/2;whole=x1-x0<=.955*Wc   # Derin, 27 Dec: the WHOLE body stands in the middle, never one arm in and the other one out
+            t=min(max(0,top),h-Hc);head=(crown-t)/Hc;x0,x1,g0=sides(M,k_,t,Hc);mid=(x0+x1)/2;whole=x1-x0<=.955*Wc   # Derin, 27 Dec: the WHOLE body stands in the middle, never one arm in and the other one out
             if not whole: mid=min(max(mid,cx-.09*Wc),cx+.09*Wc)   # a close-up: both arms leave the picture, the same on both sides
             l=min(max(0,mid-Wc/2),w-Wc);off=abs(l+Wc/2-mid)/Wc;a,z=(x0-l)/Wc,(l+Wc-x1)/Wc   # the air beside him, left and right (below zero = cut)
-            if whole and (min(a,z)<.012 or abs(a-z)>.05): why='not the same air on both sides (%.2f, %.2f)'%(a,z);continue
-            if whole and abs(g0-l-Wc/2)>.09*Wc: why='one arm reaches far out (%.2f)'%((g0-l)/Wc);continue
-            if not whole and (max(a,z)>-.01 or abs(a-z)>.2): why='one arm in, the other one out (%.2f, %.2f)'%(a,z);continue
-            if x0<=2/k_ and l<=2 and whole or x1>=w-2/k_ and l+Wc>=w-2 and whole: why='the photo itself cuts his arm';continue
-            if off>.02 or abs(cx-l-Wc/2)>(.15 if whole else .1)*Wc: why='he would not stand in the middle';continue
-            if head<.03: why='no air above his head';continue
+            if whole and (min(a,z)<(-.02 if web else .012) or abs(a-z)>(.14 if web else .05)): why='not the same air on both sides (%.2f, %.2f)'%(a,z);continue
+            if whole and abs(g0-l-Wc/2)>(.12 if web else .09)*Wc: why='one arm reaches far out (%.2f)'%((g0-l)/Wc);continue
+            if not whole and (max(a,z)>(.05 if web else -.01) or abs(a-z)>(.26 if web else .2)): why='one arm in, the other one out (%.2f, %.2f)'%(a,z);continue
+            if (x0<=2/k_ and l<=2 and whole or x1>=w-2/k_ and l+Wc>=w-2 and whole) and not web: why='the photo itself cuts his arm';continue
+            if off>(.08 if web else .02) or abs(cx-l-Wc/2)>(.15 if whole else .1)*Wc: why='he would not stand in the middle';continue
+            if head<(.006 if web else .03): why='no air above his head';continue
             if head>.17: why='he would stand too low';continue
             O=[q for q in F if q is not me[0] and l<q[0][0]+q[0][2]/2<l+Wc and t<q[0][1]+q[0][3]/2<t+Hc]
             if any(q[0][3]>.62*s for q in O): why='another big face beside him';continue
@@ -66,9 +68,10 @@ def frame(url,name,ratio=.8,want=(.17,.18,.19,.2,.155,.21,.14,.222,.235,.125,.24
             if not spot: why='no calm corner for the emblem';continue
             im=Image.fromarray(A[int(t):int(t+Hc),int(l):int(l+Wc)]);im.info['spot']=spot;g=(1440,int(1440/ratio))
             if im.height>g[1]: im=im.resize(g,Image.LANCZOS);im.info['spot']=spot
-            q=min(k,900)/900+.5*(1-abs(f-.18)/.1)-.12*len(O)-2*off-2.5*max(0,hand-.05)
+            if web and im.width<1080: im=im.resize((1080,int(1080/ratio)),Image.LANCZOS);im.info['spot']=spot
+            q=min(k,900)/900-(.5*max(0,1-Wc/1000) if web else 0)+.5*(1-abs(f-.18)/.1)-.12*len(O)-2*off-(0 if web else 2.5)*max(0,hand-.05)
             q+=.35*whole-1.5*abs(cx-l-Wc/2)/Wc-3*near-{.8:0,1:.1,1.25:.2}.get(ratio,0)
-            if q<.6: why='not good enough (%.2f)'%q;continue
+            if q<(.35 if web else .6): why='not good enough (%.2f)'%q;continue
             R.append((q,im))
     return (max(R,key=lambda v:v[0]),'') if R else (None,why)
 MARK=(54/1080,52/1080,74/1080)   # left, top, width: a little smaller than on the football cards (84), a photo without words needs less (Derin, 27 Dec)

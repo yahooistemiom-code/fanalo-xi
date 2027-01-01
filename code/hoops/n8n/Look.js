@@ -87,7 +87,7 @@ if (Math.floor(now / 12e4) % 2 && !st.eu && st.news < MAX) try {
   const C = E.filter(x => !seen.has(x.id) && now - x.at < 45 * 6e4 && now - x.at > -5 * 6e4 && ok(x.title) && !/\breportedly\b/i.test(x.text.slice(0, 500)));
   if (C.length) {
     const FAME = /^(sasha vezenkov|vasilije micic|kendrick nunn|walter tavares|evan fournier|mario hezonja|nigel hayes davis|shane larkin|mathias lessort|tj shorts|nadir hifi|patty mills|jonas valanciunas|dario saric|kevin punter|wade baldwin|talen horton tucker|facundo campazzo|theo maledon|carsen edwards)$/, bare = n => flat(n).replace(/ (jr\.?|sr\.?|ii|iii|iv)$/, '').replace(/-/g, ' ').replace(/[^a-z ]/g, '');
-    const M = ((await get('https://api-live.euroleague.net/v3/competitions/E/statistics/players/traditional?SeasonMode=Single&SeasonCode=E2026&statisticMode=PerGame&limit=400')).players || []).map(p => { const [a, b] = p.player.name.split(', '); return { n: bare((b || '') + ' ' + a.replace(/ (JR|SR|II|III|IV)\.?$/, '')), pir: p.pir }; });
+    const M = ((await get('https://api-live.euroleague.net/v3/competitions/E/statistics/players/traditional?SeasonMode=Single&SeasonCode=E2026&statisticMode=PerGame&limit=400')).players || []).map(p => { const [a, b] = p.player.name.split(', '); return { club: p.player.team.name.replace(/ (AKTOR|Piraeus|Athens|Istanbul|Belgrade|Villeurbanne|Kaunas|Vitoria-Gasteiz)\b/g, '').replace(/\b(FC|LDLC|IBI|Rapyd|Kosner|Fuzul|Tarfin|Meridianbet|Mozzart Bet|Armani) ?/g, '').trim(), n: bare((b || '') + ' ' + a.replace(/ (JR|SR|II|III|IV)\.?$/, '')), pir: p.pir }; });
     for (const x of C) {
       const T = x.title.replace(/-/g, ' '), body = (x.title + ' ' + x.text).replace(/-/g, ' '), me = M.filter(m => (m.pir >= 14 || FAME.test(m.n)) && new RegExp('\\b' + m.n.split(' ').slice(1).join(' ') + '\\b').test(flat(T)) && flat(body).includes(m.n)).sort((a, b) => b.pir - a.pir)[0];
       seen.add(x.id); if (!me || st.out[last(me.n)]) continue;
@@ -97,7 +97,7 @@ if (Math.floor(now / 12e4) % 2 && !st.eu && st.news < MAX) try {
       const page = (x.title + ' ' + x.text).normalize('NFD').match(new RegExp(me.n.split(' ').map(w => [...w].map(c => c + '\\p{M}*').join('')).join('[ -]'), 'iu'));
       if (!page) continue;
       st.eu = x.id; log.push(x.id + ' ' + Math.round((now - x.at) / 6e4) + ' min');
-      send({ eu: true, id: x.id, src: x.src, link: x.link, pic: x.pic, title: x.title, about: x.about.split(/(?<=[.!?])\s+/)[0].slice(0, 320), text: x.text.slice(0, 3500), players: [page[0].normalize('NFC')], first: x.at }, [last(me.n)]); break;
+      send({ eu: true, club: me.club, id: x.id, src: x.src, link: x.link, pic: x.pic, title: x.title, about: x.about.split(/(?<=[.!?])\s+/)[0].slice(0, 320), text: x.text.slice(0, 3500), players: [page[0].normalize('NFC')], first: x.at }, [last(me.n)]); break;
     }
   }
 } catch (e) { log.push('euro: ' + e.message); }
