@@ -4,7 +4,7 @@ from veri import season,avg,once
 from foto import photos,game_photo,played,team,pid
 from yerlesim import prepare,fit
 import tasar as X
-END=[time.time()+480]   # no new photo after this moment
+END=[time.time()+600]   # no new photo after this moment
 FIRST={'LeBron James':'LeBron','Giannis Antetokounmpo':'Giannis'}   # known by the first name
 last=lambda n:FIRST.get(n) or re.sub(r' (Jr|Sr|II|III|IV)\.?$','',n).split(' ',1)[-1]
 NEED=945
