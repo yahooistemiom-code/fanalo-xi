@@ -45,6 +45,7 @@ YER = {k: tuple(v) for k, v in json.load(open(next(p for p in (KOK + '/kart/yer.
 YER.update({k: YER['duo'] for k in ('duello', 'haber', 'ikiAn')}); GRI = '#1c1c2c'
 # the old look (klasik.mjs): cx, top, face width, how far the head may be lowered, how far the photo must reach down, how much bigger than planned the head may get for that, how far the photo may reach over the side, and no words on the card
 BOS_KART = {'temiz', 'halka', 'arma', 'cift'}; KAFA = 270      # text-free: the photo fills the card; a head wider than 270 px looks too big (Derin on Yamal and Pochettino, 26 Dec)
+YAKIN = 225                                                     # a lone man on a photo without words: his face this wide. Mac Allister stood too far back with 186 (Derin, 1 Jan 2027); twelve other posted ones had 223 on average. Only as far as the photo stays sharp (NET_IYI)
 class Yer(dict): pass
 SERIT = {'uclu': dict(n=3, H=980, top=170, face=176)}   # men side by side in leaning strips: the same numbers as serit() in karakter.mjs
 def klasik_yer(s, ikinci=False):
@@ -55,7 +56,7 @@ def klasik_yer(s, ikinci=False):
     if s.get('yerFoto'): return None
     if t in ('duello', 'atisma'): return Yer(tur='ust')
     bos = t in BOS_KART; cx, top, face, drop, pay = (362, 128, 190, 190, 150) if t == 'arma' or t in ('soz', 'soru') and s.get('crest') else (392, 118, 185, 170, 150) if s.get('two') is not None and t in ('halka', 'soz', 'once') or s.get('konu') else (540, 112, 172, 190, 0)
-    return Yer(tur='tam', cx=cx, top=top, face=face, drop=drop, pay=pay, low=1352 if bos else 1080 if t in ('soz', 'soru') else 960, mx=4 if bos else 1.4 if s.get('two') is not None else 1.8, bos=bos)
+    return Yer(tur='tam', cx=cx, top=top, face=face, drop=drop, pay=pay, low=1352 if bos else 1080 if t in ('soz', 'soru') else 960, mx=4 if bos else 1.4 if s.get('two') is not None else 1.8, bos=bos, **({'hedef': YAKIN} if t in ('temiz', 'cift') else {}))
 def yer_sec(s):
     """where the main man of this card stands"""
     if s.get('klasik'): return klasik_yer(s)
@@ -246,6 +247,12 @@ def olc(b, i, kim, yasak, yer, govde=False, gercek=False):
     p = yuzu - 60 * max(0, beyaz - .12) - min(14, max(0, ce - 900) * .05) - 22 * el_payi(im, yuz, k, -(yuz[0] + yuz[2] / 2) * k + cx, t - (yuz[1] - .35 * yuz[3]) * k) + 100 - 45 * max(0, k * f['w'] / face - 1) - 22 * max(0, need - 1) - 16 * min(1, f['yaw']) + 8 * min(1, f.get('sharp', 0) / .6) - max(0, 1352 - end) * .06 + dict(yes=14, maybe=0).get(kim_ne, -8)
     return dict(im=im, d=d, yuz=yuz, puan=p, k=k, t=t, kim=kim_ne, isik=isik), ''
 
+def yakinlas(w, h, yuz, y, net):
+    """how wide his face is planned on THIS photo: closer than before, never softer than NET_IYI, never farther away. net = real pixels needed at scale 1"""
+    if not y.get('hedef'): return y
+    k = dur_klasik(w, h, yuz, y)[0]; en = min(y['hedef'] / yuz[2], 1.6, (NET_IYI - .005) / net)
+    return Yer(y, face=en * yuz[2]) if en > k * 1.02 else y
+
 def olc_klasik(im, m, f, yuz, d, y, yuzu, isik, kim_ne):
     """the same questions for a card of the old look"""
     H, W = im.shape[:2]; hx, ht = yuz[0] + yuz[2] / 2, yuz[1] - .35 * yuz[3]; say_ = lambda k: k / max(.3, f.get('real', 1) if f['h'] > 90 else m['real'])
@@ -265,7 +272,7 @@ def olc_klasik(im, m, f, yuz, d, y, yuzu, isik, kim_ne):
         if alt > 560 or y['tur'] == 'ust' and ust < 6: return None, 'altta foto kalmiyor'
         if any(g is not f and g['h'] > .5 * f['h'] and g['score'] > .75 and 0 < l + (g['x'] + g['w'] / 2) * k < 1080 and 0 < t + g['y'] * k < HH for g in m['faces']): return None, 'ikinci yuz'
         return dict(im=im, d=d, yuz=yuz, puan=100 + yuzu - 30 * max(0, k * yuz[2] / 195 - 1) - 22 * max(0, say_(k) - 1) - 16 * min(1, f['yaw']) + 8 * min(1, f.get('sharp', 0) / .6) - abs(fx - cx) * .08 + dict(yes=14, maybe=0).get(kim_ne, -8), k=k, t=t, kim=kim_ne, isik=isik), ''
-    k, t, end = dur_klasik(W, H, yuz, y); kafa = k * yuz[2]; need = say_(k); l = y['cx'] - hx * k; ustu = t - ht * k
+    y = yakinlas(W, H, yuz, y, say_(1)); k, t, end = dur_klasik(W, H, yuz, y); kafa = k * yuz[2]; need = say_(k); l = y['cx'] - hx * k; ustu = t - ht * k
     if k > BUYUT: return None, 'kucuk'
     if need > NETLIK: return None, 'buyutulmus kucuk foto'      # a card without words is only its photo: soft is seen at once (Chris Wood, 26 Dec). Every photo Derin approved needs less than 1.6
     if y['bos'] and kafa > KAFA: return None, 'kafa buyuk'
@@ -275,9 +282,13 @@ def olc_klasik(im, m, f, yuz, d, y, yuzu, isik, kim_ne):
     ust = cv2.cvtColor(cv2.resize(im[:max(8, int(yuz[1] + yuz[3]))], (64, 48), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY); beyaz = float((ust > 222).mean())
     if beyaz > .34: return None, 'bembeyaz arka'
     ce = t + (yuz[1] + yuz[3] * 1.45 - ht) * k + yuz[3] * k
-    p = yuzu - 60 * max(0, beyaz - .12) + 100 - 30 * max(0, kafa / y['face'] - 1) - (40 if y['bos'] else 22) * max(0, need - 1) - 16 * min(1, f['yaw']) + 8 * min(1, f.get('sharp', 0) / .6) + dict(yes=14, maybe=0).get(kim_ne, -8)
+    p = yuzu - 60 * max(0, beyaz - .12) + 100 - (30 * max(0, kafa / y['hedef'] - 1) + 45 * max(0, 1 - kafa / y['hedef']) if y.get('hedef') else 30 * max(0, kafa / y['face'] - 1)) - (40 if y['bos'] else 22) * max(0, need - 1) - 16 * min(1, f['yaw']) + 8 * min(1, f.get('sharp', 0) / .6) + dict(yes=14, maybe=0).get(kim_ne, -8)
     if not y['bos']: p -= min(14, max(0, ce - 860) * .05) + 22 * el_payi(im, yuz, k, l, ustu)
     return dict(im=im, d=d, yuz=yuz, puan=p, k=k, t=t, kim=kim_ne, isik=isik, net=round(float(need), 2)), ''
+
+def yakin_yer(a, y):
+    """the same plan for a photo that was measured already, also when it was measured for another card"""
+    return yakinlas(a['im'].shape[1], a['im'].shape[0], a['yuz'], y, a['net'] / a['k']) if a.get('net') and a.get('k') and a['yuz'] else y
 
 def taninan(iyi, neden=None):
     """two or more photos where the face IS his: then nobody we could not recognise stays on the sheet (his son Tim Weah stood between George's photos, 26 Dec)"""
@@ -542,8 +553,7 @@ def calis(J, klasor):
             q['man'] = foto_yaz(a, klasor, kesik, tepe)
             if s['t'] == 'yaris': q['rows'] = [dict(ad=r['ad'], n=r['n'], man=yuzler_[r['portre']] if r.get('portre') else q['man']) for r in s['rows']]   # the leader's face comes from his own big photo, the others from our portraits
             if s.get('klasik') and s['t'] in TEK_ADAM and (s['t'] == 'cift' or not iki and not s.get('crest')) and not s.get('konu') and a['yuz'] and (a['kim'] != 'yer' or tekan) and not a.get('yuzler'):
-                a['kayik'] = 0; cx = kes.ortasi(a, klasik_yer(s), tepe)
-                if cx: q['yer'] = dict(cx=cx)
+                a['kayik'] = 0; y_ = yakin_yer(a, klasik_yer(s)); cx = kes.ortasi(a, y_, tepe); q['yer'] = {**({'cx': cx} if cx else {}), **({'face': round(y_['face'], 1)} if y_.get('hedef') else {})}
                 if abs(a['kayik']) > KENAR[s['t'] in BOS_KART]: dene.append((s['t'], f"adam kenarda {a['kayik']}")); continue
             if not q.get('tint'): q.pop('tint', None)
             if s.get('klasik') and s.get('carpi') and os.path.exists(f'{KOK}/kart/arma/{a_}-beyaz.png') and (lambda c: c and int(c[1:3], 16) > 1.6 * max(int(c[3:5], 16), int(c[5:7], 16)))(renk(a_)): q['beyaz'] = 1   # a red X on a red crest: the white crest
@@ -554,7 +564,7 @@ def calis(J, klasor):
                     if s['t'] in SERIT:                          # strips: nobody is cut out, every head must be whole
                         L3 = [ikinci] + ([next((x for x in A[2][:5] if not kes.tepe(x)['kesik'] and serit_net([a, ikinci, x]) <= SERIT_NET), None)] if s['t'] == 'uclu' else []); kb = all(x is not None and not kes.tepe(x)['kesik'] for x in L3) and serit_net([a, *L3]) <= SERIT_NET; n = ['kafa ustten kesik ya da yan yana yumusak']; ucuncu = L3[1] if kb and len(L3) > 1 else None
                         if kb: q['two'] = foto_yaz(ikinci, klasor, None, kes.tepe(ikinci)['kafa_ustu']); q['men'] = [q['man'], q['two']] + ([foto_yaz(ucuncu, klasor, None, kes.tepe(ucuncu)['kafa_ustu'])] if ucuncu else [])
-                    elif s['t'] == 'cift': ikinci['kayik'] = 0; t2 = kes.tepe(ikinci); kb, n = None if t2['kesik'] else True, ['kafa ustten kesik']; q['two'] = foto_yaz(ikinci, klasor, None, t2['kafa_ustu']); cx2 = None if t2['kesik'] or not ikinci['yuz'] else kes.ortasi(ikinci, klasik_yer(s, True), t2['kafa_ustu']); q['yer2'] = dict(cx=cx2) if cx2 else {}; kb, n = (None, [f"adam kenarda {ikinci['kayik']}"]) if kb and abs(ikinci['kayik']) > KENAR[1] else (kb, n)   # in a two-photo post each man stands alone in his photo (Rashford's body hung to the right, 26 Dec)
+                    elif s['t'] == 'cift': ikinci['kayik'] = 0; t2 = kes.tepe(ikinci); kb, n = None if t2['kesik'] else True, ['kafa ustten kesik']; q['two'] = foto_yaz(ikinci, klasor, None, t2['kafa_ustu']); cx2 = None if t2['kesik'] or not ikinci['yuz'] else kes.ortasi(ikinci, yakin_yer(ikinci, klasik_yer(s, True)), t2['kafa_ustu']); q['yer2'] = {**({'cx': cx2} if cx2 else {}), **({'face': round(yakin_yer(ikinci, klasik_yer(s, True))['face'], 1)} if ikinci['yuz'] else {})}; kb, n = (None, [f"adam kenarda {ikinci['kayik']}"]) if kb and abs(ikinci['kayik']) > KENAR[1] else (kb, n)   # in a two-photo post each man stands alone in his photo (Rashford's body hung to the right, 26 Dec)
                     else:
                         kb, n = kes(ikinci, s['t'] in ('duello', 'atisma'), klasor)
                         if kb: q['two'] = foto_yaz(ikinci, klasor, kb)
