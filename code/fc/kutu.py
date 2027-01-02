@@ -51,11 +51,11 @@ SERIT = {'uclu': dict(n=3, H=980, top=170, face=176)}   # men side by side in le
 def klasik_yer(s, ikinci=False):
     t = s['t']
     if t in SERIT: return Yer(tur='serit', **SERIT[t], enaz=60 if ikinci else 150)   # three men: the hair of the first one starts under our logo
-    if ikinci: return 'daire' if t in ('halka', 'soz', 'once') else Yer(tur='alt') if t in ('duello', 'atisma') else klasik_yer(dict(t='temiz'))
+    if ikinci: return 'daire' if t in ('halka', 'soz', 'once', 'form') else Yer(tur='alt') if t in ('duello', 'atisma') else klasik_yer(dict(t='temiz'))
     if s.get('an'): return 'an'
     if s.get('yerFoto'): return None
     if t in ('duello', 'atisma'): return Yer(tur='ust')
-    bos = t in BOS_KART; cx, top, face, drop, pay = (362, 128, 190, 190, 150) if t == 'arma' or t in ('soz', 'soru') and s.get('crest') else (392, 118, 185, 170, 150) if s.get('two') is not None and t in ('halka', 'soz', 'once') or s.get('konu') else (540, 112, 172, 190, 0)
+    bos = t in BOS_KART; cx, top, face, drop, pay = (362, 128, 190, 190, 150) if t == 'arma' or t in ('soz', 'soru') and s.get('crest') else (392, 118, 185, 170, 150) if s.get('two') is not None and t in ('halka', 'soz', 'once', 'form') or s.get('konu') else (540, 112, 172, 190, 0)
     return Yer(tur='tam', cx=cx, top=top, face=face, drop=drop, pay=pay, low=1352 if bos else 1080 if t in ('soz', 'soru') else 960, mx=4 if bos else 1.4 if s.get('two') is not None else 1.8, bos=bos, **({'hedef': YAKIN} if t in ('temiz', 'cift') else {}))
 def yer_sec(s):
     """where the main man of this card stands"""
@@ -229,6 +229,9 @@ def olc(b, i, kim, yasak, yer, govde=False, gercek=False):
         if az > son * k0: return None, 'altta foto kalmiyor'
         if min(hx, W - hx) * k0 * son < (.9 if gercek else .66) * DAIRE: return None, 'yanda foto kalmiyor'   # with the real ground the photo itself must reach the ring's edge
         if k > BUYUT: return None, 'kucuk'
+        if gercek:                                             # the real ground is seen in the ring: an empty white sky behind him is a white disc on a dark card (Derin, 1 Jan 2027, Branthwaite: "arkadaki background bembeyaz, guzel durmuyor")
+            r = DAIRE / k; cy = yuz[1] + .6 * yuz[3]; q = im[int(max(0, cy - r)):int(cy + r), int(max(0, hx - r)):int(hx + r)]; g = cv2.cvtColor(q, cv2.COLOR_BGR2GRAY) if q.size else None
+            if g is not None and float((g > 222).mean()) > .30: return None, 'bembeyaz arka'
         if need > NETLIK: return None, 'buyutulmus kucuk foto'
         if any(g is not f and g['h'] > .5 * f['h'] and abs(g['x'] + g['w'] / 2 - yuz[0] - yuz[2] / 2) * k < DAIRE and g['score'] > .75 for g in m['faces']): return None, 'ikinci yuz'
         return dict(im=im, d=d, yuz=yuz, puan=100 - 22 * max(0, need - 1) - 16 * min(1, f['yaw']) + 8 * min(1, f.get('sharp', 0) / .6) + yuzu + dict(yes=14, maybe=0).get(kim_ne, -8), k=k, t=0, kim=kim_ne, isik=isik), ''
