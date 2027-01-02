@@ -20,10 +20,13 @@ const STAT = {}, gem = o => ({ candidates: [{ content: { parts: [{ text: JSON.st
   await T('a rumour confirmed by nobody', { kind: 'rumour', club: 'Falcons', caption: 'karrigan has been benched, and Falcons officially confirm him, reportedly.' }, false);
   await T('an insider named', cap('karrigan has been benched by Falcons, an insider says he is scared of the unknown.'), false);
   await T('exit confirmed, next club reported', { kind: 'rumour', club: 'NIP', caption: 'Falcons have confirmed that karrigan was benched.\n\nNIP are reportedly next for him after the Major.' }, true);
+  await T('exit confirmed and rumour in one sentence', { kind: 'rumour', club: 'NIP', caption: 'Falcons confirm karrigan was benched after the Major, and NIP are reportedly next.' }, true);
   const ok2 = await T('a fact', cap('karrigan is honestly scared of the unknown after he was benched.'), true);
   // second look
   N.Read = [ok2.ok ? ok2 : good]; const J = async (n, c, stop) => { const r = (await run('Job', N, gem(c)))[0]; say(n, !!r.stop === stop, r.stop ? r.why : 'ask Google ' + r.ask + ' | ' + r.q); return r; }, sent = a.title;
   await J('no proof', { claims: [{ claim: 'x', quote: 'this stands nowhere', same: true }], happened: true, new_today: true, decent: true }, true); await J('old', { claims: [{ claim: 'x', quote: sent, same: true }], happened: true, new_today: false, decent: true }, true);
+  const keep = N.Read; await J('delicate words named', { claims: [{ claim: 'x', quote: sent, same: true }], happened: true, new_today: true, delicate: 'the lawsuit', decent: false }, true);
+  N.Read = [{ ...keep[0], news: { ...keep[0].news, caption: 'karrigan was arrested by the police after the Major.' } }]; await J('a hard word in the text, Gemini says fine', { claims: [{ claim: 'x', quote: sent, same: true }], happened: true, new_today: true, delicate: '', decent: true }, true); N.Read = keep;
   const c = { claims: [{ claim: 'x', quote: sent, same: true }], happened: true, new_today: true, decent: true }; N.Job = [await J('proved', c, false)]; await J('proved, second search', c, false); await J('third search of the day', c, true);
   // photos: addresses of Google played with the photos of the study
   const P = JSON.parse(fs.readFileSync(__dirname + '/../deneme-foto.json')).karrigan.slice(0, 20).map(x => 'https://pbs.twimg.com/media/' + x + '?format=jpg&name=');
