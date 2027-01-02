@@ -1,0 +1,25 @@
+name: esports
+on:
+  workflow_dispatch:
+    inputs:
+      job: { description: 'job as JSON', required: true }
+permissions:
+  contents: read
+jobs:
+  esports:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      ESPORTS_DATA: ${{ github.workspace }}/hd
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: code/esports }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: actions/cache@v4
+        with: { path: hd, key: esports-models-v1 }
+      - run: pip install -q pillow numpy "opencv-python-headless<5"
+      - name: draw
+        env:
+          JOB: ${{ inputs.job }}
+        run: python code/esports/kos.py
