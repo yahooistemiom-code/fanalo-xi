@@ -120,8 +120,8 @@ def sira(a,rest,used):   # the ranking picture: the first man's real photo, his 
         C=C[:k];M=[m for m,_ in C];n=C[0][1];l=p=None
         for p in duz.best(n,used,ratio=.8001,look=4,logo=False,every=True) or []:   # a photo that cannot be cut out cleanly must not cost the whole post
             l=liste.layers(p[0],n)
-            if l: break
-            print('   no clean cut-out:',p[1])
+            if l and (M[0]<10 or liste.place(M[0],l[3],l[2])): break
+            print('   no clean cut-out or no room for the number:',p[1]);l=None
         if not l: continue
         alone=M[0]>M[1];one_='%s has scored 40+ in %d games this season.'%(n,M[0]) if w=='40' else '%s has %d triple-doubles this season.'%(n,M[0])
         if alone and M[0]>=1.8*M[1]: text=Z.join(one_,'Nobody else in the NBA has more than %d 🤯'%M[1])
