@@ -27,14 +27,16 @@ def faces(im):   # -> [(x,y,w,h), feature], biggest first
         if f[3]<26: continue
         v=_r.feature(_r.alignCrop(a,f)).flatten().astype('f4');o.append(([float(x/s) for x in f[:4]],v/np.linalg.norm(v)))
     return sorted(o,key=lambda x:-x[0][3])
+LOG=[]
+def say(*a): t=' '.join(str(x) for x in a);LOG.append(t);print('  ',t)
 def key(u): return 'g'+hashlib.sha1(u.encode()).hexdigest()[:10]
 def load(u):
     try: return u,ImageOps.exif_transpose(Image.open(io.BytesIO(get(u)))).convert('RGB')
-    except Exception as e: print('  ',key(u),type(e).__name__,str(e)[:60]);return u,None
+    except Exception as e: say(key(u),type(e).__name__,str(e)[:60]);return u,None
 def learn(F,need=5):   # F: {address: faces}. The biggest group of like faces from different photos; a second group may not come near it
     V=[(u,v) for u,L in F.items() for b,v in L[:6]]
     if len(V)<need: return None,'only %d faces'%len(V)
-    A=np.array([v for _,v in V]);S=A@A.T;n=lambda k:len({V[i][0] for i in k});G=[np.where(S[i]>.42)[0] for i in range(len(V))];k=max(G,key=n);m=A[k].mean(0);m/=np.linalg.norm(m);rest=[g for g in G if not set(g)&set(k)];sec=max([n(g) for g in rest] or [0]);print('   face: %d of %d photos alike, next person %d'%(n(k),len(F),sec))
+    A=np.array([v for _,v in V]);S=A@A.T;n=lambda k:len({V[i][0] for i in k});G=[np.where(S[i]>.42)[0] for i in range(len(V))];k=max(G,key=n);m=A[k].mean(0);m/=np.linalg.norm(m);rest=[g for g in G if not set(g)&set(k)];sec=max([n(g) for g in rest] or [0]);say('face: %d of %d photos alike, next person %d'%(n(k),len(F),sec))
     if n(k)<need or sec>.5*n(k): return None,'the face is not sure (%d alike, next person %d)'%(n(k),sec)
     return m,''
 def sharp(a,b):   # detail on the face, measured at one size
@@ -92,11 +94,11 @@ def run(job):
         im=I.get(p['u'])
         if im is None: continue
         L=[(float(v@m),b) for b,v in F[p['u']]];me=max(L,default=(0,None),key=lambda z:z[0])
-        if me[0]<.5: print('  ',key(p['u']),'not surely him %.2f'%me[0]);continue
+        if me[0]<.5: say(key(p['u']),'not surely him %.2f'%me[0]);continue
         b=me[1];o=[q for s,q in L if q is not b];sh=sharp(np.asarray(im),b);r=frame(im,b,o,.875 if club else .8)
-        if r and (r[0]>.8 or seam(im.crop(r[1]))>.86): print('  ',key(p['u']),'odd cut or glued: error %.2f seam %.2f'%(r[0],seam(im.crop(r[1]))));continue
-        if not r or sh<35: print('  ',key(p['u']),im.size,'no good cut' if not r else 'blurred %d'%sh);continue
-        R.append((r[0]-(.35 if p.get('own') else 0)-.12*(p.get('fit') or 0)-min(sh,400)/2000,p['u'],r[1]));print('  ',key(p['u']),im.size,'like %.2f error %.2f sharp %d seam %.2f'%(me[0],r[0],sh,seam(im.crop(r[1]))))
+        if r and (r[0]>.8 or seam(im.crop(r[1]))>.86): say(key(p['u']),'odd cut or glued: error %.2f seam %.2f'%(r[0],seam(im.crop(r[1]))));continue
+        if not r or sh<35: say(key(p['u']),im.size,'no good cut' if not r else 'blurred %d'%sh);continue
+        R.append((r[0]-(.35 if p.get('own') else 0)-.12*(p.get('fit') or 0)-min(sh,400)/2000,p['u'],r[1]));say(key(p['u']),im.size,'like %.2f error %.2f sharp %d seam %.2f'%(me[0],r[0],sh,seam(im.crop(r[1]))))
     if not R: return dict(ok=False,why='no fitting photo')
     _,u,cut=min(R,key=lambda z:z[0])
     if club:   # two pictures: the man and the emblem of the club, both 7:8 so that X cuts nothing off
@@ -107,6 +109,7 @@ if __name__=='__main__':
     try: res=run(job)
     except Exception as e: res=dict(ok=False,why='%s: %s'%(type(e).__name__,str(e)[:200]))
     print({k:(len(v) if k in('jpg','jpg2') else v) for k,v in res.items()})
+    if not res.get('ok'): res['why']+=' | '+'; '.join(LOG)[:900]   # the desk keeps the reason
     if os.environ.get('OUT'):
         for k in('jpg','jpg2'):
             if res.get(k): open(os.environ['OUT']+('b' if k=='jpg2' else '')+'.jpg','wb').write(base64.b64decode(res[k]))

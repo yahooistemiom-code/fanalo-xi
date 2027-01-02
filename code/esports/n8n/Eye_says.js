@@ -1,3 +1,5 @@
 // Not good = no post. No answer of the free Gemini = no post either: nobody else looks at it.
+// a shirt counts only when its club stands in the story: no old shirts (karrigan in a mousesports shirt, 2 Jan 2027)
+const core = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\b(team|esports?|gaming|clan|the)\b/g, ' ').replace(/ +/g, ' ').trim(), told = ' ' + core($('Read').first().json.src) + ' ', inStory = c => !!core(c) && told.includes(' ' + core(c) + ' ');
 const card = $('Card').first().json; let a = null; try { a = JSON.parse($json.candidates[0].content.parts.map(p => p.text || '').join('')); } catch (e) {}
-const bad = a ? ['free', 'natural', 'fits', 'clean'].find(k => a[k] !== true) : 'no answer'; return [{ json: bad ? { fine: false, why: 'the finished photo: ' + bad + ' (' + String((a || {}).why || '').slice(0, 100) + ')', text: card.text } : { ...card, fine: true } }];
+const bad = a ? ['free', 'natural', 'fits', 'clean'].find(k => a[k] !== true) || (a.shirt && !inStory(a.shirt) ? 'a shirt of ' + a.shirt : '') : 'no answer'; return [{ json: bad ? { fine: false, why: 'the finished photo: ' + bad + ' (' + String((a || {}).why || '').slice(0, 100) + ')', text: card.text } : { ...card, fine: true } }];

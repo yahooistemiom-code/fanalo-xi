@@ -17,6 +17,9 @@ const STAT = {}, gem = o => ({ candidates: [{ content: { parts: [{ text: JSON.st
   await T('guess', cap('karrigan has been benched and could retire from the game in 2027, he is scared of the unknown.'), false);
   await T('a rumour told as done', { kind: 'rumour', caption: 'karrigan has signed with a new team after he was benched, reportedly in the new year.' }, false);
   await T('link', cap('karrigan is honestly scared of the unknown in 2027 https://pley.gg and he has been benched.'), false);
+  await T('a rumour confirmed by nobody', { kind: 'rumour', club: 'Falcons', caption: 'karrigan has been benched, and Falcons officially confirm him, reportedly.' }, false);
+  await T('an insider named', cap('karrigan has been benched by Falcons, an insider says he is scared of the unknown.'), false);
+  await T('exit confirmed, next club reported', { kind: 'rumour', club: 'NIP', caption: 'Falcons have confirmed that karrigan was benched.\n\nNIP are reportedly next for him after the Major.' }, true);
   const ok2 = await T('a fact', cap('karrigan is honestly scared of the unknown after he was benched.'), true);
   // second look
   N.Read = [ok2.ok ? ok2 : good]; const J = async (n, c, stop) => { const r = (await run('Job', N, gem(c)))[0]; say(n, !!r.stop === stop, r.stop ? r.why : 'ask Google ' + r.ask + ' | ' + r.q); return r; }, sent = a.title;
@@ -26,8 +29,11 @@ const STAT = {}, gem = o => ({ candidates: [{ content: { parts: [{ text: JSON.st
   const P = JSON.parse(fs.readFileSync(__dirname + '/../deneme-foto.json')).karrigan.slice(0, 20).map(x => 'https://pbs.twimg.com/media/' + x + '?format=jpg&name=');
   N['Google photos'] = [{ images_results: P.map(u => ({ original: u.replace('pbs.twimg.com', 'pbs.twimg.com') + 'large', thumbnail: u + 'small', original_width: 1000, original_height: 1200, title: 'karrigan', link: 'https://a.b', source: 'a' })) }];
   const pl = (await run('Photo_look', N))[0]; say('X pictures are never taken from Google', pl.cand.length <= 1, pl.cand.length + ' photos left');
-  N['Photo look'] = [{ ...pl, cand: [{ u: a.img, own: true }, { u: 'https://a/1.jpg' }, { u: 'https://a/2.jpg' }] }]; const ph = (x, m) => ({ number: x, clean: true, real: true, alone: true, free: true, club: 'Falcons', mood: m });
+  N['Photo look'] = [{ ...pl, cand: [{ u: a.img, own: true }, { u: 'https://a/1.jpg' }, { u: 'https://a/2.jpg' }] }]; const ph = (x, m) => ({ number: x, over: 'nothing', real: true, alone: true, free: true, club: 'Falcons', mood: m });
   const pj = (await run('Photo_job', N, gem({ photos: [ph(1, 'happy'), ph(2, 'sad'), { ...ph(3, 'sad'), real: false }] })))[0]; say('happy face and montage stay out of a sad story', pj.ok && pj.job.pics.length === (N.Job[0].news.mood === 'sad' ? 1 : 2), JSON.stringify(pj.job && pj.job.pics));
+  { const pj2 = (await run('Photo_job', N, gem({ photos: [{ ...ph(2, 'sad'), club: 'mousesports' }, { ...ph(3, 'sad'), club: '' }] })))[0]; say('old shirt and unknown shirt from Google stay out', !pj2.ok, JSON.stringify(pj2)); }
+  for (const [shirt, want] of [['mousesports', false], ['Team Falcons', true], ['', true]]) { const e = (await run('Eye_says', { ...N, Card: [{ text: 't' }] }, gem({ free: true, natural: true, fits: true, clean: true, shirt, why: '' })))[0]; say('last look, shirt "' + shirt + '"', e.fine === want, e.why || 'fine'); }
+  { const e = (await run('Photo_job', N, gem({ photos: [{ ...ph(2, 'sad'), over: 'organiser' }, { ...ph(3, 'sad'), over: 'other' }] })))[0], on = /const EVENT = true/.test(code('Photo_job')); say('logo of the organiser: switch ' + (on ? 'on' : 'off'), !!e.ok === on && (!on || e.job.pics.length === 1), e.why || 'used'); }
   // the last gate
   const L = async (n, rows, dry, go) => { const r = (await run('Last_look', { Card: [{ k: 'haber:x', text: good.news.caption, size: 300000 }], Job: [{ news: good.news }], Plan: [{ dry }], 'Shown again': rows }))[0]; say(n, r.go === go, r.go ? 'goes' : r.why); }, open = [...state, { k: 'acik', story: 'evet' }], post = h => ({ k: 'haber:' + h, at: now - h * 36e5, players: '[]' });
   await L('locked before "basla"', state, false, false); await L('dry run', open, true, false); await L('list empty', [], false, false); await L('five posts already', [...open, post(2), post(4), post(6), post(8), post(10)], false, false); await L('a post 30 minutes ago', [...open, post(.5)], false, false); await L('everything right', [...open, post(3)], false, true);
