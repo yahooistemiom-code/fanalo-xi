@@ -2,6 +2,7 @@
 const r = $('Read').first().json, no = why => [{ json: { stop: true, why, text: r.news.caption } }]; let c; try { c = JSON.parse($json.candidates[0].content.parts.map(p => p.text || '').join('')); } catch (e) { throw new Error('free Gemini did not answer the second look: ' + r.news.title); }
 const flat = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(), src = flat(r.src), bad = { happened: 'it has not surely happened', new_today: 'it is not new', decent: 'a delicate subject' }, HARD = /\b(dies|died|dead|death|suicid\w*|kill\w*|cancer|illness|court|lawsuit|arrest\w*|police|prison|abuse\w*|assault\w*|rap(?:e|ed|ist)|harass\w*|war|minor)\b/i;
 if (c.decent !== true && !String(c.delicate || '').trim() && !HARD.test(r.news.caption)) c.decent = true;   // a no without the words that break the rule (unpaid wages, 2 Jan 2027)
+if (r.news.kind === 'money' && !HARD.test(String(c.delicate || ''))) { c.delicate = ''; c.decent = true; }   // unpaid wages and sales are our ordinary money news
 if (HARD.test(r.news.caption) || String(c.delicate || '').trim().length > 2) c.decent = false;
 const b = Object.keys(bad).find(k => c[k] !== true); if (b) return no('second check: ' + bad[b]);
 const k = (c.claims || []).find(k => k.same !== true || flat(k.quote).length < 6 || !src.includes(flat(k.quote))); if (!(c.claims || []).length || k) return no('second check: the source does not prove "' + String((k || {}).claim || '').slice(0, 120) + '"');
